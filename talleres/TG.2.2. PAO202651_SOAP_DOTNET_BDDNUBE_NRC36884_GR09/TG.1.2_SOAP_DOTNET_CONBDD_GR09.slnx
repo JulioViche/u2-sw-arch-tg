@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/04. CLICON/">
+    <Project Path="04. CLICON/EurekaBank.Consola.csproj" />
+  </Folder>
+  <Folder Name="/04. CLIESC/">
+    <Project Path="04. CLIESC/EurekaBank.Wpf.csproj" />
+  </Folder>
+  <Folder Name="/04. CLIMOV/">
+    <Project Path="04. CLIMOV/EurekaBank.Maui.csproj" />
+  </Folder>
+  <Folder Name="/04. CLIWEB/">
+    <Project Path="04. CLIWEB/EurekaBank.Web.csproj" />
+  </Folder>
+  <Folder Name="/04. COMPARTIDO/">
+    <Project Path="04. COMPARTIDO/EurekaBank.SoapClient.csproj" />
+  </Folder>
+  <Folder Name="/04. SERVIDOR/">
+    <Project Path="04. SERVIDOR/EurekaBank.SoapServer.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,150 @@
+[
+  {
+    "name": "tg-1-1-desktop-mvc",
+    "window": "EurekaControlador.java - tg-1-1 (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-1-server",
+    "window": "WSEureka.java - tg-1-1-server (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-1-desktop",
+    "window": "EurekaControlador.java - tg-1-1-desktop (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-1-console",
+    "window": "EurekaController.java - tg-1-1-console (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-1-web",
+    "window": "InicioSesionServlet.java - tg-1-1-web (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-1-mobile",
+    "window": "EurekaControlador.java - tg-1-1-mobile (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-1-build-config",
+    "window": "pom.xml - tg-1-1-server (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-1-console",
+    "window": "EurekaController.java - tg-1-1-console (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-1-desktop",
+    "window": "EurekaControlador.java - tg-1-1-desktop (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-1-web",
+    "window": "InicioSesionServlet.java - tg-1-1-web (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-1-mobile",
+    "window": "EurekaControlador.java - tg-1-1-mobile (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-1-build-config",
+    "window": "pom.xml - tg-1-1-server (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-2-server",
+    "window": "ControladorEurekaSoap.cs - tg-1-2-server (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-2-desktop",
+    "window": "MainWindow.xaml.cs - tg-1-2-desktop (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-2-console",
+    "window": "Program.cs - tg-1-2-console (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-2-web",
+    "window": "HomeController.cs - tg-1-2-web (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-2-mobile",
+    "window": "MainPage.xaml.cs - tg-1-2-mobile (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-2-shared",
+    "window": "EurekaBankController.cs - tg-1-2-shared (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-2-build-config",
+    "window": "EurekaBank.SoapServer.csproj - tg-1-2-server (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-3-server",
+    "window": "ControladorEureka.java - tg-1-3-server (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-3-desktop",
+    "window": "ControladorEscritorio.java - tg-1-3-desktop (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-3-console",
+    "window": "ControladorConsola.java - tg-1-3-console (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-3-web",
+    "window": "ServletInicioSesion.java - tg-1-3-web (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-3-mobile",
+    "window": "ControladorCliente.java - tg-1-3-mobile (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-3-build-config",
+    "window": "pom.xml - tg-1-3-server (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-4-server",
+    "window": "EurekaController.cs - tg-1-4-server (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-4-desktop",
+    "window": "MainWindow.xaml.cs - tg-1-4-desktop (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-4-console",
+    "window": "MenuPrincipal.cs - tg-1-4-console (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-4-web",
+    "window": "CuentaController.cs - tg-1-4-web (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-4-mobile",
+    "window": "MainPage.xaml.cs - tg-1-4-mobile (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-4-shared",
+    "window": "EurekaBankController.cs - tg-1-4-shared (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-4-build-config",
+    "window": "EurekaBank.Api.csproj - tg-1-4-server (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-1-endpoint",
+    "window": "EurekaService.java - tg-1-1-desktop (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-2-endpoint",
+    "window": "EurekaSoapClient.cs - tg-1-2-shared (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-3-endpoint",
+    "window": "ClienteEurekaRest.java - tg-1-3-desktop (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-4-endpoint",
+    "window": "EurekaBankApiConfiguration.cs - tg-1-4-shared (Workspace) - Visual Studio Code"
+  },
+  {
+    "name": "tg-1-4-endpoint",
+    "window": "EurekaBankApiConfiguration.cs - tg-1-4-shared (Workspace) - Visual Studio Code"
+  }
+]

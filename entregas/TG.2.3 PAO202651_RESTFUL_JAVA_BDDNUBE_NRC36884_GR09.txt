@@ -1,0 +1,2 @@
+﻿# Pendiente: enlace de entrega Unidad 2 (BDD en la nube - AWS)
+# Taller: TG.2.3 PAO202651_RESTFUL_JAVA_BDDNUBE_NRC36884_GR09

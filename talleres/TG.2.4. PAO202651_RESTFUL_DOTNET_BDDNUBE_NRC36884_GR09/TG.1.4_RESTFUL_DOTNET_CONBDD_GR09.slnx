@@ -1,0 +1,24 @@
+<Solution>
+  <Folder Name="/04. CLICON/">
+    <Project Path="04. CLICON/EurekaBank.ClienteConsola.csproj" />
+  </Folder>
+  <Folder Name="/04. CLIESC/">
+    <Project Path="04. CLIESC/EurekaBank.ClienteEscritorio.csproj" />
+  </Folder>
+  <Folder Name="/04. CLIMOV/">
+    <Project Path="04. CLIMOV/EurekaBank.ClienteMovil.csproj" />
+  </Folder>
+  <Folder Name="/04. CLIWEB/">
+    <Project Path="04. CLIWEB/EurekaBank.ClienteWeb.csproj" />
+  </Folder>
+  <Folder Name="/04. COMPARTIDO/">
+    <Project Path="04. COMPARTIDO/EurekaBank.Cliente.csproj" />
+  </Folder>
+  <Folder Name="/04. SERVIDOR/">
+    <Project Path="04. SERVIDOR/BanQuito.Administracion/BanQuito.Administracion.csproj" />
+    <Project Path="04. SERVIDOR/BanQuito.Api/BanQuito.Api.csproj" />
+    <Project Path="04. SERVIDOR/BanQuito.Contratos/BanQuito.Contratos.csproj" />
+    <Project Path="04. SERVIDOR/BanQuito.Dominio/BanQuito.Dominio.csproj" />
+    <Project Path="04. SERVIDOR/EurekaBank.Api/EurekaBank.Api.csproj" />
+  </Folder>
+</Solution>

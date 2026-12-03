@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>ec.edu.monster</groupId>
+    <artifactId>cliente-web-eurekabank</artifactId>
+    <version>1.0.0</version>
+    <packaging>war</packaging>
+    <name>GR09 - SOAP - Java - CON BDD - EurekaBank - Cliente Web</name>
+    <properties>
+        <netbeans.hint.jdkPlatform>JDK_21</netbeans.hint.jdkPlatform>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>21</maven.compiler.release>
+        <metro.version>4.0.4</metro.version>
+        <netbeans.hint.deploy.server>pfv5ee8</netbeans.hint.deploy.server>
+        <netbeans.hint.context_path>/04. CLIWEB</netbeans.hint.context_path>
+        <netbeans.hint.deploy.clientUrlPart>/login</netbeans.hint.deploy.clientUrlPart>
+    </properties>
+    <dependencies>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <version>6.1.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.sun.xml.ws</groupId>
+            <artifactId>jaxws-rt</artifactId>
+            <version>${metro.version}</version>
+        </dependency>
+    </dependencies>
+    <build>
+        <finalName>ClienteWebEurekaBank</finalName>
+        <plugins>
+            <plugin>
+                <groupId>com.sun.xml.ws</groupId>
+                <artifactId>jaxws-maven-plugin</artifactId>
+                <version>${metro.version}</version>
+                <executions><execution><goals><goal>wsimport</goal></goals></execution></executions>
+                <configuration>
+                    <wsdlDirectory>${project.basedir}/src/main/resources/META-INF/wsdl</wsdlDirectory>
+                    <wsdlFiles><wsdlFile>WSEureka.wsdl</wsdlFile></wsdlFiles>
+                    <wsdlLocation>/META-INF/wsdl/WSEureka.wsdl</wsdlLocation>
+                    <packageName>ec.edu.monster.ws</packageName>
+                    <sourceDestDir>${project.build.directory}/generated-sources/wsimport</sourceDestDir>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+                <configuration><release>${maven.compiler.release}</release></configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>3.4.0</version>
+                <configuration><failOnMissingWebXml>false</failOnMissingWebXml></configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

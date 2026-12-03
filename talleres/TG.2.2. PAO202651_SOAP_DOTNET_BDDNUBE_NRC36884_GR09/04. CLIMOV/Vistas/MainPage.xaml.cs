@@ -1,0 +1,682 @@
+using System.Globalization;
+using ec.edu.monster.Controladores;
+using ec.edu.monster.Modelos;
+using ec.edu.monster.Servicios;
+
+namespace ec.edu.monster.Vistas;
+
+public partial class MainPage : ContentPage
+{
+    private EurekaSoapClient? _servicio;
+    private EurekaBankController? _controlador;
+    private Cuenta? _cuentaActiva;
+    private string? _endpointExitoso;
+
+    public MainPage()
+    {
+        InitializeComponent();
+        MostrarLogin();
+    }
+
+    private static List<string> ObtenerEndpointsCandidatos()
+    {
+        var lista = new List<string>();
+        var env = Environment.GetEnvironmentVariable("EUREKABANK_SOAP_DOTNET_URL");
+        if (!string.IsNullOrWhiteSpace(env))
+        {
+            lista.Add(env.Trim());
+        }
+
+        bool esVirtual = DeviceInfo.Current.DeviceType == DeviceType.Virtual;
+
+        if (esVirtual)
+        {
+            lista.Add("http://10.0.2.2:5080/WSEureka");
+            lista.Add("http://10.0.2.2:5083/WSEureka");
+            lista.Add("http://192.168.137.1:5080/WSEureka");
+            lista.Add("http://192.168.137.1:5083/WSEureka");
+            lista.Add("http://192.168.9.104:5080/WSEureka");
+            lista.Add("http://192.168.9.104:5083/WSEureka");
+            lista.Add("http://192.168.9.200:5080/WSEureka");
+            lista.Add("http://127.0.0.1:5080/WSEureka");
+            lista.Add("http://localhost:5080/WSEureka");
+        }
+        else
+        {
+            lista.Add("http://192.168.137.1:5080/WSEureka");
+            lista.Add("http://192.168.137.1:5083/WSEureka");
+            lista.Add("http://192.168.9.104:5080/WSEureka");
+            lista.Add("http://192.168.9.104:5083/WSEureka");
+            lista.Add("http://192.168.9.200:5080/WSEureka");
+            lista.Add("http://127.0.0.1:5080/WSEureka");
+            lista.Add("http://10.0.2.2:5080/WSEureka");
+            lista.Add("http://10.0.2.2:5083/WSEureka");
+            lista.Add("http://localhost:5080/WSEureka");
+        }
+
+        var unicos = new List<string>();
+        foreach (var u in lista)
+        {
+            if (!unicos.Contains(u)) unicos.Add(u);
+        }
+        return unicos;
+    }
+
+    private void OcultarTodosLosPaneles()
+    {
+        PanelLogin.IsVisible = false;
+        PanelCuentas.IsVisible = false;
+        PanelOperaciones.IsVisible = false;
+        PanelMovimientos.IsVisible = false;
+        PanelDeposito.IsVisible = false;
+        PanelRetiro.IsVisible = false;
+        PanelTransferencia.IsVisible = false;
+        MensajeGlobal.Text = "";
+    }
+
+    private void MostrarLogin()
+    {
+        OcultarTodosLosPaneles();
+        TituloSeccion.Text = "Banca Móvil";
+        DetalleSeccion.Text = "Inicie sesión para continuar";
+        PanelLogin.IsVisible = true;
+    }
+
+    private async void IniciarSesion_Click(object? sender, EventArgs e)
+    {
+        var user = Usuario.Text?.Trim() ?? "";
+        var pass = Contrasena.Text ?? "";
+
+        if (string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(pass))
+        {
+            MensajeGlobal.Text = "Ingrese usuario y contraseña.";
+            return;
+        }
+
+        BtnIngresar.IsEnabled = false;
+        BtnIngresar.Text = "Conectando...";
+        MensajeGlobal.Text = "Verificando conexión con el servidor...";
+
+        try
+        {
+            var candidatos = ObtenerEndpointsCandidatos();
+            if (!string.IsNullOrWhiteSpace(_endpointExitoso) && !candidatos.Contains(_endpointExitoso))
+            {
+                candidatos.Insert(0, _endpointExitoso);
+            }
+
+            bool autenticado = false;
+            Exception? ultimoError = null;
+
+            foreach (var cand in candidatos)
+            {
+                try
+                {
+                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2.5));
+                    var servicioTemp = new EurekaSoapClient(cand);
+                    var controladorTemp = new EurekaBankController(servicioTemp);
+
+                    if (await controladorTemp.IniciarSesionAsync(user, pass))
+                    {
+                        autenticado = true;
+                        _endpointExitoso = cand;
+                        _servicio?.Dispose();
+                        _servicio = servicioTemp;
+                        _controlador = controladorTemp;
+                        break;
+                    }
+                    else
+                    {
+                        servicioTemp.Dispose();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ultimoError = ex;
+                }
+            }
+
+            if (autenticado)
+            {
+                Contrasena.Text = "";
+                MensajeGlobal.Text = "";
+                MostrarDashboardCuentas();
+            }
+            else
+            {
+                MensajeGlobal.Text = ultimoError != null
+                    ? $"No se pudo conectar: {ultimoError.Message}"
+                    : "Credenciales inválidas o sin acceso.";
+            }
+        }
+        catch (Exception ex)
+        {
+            MensajeGlobal.Text = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            BtnIngresar.IsEnabled = true;
+            BtnIngresar.Text = "Ingresar";
+        }
+    }
+
+    private void MostrarDashboardCuentas()
+    {
+        OcultarTodosLosPaneles();
+        TituloSeccion.Text = "Mis Cuentas";
+        DetalleSeccion.Text = $"Hola, {Usuario.Text?.Trim()}. Seleccione una cuenta para operar:";
+        PanelCuentas.IsVisible = true;
+        RenderizarTarjetasCuentas();
+    }
+
+    private void RenderizarTarjetasCuentas()
+    {
+        ContenedorTarjetasCuentas.Children.Clear();
+        if (_controlador == null || _controlador.Cuentas.Count == 0)
+        {
+            ContenedorTarjetasCuentas.Children.Add(new Label
+            {
+                Text = "No tiene cuentas activas asignadas a este usuario.",
+                TextColor = Color.FromArgb("#A33445"),
+                FontSize = 14
+            });
+            return;
+        }
+
+        foreach (var c in _controlador.Cuentas)
+        {
+            var cuentaCapturada = c;
+            var border = new Border
+            {
+                BackgroundColor = Color.FromArgb("#FFFFFF"),
+                Stroke = Color.FromArgb("#D9E4EC"),
+                StrokeThickness = 1,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(14) },
+                Padding = new Thickness(16, 14),
+                Margin = new Thickness(0, 2)
+            };
+
+            var stack = new VerticalStackLayout { Spacing = 4 };
+
+            // Fila 1: Cuenta a la izquierda, Moneda Badge a la derecha
+            var fila1 = new Grid
+            {
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition { Width = GridLength.Star },
+                    new ColumnDefinition { Width = GridLength.Auto }
+                }
+            };
+
+            var lblNum = new Label
+            {
+                Text = $"Cuenta {cuentaCapturada.Numero}",
+                TextColor = Color.FromArgb("#17324D"),
+                FontAttributes = FontAttributes.Bold,
+                FontSize = 16,
+                VerticalOptions = LayoutOptions.Center
+            };
+            Grid.SetColumn(lblNum, 0);
+            fila1.Children.Add(lblNum);
+
+            var badgeBorder = new Border
+            {
+                BackgroundColor = Color.FromArgb("#F0FDFA"),
+                Stroke = Color.FromArgb("#99F6E4"),
+                StrokeThickness = 1,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(8) },
+                Padding = new Thickness(8, 2),
+                VerticalOptions = LayoutOptions.Center
+            };
+            badgeBorder.Content = new Label
+            {
+                Text = cuentaCapturada.NombreMoneda.ToUpperInvariant(),
+                TextColor = Color.FromArgb("#0F766E"),
+                FontSize = 11,
+                FontAttributes = FontAttributes.Bold
+            };
+            Grid.SetColumn(badgeBorder, 1);
+            fila1.Children.Add(badgeBorder);
+            stack.Children.Add(fila1);
+
+            // Fila 2: Saldo destacado
+            var lblSaldo = new Label
+            {
+                Text = $"Saldo: {cuentaCapturada.Simbolo} {cuentaCapturada.SaldoFormateado}",
+                TextColor = Color.FromArgb("#143B60"),
+                FontSize = 18,
+                FontAttributes = FontAttributes.Bold,
+                Margin = new Thickness(0, 4, 0, 2)
+            };
+            stack.Children.Add(lblSaldo);
+
+            // Fila 3: Link de acción
+            var lblLink = new Label
+            {
+                Text = "Toca para operar  ›",
+                TextColor = Color.FromArgb("#087F7B"),
+                FontSize = 13
+            };
+            stack.Children.Add(lblLink);
+
+            border.Content = stack;
+
+            var gesture = new TapGestureRecognizer();
+            gesture.Tapped += (s, e) =>
+            {
+                _cuentaActiva = cuentaCapturada;
+                MostrarOperacionesCuenta();
+            };
+            border.GestureRecognizers.Add(gesture);
+
+            ContenedorTarjetasCuentas.Children.Add(border);
+        }
+    }
+
+    private void MostrarOperacionesCuenta()
+    {
+        if (_cuentaActiva == null) return;
+        OcultarTodosLosPaneles();
+        TituloSeccion.Text = "Operaciones";
+        DetalleSeccion.Text = "Gestión integral de la cuenta activa.";
+        ActualizarBannerCuentaActiva();
+        PanelOperaciones.IsVisible = true;
+    }
+
+    private void ActualizarBannerCuentaActiva()
+    {
+        if (_cuentaActiva == null) return;
+        var textoCuenta = $"Cuenta {_cuentaActiva.Numero}  ·  {_cuentaActiva.NombreMoneda}";
+        var textoSaldo = $"Saldo disponible: {_cuentaActiva.Simbolo} {_cuentaActiva.SaldoFormateado}";
+
+        BannerCuentaNumero.Text = textoCuenta;
+        BannerCuentaSaldo.Text = textoSaldo;
+
+        BannerMovimientosNumero.Text = textoCuenta;
+        BannerMovimientosSaldo.Text = textoSaldo;
+
+        BannerDepositoNumero.Text = textoCuenta;
+        BannerDepositoSaldo.Text = textoSaldo;
+
+        BannerRetiroNumero.Text = textoCuenta;
+        BannerRetiroSaldo.Text = textoSaldo;
+
+        BannerTransferenciaNumero.Text = textoCuenta;
+        BannerTransferenciaSaldo.Text = textoSaldo;
+    }
+
+    private async Task RefrescarSaldosDesdeServidorAsync()
+    {
+        if (_controlador == null) return;
+        try
+        {
+            await _controlador.RefrescarCuentasAsync();
+            if (_cuentaActiva != null)
+            {
+                var actualizada = _controlador.Cuentas.FirstOrDefault(c => c.Numero == _cuentaActiva.Numero);
+                if (actualizada != null)
+                {
+                    _cuentaActiva = actualizada;
+                }
+            }
+            ActualizarBannerCuentaActiva();
+        }
+        catch { }
+    }
+
+    private void IrAMovimientos_Clicked(object? sender, EventArgs e)
+    {
+        OcultarTodosLosPaneles();
+        TituloSeccion.Text = "Movimientos";
+        DetalleSeccion.Text = "Historial de transacciones de la cuenta.";
+        PanelMovimientos.IsVisible = true;
+        ActualizarBannerCuentaActiva();
+        ActualizarMovimientos_Clicked(sender, e);
+    }
+
+    private async void ActualizarMovimientos_Clicked(object? sender, EventArgs e)
+    {
+        if (_controlador == null || _cuentaActiva == null) return;
+
+        BtnActualizarMovimientos.IsEnabled = false;
+        BtnActualizarMovimientos.Text = "Cargando movimientos...";
+        ContenedorMovimientos.Children.Clear();
+
+        try
+        {
+            await RefrescarSaldosDesdeServidorAsync();
+            var movimientos = await _controlador.TraerMovimientosAsync(_cuentaActiva.Numero);
+
+            if (movimientos.Count == 0)
+            {
+                ContenedorMovimientos.Children.Add(new Label
+                {
+                    Text = "No hay movimientos registrados para esta cuenta.",
+                    TextColor = Color.FromArgb("#667B8E"),
+                    FontSize = 14,
+                    Margin = new Thickness(4, 8)
+                });
+            }
+            else
+            {
+                var simbolo = _cuentaActiva.Simbolo;
+                foreach (var m in movimientos)
+                {
+                    var card = new Border
+                    {
+                        BackgroundColor = Color.FromArgb("#FFFFFF"),
+                        Stroke = Color.FromArgb("#D9E4EC"),
+                        StrokeThickness = 1,
+                        StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(12) },
+                        Padding = new Thickness(16, 12),
+                        Margin = new Thickness(0, 2)
+                    };
+
+                    var cardStack = new VerticalStackLayout { Spacing = 4 };
+
+                    // Fila 1: Tipo a la izquierda, Monto con divisa a la derecha
+                    var f1 = new Grid
+                    {
+                        ColumnDefinitions =
+                        {
+                            new ColumnDefinition { Width = GridLength.Star },
+                            new ColumnDefinition { Width = GridLength.Auto }
+                        }
+                    };
+
+                    var lblTipo = new Label
+                    {
+                        Text = string.IsNullOrWhiteSpace(m.Tipo) ? "MOVIMIENTO" : m.Tipo.ToUpperInvariant(),
+                        TextColor = Color.FromArgb("#17324D"),
+                        FontSize = 14,
+                        FontAttributes = FontAttributes.Bold,
+                        VerticalOptions = LayoutOptions.Center
+                    };
+                    Grid.SetColumn(lblTipo, 0);
+                    f1.Children.Add(lblTipo);
+
+                    var colorMonto = m.EsIngreso ? Color.FromArgb("#0F766E") : Color.FromArgb("#DC2626");
+                    var lblMonto = new Label
+                    {
+                        Text = $"{m.Signo}{simbolo} {m.ImporteFormateado}",
+                        TextColor = colorMonto,
+                        FontSize = 16,
+                        FontAttributes = FontAttributes.Bold,
+                        VerticalOptions = LayoutOptions.Center
+                    };
+                    Grid.SetColumn(lblMonto, 1);
+                    f1.Children.Add(lblMonto);
+                    cardStack.Children.Add(f1);
+
+                    // Fila 2: Fecha · Mov # a la izquierda, Badge a la derecha
+                    var f2 = new Grid
+                    {
+                        ColumnDefinitions =
+                        {
+                            new ColumnDefinition { Width = GridLength.Star },
+                            new ColumnDefinition { Width = GridLength.Auto }
+                        }
+                    };
+
+                    var lblDetalle = new Label
+                    {
+                        Text = $"{m.FechaFormateada}  ·  Mov. #{m.Nromov}",
+                        TextColor = Color.FromArgb("#667B8E"),
+                        FontSize = 12,
+                        VerticalOptions = LayoutOptions.Center
+                    };
+                    Grid.SetColumn(lblDetalle, 0);
+                    f2.Children.Add(lblDetalle);
+
+                    var badgeAccion = new Border
+                    {
+                        BackgroundColor = m.EsIngreso ? Color.FromArgb("#F0FDFA") : Color.FromArgb("#FEF2F2"),
+                        Stroke = m.EsIngreso ? Color.FromArgb("#99F6E4") : Color.FromArgb("#FECACA"),
+                        StrokeThickness = 1,
+                        StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(6) },
+                        Padding = new Thickness(8, 2),
+                        VerticalOptions = LayoutOptions.Center
+                    };
+                    badgeAccion.Content = new Label
+                    {
+                        Text = (m.Accion ?? "").ToUpperInvariant(),
+                        TextColor = m.EsIngreso ? Color.FromArgb("#0F766E") : Color.FromArgb("#B91C1C"),
+                        FontSize = 11,
+                        FontAttributes = FontAttributes.Bold
+                    };
+                    Grid.SetColumn(badgeAccion, 1);
+                    f2.Children.Add(badgeAccion);
+                    cardStack.Children.Add(f2);
+
+                    card.Content = cardStack;
+                    ContenedorMovimientos.Children.Add(card);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            ContenedorMovimientos.Children.Add(new Label
+            {
+                Text = $"Error al consultar movimientos: {ex.Message}",
+                TextColor = Color.FromArgb("#A33445"),
+                FontSize = 13
+            });
+        }
+        finally
+        {
+            BtnActualizarMovimientos.IsEnabled = true;
+            BtnActualizarMovimientos.Text = "Actualizar movimientos";
+        }
+    }
+
+    private void IrADeposito_Clicked(object? sender, EventArgs e)
+    {
+        if (_cuentaActiva == null) return;
+        OcultarTodosLosPaneles();
+        TituloSeccion.Text = "Registrar depósito";
+        DetalleSeccion.Text = "Acredite fondos a la cuenta seleccionada.";
+        LabelImporteDeposito.Text = $"Importe a depositar ({_cuentaActiva.Simbolo})";
+        ImporteDeposito.Text = "";
+        MensajeDeposito.Text = "";
+        ActualizarBannerCuentaActiva();
+        PanelDeposito.IsVisible = true;
+    }
+
+    private async void Depositar_Clicked(object? sender, EventArgs e)
+    {
+        if (_controlador == null || _cuentaActiva == null) return;
+        if (!decimal.TryParse(ImporteDeposito.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var monto) || monto <= 0)
+        {
+            MensajeDeposito.Text = "Ingrese un importe válido mayor a cero.";
+            MensajeDeposito.TextColor = Color.FromArgb("#A33445");
+            return;
+        }
+
+        BtnDepositar.IsEnabled = false;
+        BtnDepositar.Text = "Procesando...";
+
+        try
+        {
+            if (await _controlador.RegistrarDepositoAsync(_cuentaActiva.Numero, monto))
+            {
+                await RefrescarSaldosDesdeServidorAsync();
+                MensajeDeposito.TextColor = Color.FromArgb("#0F766E");
+                MensajeDeposito.Text = $"¡Depósito exitoso!\nNuevo saldo disponible: {_cuentaActiva.Simbolo} {_cuentaActiva.SaldoFormateado}";
+                ImporteDeposito.Text = "";
+            }
+            else
+            {
+                MensajeDeposito.TextColor = Color.FromArgb("#A33445");
+                MensajeDeposito.Text = "El servidor rechazó el depósito.";
+            }
+        }
+        catch (Exception ex)
+        {
+            MensajeDeposito.TextColor = Color.FromArgb("#A33445");
+            MensajeDeposito.Text = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            BtnDepositar.IsEnabled = true;
+            BtnDepositar.Text = "Registrar depósito";
+        }
+    }
+
+    private void IrARetiro_Clicked(object? sender, EventArgs e)
+    {
+        if (_cuentaActiva == null) return;
+        OcultarTodosLosPaneles();
+        TituloSeccion.Text = "Registrar retiro";
+        DetalleSeccion.Text = "Debite fondos de la cuenta seleccionada.";
+        LabelImporteRetiro.Text = $"Importe a retirar ({_cuentaActiva.Simbolo})";
+        ImporteRetiro.Text = "";
+        MensajeRetiro.Text = "";
+        ActualizarBannerCuentaActiva();
+        PanelRetiro.IsVisible = true;
+    }
+
+    private async void Retirar_Clicked(object? sender, EventArgs e)
+    {
+        if (_controlador == null || _cuentaActiva == null) return;
+        if (!decimal.TryParse(ImporteRetiro.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var monto) || monto <= 0)
+        {
+            MensajeRetiro.Text = "Ingrese un importe válido mayor a cero.";
+            MensajeRetiro.TextColor = Color.FromArgb("#A33445");
+            return;
+        }
+
+        BtnRetirar.IsEnabled = false;
+        BtnRetirar.Text = "Procesando...";
+
+        try
+        {
+            if (await _controlador.RegistrarRetiroAsync(_cuentaActiva.Numero, monto))
+            {
+                await RefrescarSaldosDesdeServidorAsync();
+                MensajeRetiro.TextColor = Color.FromArgb("#0F766E");
+                MensajeRetiro.Text = $"¡Retiro exitoso!\nNuevo saldo disponible: {_cuentaActiva.Simbolo} {_cuentaActiva.SaldoFormateado}";
+                ImporteRetiro.Text = "";
+            }
+            else
+            {
+                MensajeRetiro.TextColor = Color.FromArgb("#A33445");
+                MensajeRetiro.Text = "El servidor rechazó el retiro (verifique saldo disponible).";
+            }
+        }
+        catch (Exception ex)
+        {
+            MensajeRetiro.TextColor = Color.FromArgb("#A33445");
+            MensajeRetiro.Text = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            BtnRetirar.IsEnabled = true;
+            BtnRetirar.Text = "Registrar retiro";
+        }
+    }
+
+    private async void IrATransferencia_Clicked(object? sender, EventArgs e)
+    {
+        if (_controlador == null || _cuentaActiva == null) return;
+        OcultarTodosLosPaneles();
+        TituloSeccion.Text = "Transferir";
+        DetalleSeccion.Text = "Transferencia entre cuentas de la misma divisa.";
+        LabelDestinoCompatibilidad.Text = $"Cuenta destino (únicamente divisa compatible: {_cuentaActiva.NombreMoneda})";
+        LabelImporteTransferencia.Text = $"Importe a transferir ({_cuentaActiva.Simbolo})";
+        ImporteTransferencia.Text = "";
+        MensajeTransferencia.Text = "";
+        ActualizarBannerCuentaActiva();
+
+        // Cargar cuentas compatibles exclusivamente
+        await RefrescarSaldosDesdeServidorAsync();
+        var cuentasCompatibles = _controlador.Cuentas
+            .Where(c => c.Numero != _cuentaActiva.Numero && c.Moneda == _cuentaActiva.Moneda)
+            .ToList();
+
+        PickerDestinoCompatible.ItemsSource = cuentasCompatibles;
+        if (cuentasCompatibles.Count > 0)
+        {
+            PickerDestinoCompatible.SelectedIndex = 0;
+            PickerDestinoCompatible.IsVisible = true;
+            AvisoNoCuentasCompatibles.IsVisible = false;
+            BtnTransferir.IsEnabled = true;
+        }
+        else
+        {
+            PickerDestinoCompatible.IsVisible = false;
+            AvisoNoCuentasCompatibles.IsVisible = true;
+            BtnTransferir.IsEnabled = false;
+        }
+
+        PanelTransferencia.IsVisible = true;
+    }
+
+    private async void Transferir_Clicked(object? sender, EventArgs e)
+    {
+        if (_controlador == null || _cuentaActiva == null) return;
+        if (PickerDestinoCompatible.SelectedItem is not Cuenta destino)
+        {
+            MensajeTransferencia.TextColor = Color.FromArgb("#A33445");
+            MensajeTransferencia.Text = "Seleccione una cuenta destino compatible.";
+            return;
+        }
+
+        if (!decimal.TryParse(ImporteTransferencia.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var monto) || monto <= 0)
+        {
+            MensajeTransferencia.TextColor = Color.FromArgb("#A33445");
+            MensajeTransferencia.Text = "Ingrese un importe válido mayor a cero.";
+            return;
+        }
+
+        BtnTransferir.IsEnabled = false;
+        BtnTransferir.Text = "Procesando...";
+
+        try
+        {
+            if (await _controlador.TransferirAsync(_cuentaActiva.Numero, destino.Numero, monto))
+            {
+                await RefrescarSaldosDesdeServidorAsync();
+                MensajeTransferencia.TextColor = Color.FromArgb("#0F766E");
+                MensajeTransferencia.Text = $"¡Transferencia exitosa!\nNuevo saldo disponible: {_cuentaActiva.Simbolo} {_cuentaActiva.SaldoFormateado}";
+                ImporteTransferencia.Text = "";
+            }
+            else
+            {
+                MensajeTransferencia.TextColor = Color.FromArgb("#A33445");
+                MensajeTransferencia.Text = "El servidor rechazó la transferencia.";
+            }
+        }
+        catch (Exception ex)
+        {
+            MensajeTransferencia.TextColor = Color.FromArgb("#A33445");
+            MensajeTransferencia.Text = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            BtnTransferir.IsEnabled = true;
+            BtnTransferir.Text = "Transferir";
+        }
+    }
+
+    private async void VolverAOperaciones_Clicked(object? sender, EventArgs e)
+    {
+        await RefrescarSaldosDesdeServidorAsync();
+        MostrarOperacionesCuenta();
+    }
+
+    private async void CambiarCuenta_Clicked(object? sender, EventArgs e)
+    {
+        _cuentaActiva = null;
+        await RefrescarSaldosDesdeServidorAsync();
+        MostrarDashboardCuentas();
+    }
+
+    private void CerrarSesion_Clicked(object? sender, EventArgs e)
+    {
+        _controlador?.CerrarSesion();
+        _cuentaActiva = null;
+        Usuario.Text = "";
+        Contrasena.Text = "";
+        MostrarLogin();
+    }
+}

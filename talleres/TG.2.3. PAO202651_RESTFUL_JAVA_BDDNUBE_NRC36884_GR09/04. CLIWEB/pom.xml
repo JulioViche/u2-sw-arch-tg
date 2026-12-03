@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>ec.edu.monster</groupId>
+    <artifactId>ClienteWebEurekaBankREST</artifactId>
+    <version>1.0.0</version>
+    <packaging>war</packaging>
+    <name>GR09 - REST - Java - CON BDD - EurekaBank - Cliente Web</name>
+    <properties>
+        <netbeans.hint.jdkPlatform>JDK_21</netbeans.hint.jdkPlatform>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>21</maven.compiler.release>
+        <jackson.version>2.18.4</jackson.version>
+        <netbeans.hint.deploy.server>pfv5ee8</netbeans.hint.deploy.server>
+        <netbeans.hint.context_path>/eurekabank-web-java-gr09</netbeans.hint.context_path>
+        <netbeans.hint.deploy.clientUrlPart>/login</netbeans.hint.deploy.clientUrlPart>
+    </properties>
+    <dependencies>
+        <dependency>
+            <groupId>jakarta.platform</groupId><artifactId>jakarta.jakartaee-api</artifactId><version>11.0.0</version><scope>provided</scope>
+        </dependency>
+        <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><version>${jackson.version}</version></dependency>
+        <dependency><groupId>com.fasterxml.jackson.datatype</groupId><artifactId>jackson-datatype-jsr310</artifactId><version>${jackson.version}</version></dependency>
+    </dependencies>
+    <build>
+        <finalName>cliente-web-eurekabank-rest</finalName>
+        <plugins>
+            <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version><configuration><release>21</release></configuration></plugin>
+            <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-war-plugin</artifactId><version>3.4.0</version><configuration><failOnMissingWebXml>false</failOnMissingWebXml></configuration></plugin>
+        </plugins>
+    </build>
+</project>

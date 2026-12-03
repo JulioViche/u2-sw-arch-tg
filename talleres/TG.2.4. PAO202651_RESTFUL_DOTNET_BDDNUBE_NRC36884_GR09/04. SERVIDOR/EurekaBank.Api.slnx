@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="BanQuito.Administracion/BanQuito.Administracion.csproj" />
+  <Project Path="BanQuito.Api/BanQuito.Api.csproj" />
+  <Project Path="BanQuito.Contratos/BanQuito.Contratos.csproj" />
+  <Project Path="BanQuito.Dominio/BanQuito.Dominio.csproj" />
+  <Project Path="EurekaBank.Api/EurekaBank.Api.csproj" />
+</Solution>

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="../04. COMPARTIDO/EurekaBank.SoapClient.csproj" />
+  <Project Path="EurekaBank.Consola.csproj" />
+</Solution>

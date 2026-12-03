@@ -1,0 +1,62 @@
+# ==========================================
+# Build Artifacts & Binaries
+# ==========================================
+[Bb]in/
+[Oo]bj/
+[Bb]uild/
+[Dd]ist/
+[Tt]arget/
+out/
+packages/
+TestResults/
+
+*.dll
+*.exe
+*.so
+*.dylib
+*.pdb
+*.class
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
+*.rar
+*.7z
+
+# ==========================================
+# IDE & Environment Files
+# ==========================================
+.vs/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.swp
+*~
+
+# Java / NetBeans
+nbproject/private/
+.gradle/
+local.properties
+.settings/
+.classpath
+.project
+
+# OS Metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files & MSBuild backups
+*.tmp
+*.Backup.tmp
+*.proj.Backup.tmp
+
+# Scratch Scripts & Temp Workspace
+scratch/

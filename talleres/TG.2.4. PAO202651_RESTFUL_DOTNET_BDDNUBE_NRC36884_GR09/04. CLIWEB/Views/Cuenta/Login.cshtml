@@ -1,0 +1,30 @@
+@model LoginViewModel
+@{
+    ViewData["BodyClass"] = "login-body";
+}
+<div class="login-card">
+    <img class="login-hero" src="~/img/login-hero.png" asp-append-version="true" alt="" />
+    <div class="login-brand">
+        <div class="login-badge" aria-hidden="true">EB</div>
+        <h1 class="login-title">EUREKABANK</h1>
+        <p class="login-subtitle">Banca personal · acceso seguro</p>
+    </div>
+    <div asp-validation-summary="ModelOnly" class="alert error"></div>
+    <form asp-action="Login" method="post" class="login-form">
+        @Html.AntiForgeryToken()
+        <div class="login-field">
+            <label class="login-label" asp-for="Usuario">Usuario</label>
+            <input asp-for="Usuario" class="login-input" autocomplete="username" autofocus />
+            <span asp-validation-for="Usuario" class="alert error"></span>
+        </div>
+        <div class="login-field">
+            <label class="login-label" asp-for="Contrasena">Contraseña</label>
+            <input asp-for="Contrasena" class="login-input" type="password" autocomplete="current-password" />
+            <span asp-validation-for="Contrasena" class="alert error"></span>
+        </div>
+        <button type="submit" class="login-btn">Iniciar sesión</button>
+    </form>
+    <div class="login-security">
+        🔒 Conexión segura · Cifrado bancario
+    </div>
+</div>
