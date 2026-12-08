@@ -12,6 +12,12 @@
 <body>
 <header>
     <h1>EUREKABANK</h1>
+    <nav style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+        <a href="${pageContext.request.contextPath}/menu" style="color:white;text-decoration:none;font-weight:700;padding:6px 10px;border-radius:6px;background:rgba(255,255,255,0.16);">Cuentas</a>
+        <a href="${pageContext.request.contextPath}/conversion" style="color:white;text-decoration:none;font-weight:600;padding:6px 10px;border-radius:6px;">Conversión</a>
+        <a href="${pageContext.request.contextPath}/pagos-qr" style="color:white;text-decoration:none;font-weight:600;padding:6px 10px;border-radius:6px;">Pagos QR</a>
+        <a href="${pageContext.request.contextPath}/agencias" style="color:white;text-decoration:none;font-weight:600;padding:6px 10px;border-radius:6px;">Agencias</a>
+    </nav>
     <span>Sesión de <strong><c:out value="${usuario}"/></strong></span>
     <form action="${pageContext.request.contextPath}/salir" method="post">
         <input type="hidden" name="_csrf" value="${csrf}">

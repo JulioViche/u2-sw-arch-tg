@@ -7,6 +7,9 @@
         <activity android:name="ec.edu.monster.vista.RetirosActivity" android:exported="false" />
         <activity android:name="ec.edu.monster.vista.TransferenciasActivity" android:exported="false" />
         <activity android:name="ec.edu.monster.vista.MovimientosActivity" android:exported="false" />
+        <activity android:name="ec.edu.monster.vista.ConversionActivity" android:exported="false" />
+        <activity android:name="ec.edu.monster.vista.PagosQrActivity" android:exported="false" />
+        <activity android:name="ec.edu.monster.vista.AgenciasActivity" android:exported="false" />
         <activity android:name="ec.edu.monster.vista.MenuActivity" android:exported="false" />
         <activity android:name="ec.edu.monster.vista.LoginActivity" android:exported="true">
             <intent-filter>

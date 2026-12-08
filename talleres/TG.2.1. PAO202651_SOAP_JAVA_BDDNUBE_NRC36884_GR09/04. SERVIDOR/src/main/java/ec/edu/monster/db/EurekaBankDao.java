@@ -1,7 +1,10 @@
 package ec.edu.monster.db;
 
-import ec.edu.monster.modelo.Movimiento;
+import ec.edu.monster.modelo.AgenciaDto;
 import ec.edu.monster.modelo.CuentaDto;
+import ec.edu.monster.modelo.EstablecimientoDto;
+import ec.edu.monster.modelo.Movimiento;
+import ec.edu.monster.modelo.PagoQrDto;
 import ec.edu.monster.modelo.SolicitudTransferencia;
 import ec.edu.monster.seguridad.PasswordHasher;
 import java.math.BigDecimal;
@@ -346,6 +349,316 @@ public final class EurekaBankDao {
             ps.setString(1, cuenta); ps.setInt(2, numero); ps.setString(3, tipo); ps.setBigDecimal(4, importe);
             ps.setString(5, referencia); ps.setString(6, id); ps.executeUpdate();
         }
+    }
+
+    public List<AgenciaDto> listarAgenciasActivas() throws SQLException {
+        String sql = "SELECT chr_agencodigo, vch_agennombre, vch_agendireccion, vch_agenciudad, "
+                + "vch_agenprovincia, vch_agentelefono, vch_agencorreo, dec_agenlatitud, dec_agenlongitud, "
+                + "vch_agenhorario, vch_agenservicios, vch_agenestado "
+                + "FROM Agencia WHERE vch_agenestado = 'ACTIVA' ORDER BY chr_agencodigo";
+        List<AgenciaDto> lista = new ArrayList<>();
+        try (Connection cn = ConexionDB.getInstancia().getConnection();
+             PreparedStatement ps = cn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                lista.add(new AgenciaDto(
+                        rs.getString("chr_agencodigo"),
+                        rs.getString("vch_agennombre"),
+                        rs.getString("vch_agendireccion"),
+                        rs.getString("vch_agenciudad"),
+                        rs.getString("vch_agenprovincia"),
+                        rs.getString("vch_agentelefono"),
+                        rs.getString("vch_agencorreo"),
+                        rs.getBigDecimal("dec_agenlatitud"),
+                        rs.getBigDecimal("dec_agenlongitud"),
+                        rs.getString("vch_agenhorario"),
+                        rs.getString("vch_agenservicios"),
+                        rs.getString("vch_agenestado")));
+            }
+        }
+        return lista;
+    }
+
+    public List<EstablecimientoDto> listarEstablecimientos() throws SQLException {
+        String sql = "SELECT e.int_estid, e.vch_estnombre, e.vch_estruc, e.vch_estdireccion, "
+                + "e.vch_esttelefono, e.vch_estcorreo, e.chr_cuencodigo, e.vch_estestado, q.chr_qrtoken "
+                + "FROM Establecimiento e "
+                + "LEFT JOIN CodigoQR q ON q.int_estid = e.int_estid AND q.vch_qrestado = 'ACTIVO' "
+                + "WHERE e.vch_estestado = 'ACTIVO' ORDER BY e.int_estid";
+        List<EstablecimientoDto> lista = new ArrayList<>();
+        try (Connection cn = ConexionDB.getInstancia().getConnection();
+             PreparedStatement ps = cn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                lista.add(new EstablecimientoDto(
+                        rs.getInt("int_estid"),
+                        rs.getString("vch_estnombre"),
+                        rs.getString("vch_estruc"),
+                        rs.getString("vch_estdireccion"),
+                        rs.getString("vch_esttelefono"),
+                        rs.getString("vch_estcorreo"),
+                        rs.getString("chr_cuencodigo"),
+                        rs.getString("chr_qrtoken"),
+                        rs.getString("vch_estestado")));
+            }
+        }
+        return lista;
+    }
+
+    public EstablecimientoDto consultarQr(String tokenQr) throws SQLException {
+        String tokenLimpio = limpiarTokenQr(tokenQr);
+        String sql = "SELECT e.int_estid, e.vch_estnombre, e.vch_estruc, e.vch_estdireccion, "
+                + "e.vch_esttelefono, e.vch_estcorreo, e.chr_cuencodigo, e.vch_estestado, q.chr_qrtoken "
+                + "FROM CodigoQR q "
+                + "JOIN Establecimiento e ON e.int_estid = q.int_estid "
+                + "WHERE q.chr_qrtoken = ? AND q.vch_qrestado = 'ACTIVO' AND e.vch_estestado = 'ACTIVO' "
+                + "AND (q.dtt_qrexpiracion IS NULL OR q.dtt_qrexpiracion > NOW())";
+        try (Connection cn = ConexionDB.getInstancia().getConnection();
+             PreparedStatement ps = cn.prepareStatement(sql)) {
+            ps.setString(1, tokenLimpio);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return null;
+                return new EstablecimientoDto(
+                        rs.getInt("int_estid"),
+                        rs.getString("vch_estnombre"),
+                        rs.getString("vch_estruc"),
+                        rs.getString("vch_estdireccion"),
+                        rs.getString("vch_esttelefono"),
+                        rs.getString("vch_estcorreo"),
+                        rs.getString("chr_cuencodigo"),
+                        rs.getString("chr_qrtoken"),
+                        rs.getString("vch_estestado"));
+            }
+        }
+    }
+
+    public PagoQrDto pagarConQr(String codigoCliente, String cuentaOrigen, String tokenQr,
+                                BigDecimal importe, String claveIdempotencia) throws SQLException {
+        String tokenLimpio = limpiarTokenQr(tokenQr);
+        try (Connection cn = ConexionDB.getInstancia().getConnection()) {
+            cn.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+            cn.setAutoCommit(false);
+            try {
+                PagoQrDto existente = buscarPagoPorIdempotencia(cn, claveIdempotencia);
+                if (existente != null) {
+                    cn.commit();
+                    return existente;
+                }
+
+                int idQr;
+                int idEstablecimiento;
+                String nombreEstablecimiento;
+                String cuentaComercio;
+                try (PreparedStatement ps = cn.prepareStatement(
+                        "SELECT q.int_qrid, e.int_estid, e.vch_estnombre, e.chr_cuencodigo "
+                        + "FROM CodigoQR q JOIN Establecimiento e ON e.int_estid = q.int_estid "
+                        + "WHERE q.chr_qrtoken = ? AND q.vch_qrestado = 'ACTIVO' AND e.vch_estestado = 'ACTIVO' "
+                        + "AND (q.dtt_qrexpiracion IS NULL OR q.dtt_qrexpiracion > NOW())")) {
+                    ps.setString(1, tokenLimpio);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new SQLException("El código QR no existe, está inactivo o expiró.");
+                        }
+                        idQr = rs.getInt("int_qrid");
+                        idEstablecimiento = rs.getInt("int_estid");
+                        nombreEstablecimiento = rs.getString("vch_estnombre");
+                        cuentaComercio = rs.getString("chr_cuencodigo");
+                    }
+                }
+
+                if (cuentaOrigen.equals(cuentaComercio)) {
+                    throw new SQLException("La cuenta origen no puede ser la misma cuenta comercial.");
+                }
+
+                Map<String, CuentaTransferencia> bloqueadas = new HashMap<>();
+                for (String cod : java.util.stream.Stream.of(cuentaOrigen, cuentaComercio).sorted().toList()) {
+                    CuentaTransferencia c = bloquearCuenta(cn, cod);
+                    if (c == null) throw new SQLException("Cuenta no encontrada o inactiva: " + cod);
+                    bloqueadas.put(cod, c);
+                }
+
+                CuentaTransferencia origen = bloqueadas.get(cuentaOrigen);
+                if (!origen.codigoCliente().equals(codigoCliente)) {
+                    throw new SQLException("La cuenta origen no pertenece al cliente autenticado.");
+                }
+                if (origen.saldo().compareTo(importe) < 0) {
+                    throw new SQLException("Saldo insuficiente para realizar el pago QR.");
+                }
+
+                String moneda = "02".equals(origen.moneda()) ? "USD" : "PEN";
+                String referencia = "QR-" + java.util.UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+
+                actualizarSaldo(cn, cuentaOrigen, importe.negate());
+                actualizarSaldo(cn, cuentaComercio, importe);
+
+                int movOrigen = siguienteMovimiento(cn, cuentaOrigen);
+                try (PreparedStatement ps = cn.prepareStatement(
+                        "INSERT INTO Movimiento (chr_cuencodigo, int_movinumero, dtt_movifecha, chr_emplcodigo, chr_tipocodigo, dec_moviimporte, chr_cuenreferencia) "
+                        + "VALUES (?, ?, CURRENT_DATE, '0001', '004', ?, ?)")) {
+                    ps.setString(1, cuentaOrigen);
+                    ps.setInt(2, movOrigen);
+                    ps.setBigDecimal(3, importe);
+                    ps.setString(4, cuentaComercio);
+                    ps.executeUpdate();
+                }
+
+                int movDestino = siguienteMovimiento(cn, cuentaComercio);
+                try (PreparedStatement ps = cn.prepareStatement(
+                        "INSERT INTO Movimiento (chr_cuencodigo, int_movinumero, dtt_movifecha, chr_emplcodigo, chr_tipocodigo, dec_moviimporte, chr_cuenreferencia) "
+                        + "VALUES (?, ?, CURRENT_DATE, '0001', '003', ?, ?)")) {
+                    ps.setString(1, cuentaComercio);
+                    ps.setInt(2, movDestino);
+                    ps.setBigDecimal(3, importe);
+                    ps.setString(4, cuentaOrigen);
+                    ps.executeUpdate();
+                }
+
+                try (PreparedStatement ps = cn.prepareStatement(
+                        "INSERT INTO PagoQR (vch_pagoreferencia, chr_cliecodigo, chr_cuenorigen, int_estid, int_qrid, dec_pagoimporte, vch_pagomoneda, vch_pagoestado, vch_pagoidempotencia) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, 'PAGADO', ?)")) {
+                    ps.setString(1, referencia);
+                    ps.setString(2, codigoCliente);
+                    ps.setString(3, cuentaOrigen);
+                    ps.setInt(4, idEstablecimiento);
+                    ps.setInt(5, idQr);
+                    ps.setBigDecimal(6, importe);
+                    ps.setString(7, moneda);
+                    ps.setString(8, claveIdempotencia);
+                    ps.executeUpdate();
+                }
+
+                cn.commit();
+                return new PagoQrDto(referencia, cuentaOrigen, nombreEstablecimiento, importe, moneda, "PAGADO",
+                        java.time.LocalDateTime.now().toString());
+            } catch (SQLException e) {
+                cn.rollback();
+                throw e;
+            }
+        }
+    }
+
+    public List<PagoQrDto> listarPagosQr(String codigoCliente) throws SQLException {
+        String sql = "SELECT p.vch_pagoreferencia, p.chr_cuenorigen, e.vch_estnombre, "
+                + "p.dec_pagoimporte, p.vch_pagomoneda, p.vch_pagoestado, p.dtt_pagofecha "
+                + "FROM PagoQR p JOIN Establecimiento e ON e.int_estid = p.int_estid "
+                + "WHERE p.chr_cliecodigo = ? ORDER BY p.int_pagoid DESC";
+        List<PagoQrDto> lista = new ArrayList<>();
+        try (Connection cn = ConexionDB.getInstancia().getConnection();
+             PreparedStatement ps = cn.prepareStatement(sql)) {
+            ps.setString(1, codigoCliente);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    lista.add(new PagoQrDto(
+                            rs.getString("vch_pagoreferencia"),
+                            rs.getString("chr_cuenorigen"),
+                            rs.getString("vch_estnombre"),
+                            rs.getBigDecimal("dec_pagoimporte"),
+                            rs.getString("vch_pagomoneda"),
+                            rs.getString("vch_pagoestado"),
+                            rs.getTimestamp("dtt_pagofecha").toLocalDateTime().toString()));
+                }
+            }
+        }
+        return lista;
+    }
+
+    public boolean anularPagoQr(String codigoCliente, String referencia) throws SQLException {
+        try (Connection cn = ConexionDB.getInstancia().getConnection()) {
+            cn.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+            cn.setAutoCommit(false);
+            try {
+                String cuentaOrigen;
+                String cuentaComercio;
+                BigDecimal importe;
+                try (PreparedStatement ps = cn.prepareStatement(
+                        "SELECT p.chr_cuenorigen, e.chr_cuencodigo, p.dec_pagoimporte, p.vch_pagoestado "
+                        + "FROM PagoQR p JOIN Establecimiento e ON e.int_estid = p.int_estid "
+                        + "WHERE p.vch_pagoreferencia = ? AND p.chr_cliecodigo = ? FOR UPDATE")) {
+                    ps.setString(1, referencia);
+                    ps.setString(2, codigoCliente);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) { cn.rollback(); return false; }
+                        if (!"PAGADO".equals(rs.getString("vch_pagoestado"))) { cn.rollback(); return false; }
+                        cuentaOrigen = rs.getString("chr_cuenorigen");
+                        cuentaComercio = rs.getString("chr_cuencodigo");
+                        importe = rs.getBigDecimal("dec_pagoimporte");
+                    }
+                }
+
+                for (String cod : java.util.stream.Stream.of(cuentaOrigen, cuentaComercio).sorted().toList()) {
+                    CuentaTransferencia c = bloquearCuenta(cn, cod);
+                    if (c == null) { cn.rollback(); return false; }
+                    if (cod.equals(cuentaComercio) && c.saldo().compareTo(importe) < 0) {
+                        cn.rollback();
+                        return false;
+                    }
+                }
+
+                actualizarSaldo(cn, cuentaComercio, importe.negate());
+                actualizarSaldo(cn, cuentaOrigen, importe);
+
+                int movComercio = siguienteMovimiento(cn, cuentaComercio);
+                try (PreparedStatement ps = cn.prepareStatement(
+                        "INSERT INTO Movimiento (chr_cuencodigo, int_movinumero, dtt_movifecha, chr_emplcodigo, chr_tipocodigo, dec_moviimporte, chr_cuenreferencia) "
+                        + "VALUES (?, ?, CURRENT_DATE, '0001', '004', ?, ?)")) {
+                    ps.setString(1, cuentaComercio); ps.setInt(2, movComercio);
+                    ps.setBigDecimal(3, importe); ps.setString(4, cuentaOrigen);
+                    ps.executeUpdate();
+                }
+
+                int movCliente = siguienteMovimiento(cn, cuentaOrigen);
+                try (PreparedStatement ps = cn.prepareStatement(
+                        "INSERT INTO Movimiento (chr_cuencodigo, int_movinumero, dtt_movifecha, chr_emplcodigo, chr_tipocodigo, dec_moviimporte, chr_cuenreferencia) "
+                        + "VALUES (?, ?, CURRENT_DATE, '0001', '003', ?, ?)")) {
+                    ps.setString(1, cuentaOrigen); ps.setInt(2, movCliente);
+                    ps.setBigDecimal(3, importe); ps.setString(4, cuentaComercio);
+                    ps.executeUpdate();
+                }
+
+                try (PreparedStatement ps = cn.prepareStatement(
+                        "UPDATE PagoQR SET vch_pagoestado = 'ANULADO' WHERE vch_pagoreferencia = ?")) {
+                    ps.setString(1, referencia);
+                    ps.executeUpdate();
+                }
+
+                cn.commit();
+                return true;
+            } catch (SQLException e) {
+                cn.rollback();
+                throw e;
+            }
+        }
+    }
+
+    private PagoQrDto buscarPagoPorIdempotencia(Connection cn, String clave) throws SQLException {
+        if (clave == null || clave.isBlank()) return null;
+        try (PreparedStatement ps = cn.prepareStatement(
+                "SELECT p.vch_pagoreferencia, p.chr_cuenorigen, e.vch_estnombre, "
+                + "p.dec_pagoimporte, p.vch_pagomoneda, p.vch_pagoestado, p.dtt_pagofecha "
+                + "FROM PagoQR p JOIN Establecimiento e ON e.int_estid = p.int_estid "
+                + "WHERE p.vch_pagoidempotencia = ?")) {
+            ps.setString(1, clave);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return null;
+                return new PagoQrDto(
+                        rs.getString("vch_pagoreferencia"),
+                        rs.getString("chr_cuenorigen"),
+                        rs.getString("vch_estnombre"),
+                        rs.getBigDecimal("dec_pagoimporte"),
+                        rs.getString("vch_pagomoneda"),
+                        rs.getString("vch_pagoestado"),
+                        rs.getTimestamp("dtt_pagofecha").toLocalDateTime().toString());
+            }
+        }
+    }
+
+    private static String limpiarTokenQr(String tokenQr) {
+        if (tokenQr == null) return "";
+        String t = tokenQr.trim();
+        if (t.startsWith("EUREKABANK|PAY|")) {
+            return t.substring("EUREKABANK|PAY|".length()).trim();
+        }
+        return t;
     }
 
     private record CuentaTransferencia(String codigoCliente, String moneda, BigDecimal saldo) { }

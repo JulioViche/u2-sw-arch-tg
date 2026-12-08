@@ -145,6 +145,9 @@ public final class MenuActivity extends VistaBaseActivity {
             accion("Registrar depósito", () -> abrir(DepositosActivity.class));
             accion("Registrar retiro", () -> abrir(RetirosActivity.class));
             accion("Transferir", () -> abrir(TransferenciasActivity.class));
+            accion("Conversión monetaria", () -> abrir(ConversionActivity.class));
+            accion("Pagos con código QR", () -> abrir(PagosQrActivity.class));
+            accion("Agencias y rutas", () -> abrir(AgenciasActivity.class));
 
             botonSecundario("‹ Cambiar cuenta", () -> {
                 cuentaActiva = null;

@@ -1,7 +1,11 @@
 package ec.edu.monster.controlador;
 
-import ec.edu.monster.modelo.Movimiento;
+import ec.edu.monster.modelo.Agencia;
 import ec.edu.monster.modelo.Cuenta;
+import ec.edu.monster.modelo.Establecimiento;
+import ec.edu.monster.modelo.Movimiento;
+import ec.edu.monster.modelo.PagoQr;
+import ec.edu.monster.modelo.TasaCambio;
 import ec.edu.monster.service.EurekaService;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -146,6 +150,93 @@ public final class EurekaControlador {
 
     public void cerrarSesion(String token) {
         RED.execute(() -> { try { servicio.cerrarSesion(token); } catch (IOException ignored) { } });
+    }
+
+    public void convertirMoneda(String token, String origen, String destino, String montoTxt,
+                                Consumer<TasaCambio> respuesta, Consumer<String> error) {
+        try {
+            BigDecimal monto = new BigDecimal(montoTxt.strip());
+            if (monto.signum() <= 0) throw new IllegalArgumentException("El monto debe ser positivo.");
+            RED.execute(() -> {
+                try {
+                    TasaCambio res = servicio.convertirMoneda(token, origen, destino, monto);
+                    UI.post(() -> respuesta.accept(res));
+                } catch (IOException | RuntimeException e) {
+                    UI.post(() -> error.accept(e.getMessage() != null ? e.getMessage() : "Error al convertir moneda."));
+                }
+            });
+        } catch (NumberFormatException e) {
+            error.accept("Ingrese un monto numérico válido.");
+        } catch (IllegalArgumentException e) {
+            error.accept(e.getMessage());
+        }
+    }
+
+    public void listarAgencias(String token, Consumer<List<Agencia>> respuesta, Consumer<String> error) {
+        RED.execute(() -> {
+            try {
+                List<Agencia> lista = servicio.listarAgencias(token);
+                UI.post(() -> respuesta.accept(lista));
+            } catch (IOException | RuntimeException e) {
+                UI.post(() -> error.accept("No se pudieron cargar las agencias."));
+            }
+        });
+    }
+
+    public void cargarDatosQr(String token, Consumer<List<Establecimiento>> comerciosCb,
+                              Consumer<List<PagoQr>> pagosCb, Consumer<String> error) {
+        RED.execute(() -> {
+            try {
+                List<Establecimiento> comercios = servicio.listarEstablecimientos(token);
+                List<PagoQr> pagos = servicio.listarPagosQr(token);
+                UI.post(() -> {
+                    comerciosCb.accept(comercios);
+                    pagosCb.accept(pagos);
+                });
+            } catch (IOException | RuntimeException e) {
+                UI.post(() -> error.accept("No se pudieron cargar los datos de Pagos QR."));
+            }
+        });
+    }
+
+    public void generarQrBase64(String token, String tokenQr, Consumer<String> respuesta) {
+        RED.execute(() -> {
+            try {
+                String b64 = servicio.generarQrBase64(token, tokenQr);
+                UI.post(() -> respuesta.accept(b64));
+            } catch (Exception ignored) { }
+        });
+    }
+
+    public void pagarConQr(String token, String cuentaOrigen, String tokenQr, String importeTxt,
+                           Consumer<PagoQr> respuesta, Consumer<String> error) {
+        try {
+            BigDecimal importe = new BigDecimal(importeTxt.strip());
+            if (importe.signum() <= 0) throw new IllegalArgumentException("El importe debe ser positivo.");
+            RED.execute(() -> {
+                try {
+                    PagoQr pago = servicio.pagarConQr(token, cuentaOrigen, tokenQr, importe, UUID.randomUUID().toString());
+                    UI.post(() -> respuesta.accept(pago));
+                } catch (IOException | RuntimeException e) {
+                    UI.post(() -> error.accept(e.getMessage() != null ? e.getMessage() : "Error al procesar el pago QR."));
+                }
+            });
+        } catch (NumberFormatException e) {
+            error.accept("Ingrese un importe válido.");
+        } catch (IllegalArgumentException e) {
+            error.accept(e.getMessage());
+        }
+    }
+
+    public void anularPagoQr(String token, String referencia, Consumer<Boolean> respuesta, Consumer<String> error) {
+        RED.execute(() -> {
+            try {
+                boolean ok = servicio.anularPagoQr(token, referencia);
+                UI.post(() -> respuesta.accept(ok));
+            } catch (IOException | RuntimeException e) {
+                UI.post(() -> error.accept("No se pudo anular el pago QR."));
+            }
+        });
     }
 
     private static boolean tokenExpirado(Throwable error) {

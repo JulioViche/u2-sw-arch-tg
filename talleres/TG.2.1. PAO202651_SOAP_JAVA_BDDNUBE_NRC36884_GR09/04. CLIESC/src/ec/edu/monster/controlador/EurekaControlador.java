@@ -198,6 +198,55 @@ public final class EurekaControlador {
 
     public List<Cuenta> cuentas() { return cuentas; }
 
+    public ec.edu.monster.modelo.TasaCambio convertirMoneda(String origen, String destino, BigDecimal monto) {
+        exigirSesion();
+        try { return servicio.convertirMoneda(token, origen, destino, monto); }
+        catch (IOException e) { expirar(e); throw new IllegalStateException(e.getMessage(), e); }
+    }
+
+    public List<ec.edu.monster.modelo.Agencia> listarAgencias() {
+        exigirSesion();
+        try { return servicio.listarAgencias(token); }
+        catch (IOException e) { expirar(e); throw new IllegalStateException(e.getMessage(), e); }
+    }
+
+    public List<ec.edu.monster.modelo.Establecimiento> listarEstablecimientos() {
+        exigirSesion();
+        try { return servicio.listarEstablecimientos(token); }
+        catch (IOException e) { expirar(e); throw new IllegalStateException(e.getMessage(), e); }
+    }
+
+    public String generarQrBase64(String tokenQr) {
+        exigirSesion();
+        try { return servicio.generarQrBase64(token, tokenQr); }
+        catch (IOException e) { expirar(e); throw new IllegalStateException(e.getMessage(), e); }
+    }
+
+    public ec.edu.monster.modelo.PagoQr pagarConQr(String cuentaOrigen, String tokenQr, BigDecimal importe) {
+        exigirSesion();
+        String numero = cuentaAsignada(cuentaOrigen);
+        try {
+            var pago = servicio.pagarConQr(token, numero, tokenQr, importe, UUID.randomUUID().toString());
+            recargarCuentas();
+            return pago;
+        } catch (IOException e) { expirar(e); throw new IllegalStateException(e.getMessage(), e); }
+    }
+
+    public List<ec.edu.monster.modelo.PagoQr> listarPagosQr() {
+        exigirSesion();
+        try { return servicio.listarPagosQr(token); }
+        catch (IOException e) { expirar(e); throw new IllegalStateException(e.getMessage(), e); }
+    }
+
+    public boolean anularPagoQr(String referencia) {
+        exigirSesion();
+        try {
+            boolean ok = servicio.anularPagoQr(token, referencia);
+            if (ok) recargarCuentas();
+            return ok;
+        } catch (IOException e) { expirar(e); throw new IllegalStateException(e.getMessage(), e); }
+    }
+
     private String cuentaAsignada(String cuenta) {
         String numero = validarCuenta(cuenta);
         if (cuentas.stream().noneMatch(actual -> actual.numero().equals(numero)))
