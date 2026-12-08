@@ -81,7 +81,10 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
             Console.WriteLine("  3. Registrar retiro");
             Console.WriteLine("  4. Transferir entre cuentas");
             Console.WriteLine("  5. Cambiar cuenta");
-            Console.WriteLine("  6. Cerrar sesión");
+            Console.WriteLine("  6. Conversión monetaria (Frankfurter API)");
+            Console.WriteLine("  7. Pagos con código QR");
+            Console.WriteLine("  8. Localizador de agencias");
+            Console.WriteLine("  9. Cerrar sesión");
             Console.WriteLine("  0. Salir");
             Console.Write("Opción: ");
 
@@ -99,7 +102,7 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
                 break;
             }
 
-            if (opcion == "6")
+            if (opcion == "9")
             {
                 await controlador.CerrarSesionAsync();
                 Console.WriteLine("Sesión cerrada.");
@@ -119,6 +122,15 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
                     break;
                 case "4":
                     await TransferirAsync(cuentaActiva);
+                    break;
+                case "6":
+                    await ConvertirMonedaAsync();
+                    break;
+                case "7":
+                    await MenuPagosQrAsync(cuentaActiva);
+                    break;
+                case "8":
+                    await ListarAgenciasAsync();
                     break;
                 default:
                     Console.WriteLine("Seleccione una opción válida.");
@@ -296,6 +308,86 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
             Console.WriteLine("No se confirmó el resultado. Reintente con la misma clave de operación.");
         }
         catch (UnauthorizedAccessException error) { Console.WriteLine(error.Message); }
+    }
+
+    private async Task ConvertirMonedaAsync()
+    {
+        try
+        {
+            Console.Write("Moneda origen (ej. USD): ");
+            var orig = Console.ReadLine()?.Trim() ?? "USD";
+            Console.Write("Moneda destino (ej. EUR): ");
+            var dest = Console.ReadLine()?.Trim() ?? "EUR";
+            Console.Write("Monto: ");
+            if (!decimal.TryParse(Console.ReadLine(), NumberStyles.Number, CultureInfo.InvariantCulture, out var monto))
+            {
+                Console.WriteLine("Monto inválido.");
+                return;
+            }
+            var tc = await controlador.ConvertirMonedaAsync(orig, dest, monto);
+            Console.WriteLine($"  Tasa ({tc.Fecha}): 1 {tc.Origen} = {tc.Tasa} {tc.Destino}");
+            Console.WriteLine($"  Resultado: {tc.MontoOriginal:N2} {tc.Origen} = {tc.MontoConvertido:N2} {tc.Destino}");
+        }
+        catch (Exception ex) { Console.WriteLine($"Error en conversión: {ex.Message}"); }
+    }
+
+    private async Task MenuPagosQrAsync(CuentaDto cuenta)
+    {
+        try
+        {
+            var comercios = await controlador.ListarEstablecimientosAsync();
+            Console.WriteLine("\n  --- Establecimientos afiliados QR ---");
+            foreach (var c in comercios)
+                Console.WriteLine($"  [{c.IdEstablecimiento}] {c.Nombre} | Token QR: {c.TokenQr}");
+            Console.WriteLine("  1) Pagar con QR   2) Historial QR   3) Anular pago QR   0) Volver");
+            Console.Write("Opción QR: ");
+            var op = Console.ReadLine()?.Trim();
+            if (op == "1")
+            {
+                Console.Write("Token QR: ");
+                var tok = Console.ReadLine()?.Trim() ?? "";
+                Console.Write("Importe: ");
+                if (!decimal.TryParse(Console.ReadLine(), NumberStyles.Number, CultureInfo.InvariantCulture, out var imp))
+                {
+                    Console.WriteLine("Importe inválido.");
+                    return;
+                }
+                var pago = await controlador.PagarConQrAsync(cuenta.Numero, tok, imp);
+                Console.WriteLine($"  Pago QR confirmado [{pago.Referencia}] a {pago.Establecimiento} por {pago.Importe:N2} {pago.Moneda}");
+                await RecargarCuentasSeguroAsync();
+            }
+            else if (op == "2")
+            {
+                var pagos = await controlador.ListarPagosQrAsync();
+                foreach (var p in pagos)
+                    Console.WriteLine($"  {p.Referencia} | {p.Establecimiento} | {p.Importe:N2} {p.Moneda} | {p.Estado} | {p.Fecha}");
+                if (pagos.Count == 0) Console.WriteLine("  Sin pagos QR registrados.");
+            }
+            else if (op == "3")
+            {
+                Console.Write("Referencia a anular: ");
+                var refQr = Console.ReadLine()?.Trim() ?? "";
+                if (await controlador.AnularPagoQrAsync(refQr))
+                {
+                    Console.WriteLine("  Pago QR anulado.");
+                    await RecargarCuentasSeguroAsync();
+                }
+                else Console.WriteLine("  No se pudo anular el pago QR.");
+            }
+        }
+        catch (Exception ex) { Console.WriteLine($"Error en módulo QR: {ex.Message}"); }
+    }
+
+    private async Task ListarAgenciasAsync()
+    {
+        try
+        {
+            var agencias = await controlador.ListarAgenciasAsync();
+            Console.WriteLine("\n  --- Agencias EurekaBank Activas ---");
+            foreach (var a in agencias)
+                Console.WriteLine($"  [{a.Codigo}] {a.Nombre} ({a.Ciudad}) - {a.Direccion} | Horario: {a.Horario} | Coords: {a.Latitud}, {a.Longitud}");
+        }
+        catch (Exception ex) { Console.WriteLine($"Error al consultar agencias: {ex.Message}"); }
     }
 
     private async Task RecargarCuentasSeguroAsync()

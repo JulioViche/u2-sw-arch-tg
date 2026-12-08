@@ -1,5 +1,5 @@
 <Project>
   <PropertyGroup>
-    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)..\..\obj\maui\</BaseIntermediateOutputPath>
+    <BaseIntermediateOutputPath>$(LocalAppData)\eb-obj\rest-maui\</BaseIntermediateOutputPath>
   </PropertyGroup>
 </Project>

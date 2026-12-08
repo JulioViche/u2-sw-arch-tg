@@ -11,4 +11,11 @@ public interface IEurekaBankApiClient
     Task<DepositoResponse> DepositarAsync(DepositoRequest request, string token, CancellationToken cancellationToken = default);
     Task<TransferenciaResponse> TransferirAsync(TransferenciaRequest request, string token, CancellationToken cancellationToken = default);
     Task CerrarSesionAsync(string? token, CancellationToken cancellationToken = default);
+    Task<TasaCambioDto> ConvertirMonedaAsync(string origen, string destino, decimal monto, string token, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<AgenciaDto>> ListarAgenciasAsync(string token, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<EstablecimientoDto>> ListarEstablecimientosAsync(string token, CancellationToken cancellationToken = default);
+    Task<string> GenerarQrBase64Async(string tokenQr, string token, CancellationToken cancellationToken = default);
+    Task<PagoQrDto> PagarConQrAsync(string cuentaOrigen, string tokenQr, decimal importe, string? claveIdempotencia, string token, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<PagoQrDto>> ListarPagosQrAsync(string token, CancellationToken cancellationToken = default);
+    Task<bool> AnularPagoQrAsync(string referencia, string token, CancellationToken cancellationToken = default);
 }

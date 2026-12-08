@@ -39,3 +39,45 @@ public sealed record MovimientoDto(
     public string ImporteFormateado => Importe.ToString("N2");
     public string FechaFormateada => Fecha.ToString("yyyy-MM-dd HH:mm");
 }
+
+public sealed record TasaCambioDto(
+    string Origen,
+    string Destino,
+    decimal Tasa,
+    string Fecha,
+    decimal MontoOriginal,
+    decimal MontoConvertido);
+
+public sealed record AgenciaDto(
+    string Codigo,
+    string Nombre,
+    string Direccion,
+    string Ciudad,
+    string Provincia,
+    string Telefono,
+    string Correo,
+    decimal Latitud,
+    decimal Longitud,
+    string Horario,
+    string Servicios,
+    string Estado);
+
+public sealed record EstablecimientoDto(
+    int IdEstablecimiento,
+    string Nombre,
+    string Ruc,
+    string Direccion,
+    string Telefono,
+    string Correo,
+    string CuentaReceptora,
+    string TokenQr,
+    string Estado);
+
+public sealed record PagoQrDto(
+    string Referencia,
+    string CuentaOrigen,
+    string Establecimiento,
+    decimal Importe,
+    string Moneda,
+    string Estado,
+    string Fecha);

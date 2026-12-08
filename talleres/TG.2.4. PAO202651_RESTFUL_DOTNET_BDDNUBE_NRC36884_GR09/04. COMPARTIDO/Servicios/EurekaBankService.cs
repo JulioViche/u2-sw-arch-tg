@@ -41,4 +41,25 @@ public sealed class EurekaBankService(IEurekaBankApiClient apiClient) : IEurekaB
 
     public Task CerrarSesionAsync(string? token, CancellationToken cancellationToken = default) =>
         apiClient.CerrarSesionAsync(token, cancellationToken);
+
+    public Task<TasaCambioDto> ConvertirMonedaAsync(string origen, string destino, decimal monto, string token, CancellationToken cancellationToken = default) =>
+        apiClient.ConvertirMonedaAsync(origen, destino, monto, token, cancellationToken);
+
+    public Task<IReadOnlyList<AgenciaDto>> ListarAgenciasAsync(string token, CancellationToken cancellationToken = default) =>
+        apiClient.ListarAgenciasAsync(token, cancellationToken);
+
+    public Task<IReadOnlyList<EstablecimientoDto>> ListarEstablecimientosAsync(string token, CancellationToken cancellationToken = default) =>
+        apiClient.ListarEstablecimientosAsync(token, cancellationToken);
+
+    public Task<string> GenerarQrBase64Async(string tokenQr, string token, CancellationToken cancellationToken = default) =>
+        apiClient.GenerarQrBase64Async(tokenQr, token, cancellationToken);
+
+    public Task<PagoQrDto> PagarConQrAsync(string cuentaOrigen, string tokenQr, decimal importe, string? claveIdempotencia, string token, CancellationToken cancellationToken = default) =>
+        apiClient.PagarConQrAsync(cuentaOrigen, tokenQr, importe, claveIdempotencia, token, cancellationToken);
+
+    public Task<IReadOnlyList<PagoQrDto>> ListarPagosQrAsync(string token, CancellationToken cancellationToken = default) =>
+        apiClient.ListarPagosQrAsync(token, cancellationToken);
+
+    public Task<bool> AnularPagoQrAsync(string referencia, string token, CancellationToken cancellationToken = default) =>
+        apiClient.AnularPagoQrAsync(referencia, token, cancellationToken);
 }

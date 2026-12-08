@@ -376,4 +376,126 @@ public partial class MainWindow : Window
         MensajeLogin.Text = string.Empty;
         MensajeBorder.Visibility = Visibility.Collapsed;
     }
+
+    private void Conversion_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Window { Title = "Conversión Monetaria (Frankfurter API)", Width = 440, Height = 330, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = this, Background = Brushes.White };
+        var panel = new StackPanel { Margin = new Thickness(18) };
+        var monedas = new[] { "USD", "EUR", "GBP", "MXN", "COP", "PEN", "BRL", "CHF", "JPY" };
+        var cbOrig = new ComboBox { ItemsSource = monedas, SelectedIndex = 0, Margin = new Thickness(0, 4, 0, 10) };
+        var cbDest = new ComboBox { ItemsSource = monedas, SelectedIndex = 1, Margin = new Thickness(0, 4, 0, 10) };
+        var txtMonto = new TextBox { Text = "100.00", Margin = new Thickness(0, 4, 0, 12), Padding = new Thickness(6) };
+        var lblRes = new TextBlock { Text = "Presiona Convertir para consultar la tasa.", TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(20, 59, 96)), Margin = new Thickness(0, 10, 0, 0) };
+        var btn = new Button { Content = "Convertir divisa", Padding = new Thickness(12, 8, 12, 8), Background = new SolidColorBrush(Color.FromRgb(20, 59, 96)), Foreground = Brushes.White, FontWeight = FontWeights.Bold };
+        btn.Click += async (_, _) =>
+        {
+            try
+            {
+                var monto = decimal.Parse(txtMonto.Text.Trim().Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture);
+                var tc = await controlador.ConvertirMonedaAsync((string)cbOrig.SelectedItem, (string)cbDest.SelectedItem, monto);
+                lblRes.Text = $"{tc.MontoOriginal:N2} {tc.Origen} = {tc.MontoConvertido:N2} {tc.Destino} (Tasa {tc.Tasa} · {tc.Fecha})";
+            }
+            catch (Exception ex) { MessageBox.Show(dlg, ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error); }
+        };
+        panel.Children.Add(new TextBlock { Text = "Moneda origen:" }); panel.Children.Add(cbOrig);
+        panel.Children.Add(new TextBlock { Text = "Moneda destino:" }); panel.Children.Add(cbDest);
+        panel.Children.Add(new TextBlock { Text = "Monto:" }); panel.Children.Add(txtMonto);
+        panel.Children.Add(btn); panel.Children.Add(lblRes);
+        dlg.Content = panel;
+        dlg.ShowDialog();
+    }
+
+    private async void PagosQr_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Window { Title = "Pagos con Código QR", Width = 760, Height = 520, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = this, Background = new SolidColorBrush(Color.FromRgb(243, 247, 250)) };
+        var root = new DockPanel { Margin = new Thickness(16) };
+        var top = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var form = new StackPanel { Background = Brushes.White };
+        var cbCuentas = new ComboBox { ItemsSource = controlador.Cuentas.Select(c => c.Numero).ToList(), SelectedItem = _cuentaActiva?.Numero, Margin = new Thickness(0, 4, 0, 8) };
+        var txtTokenQr = new TextBox { Margin = new Thickness(0, 4, 0, 8), Padding = new Thickness(6) };
+        var txtImporte = new TextBox { Text = "25.00", Margin = new Thickness(0, 4, 0, 8), Padding = new Thickness(6) };
+        var imgQr = new Image { Width = 140, Height = 140, Margin = new Thickness(12, 0, 0, 0) };
+        var gridPagos = new DataGrid { AutoGenerateColumns = true, IsReadOnly = true };
+
+        async Task CargarAsync()
+        {
+            var comercios = await controlador.ListarEstablecimientosAsync();
+            if (comercios.Count > 0 && !string.IsNullOrEmpty(comercios[0].TokenQr))
+            {
+                txtTokenQr.Text = comercios[0].TokenQr;
+                var b64 = await controlador.GenerarQrBase64Async(comercios[0].TokenQr);
+                var bmp = new System.Windows.Media.Imaging.BitmapImage();
+                bmp.BeginInit();
+                bmp.StreamSource = new System.IO.MemoryStream(Convert.FromBase64String(b64));
+                bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                bmp.EndInit();
+                imgQr.Source = bmp;
+            }
+            gridPagos.ItemsSource = await controlador.ListarPagosQrAsync();
+        }
+
+        var botones = new StackPanel { Orientation = Orientation.Horizontal };
+        var btnPagar = new Button { Content = "Pagar con QR", Padding = new Thickness(12, 7, 12, 7), Margin = new Thickness(0, 0, 8, 0), Background = new SolidColorBrush(Color.FromRgb(20, 59, 96)), Foreground = Brushes.White };
+        var btnAnular = new Button { Content = "Anular seleccionado", Padding = new Thickness(12, 7, 12, 7) };
+        btnPagar.Click += async (_, _) =>
+        {
+            try
+            {
+                var cta = cbCuentas.SelectedItem as string ?? "";
+                var imp = decimal.Parse(txtImporte.Text.Trim().Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture);
+                var pago = await controlador.PagarConQrAsync(cta, txtTokenQr.Text.Trim(), imp);
+                MessageBox.Show(dlg, $"Pago confirmado: {pago.Referencia}");
+                gridPagos.ItemsSource = await controlador.ListarPagosQrAsync();
+                await controlador.RecargarCuentasAsync();
+                RefrescarCuentas(_cuentaActiva?.Numero);
+            }
+            catch (Exception ex) { MessageBox.Show(dlg, ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error); }
+        };
+        btnAnular.Click += async (_, _) =>
+        {
+            if (gridPagos.SelectedItem is not EurekaBank.Cliente.Modelos.PagoQrDto sel) return;
+            if (await controlador.AnularPagoQrAsync(sel.Referencia))
+            {
+                gridPagos.ItemsSource = await controlador.ListarPagosQrAsync();
+                await controlador.RecargarCuentasAsync();
+                RefrescarCuentas(_cuentaActiva?.Numero);
+            }
+            else MessageBox.Show(dlg, "No se pudo anular el pago QR.");
+        };
+        botones.Children.Add(btnPagar); botones.Children.Add(btnAnular);
+
+        form.Children.Add(new TextBlock { Text = "Cuenta origen:" }); form.Children.Add(cbCuentas);
+        form.Children.Add(new TextBlock { Text = "Token QR:" }); form.Children.Add(txtTokenQr);
+        form.Children.Add(new TextBlock { Text = "Importe:" }); form.Children.Add(txtImporte);
+        form.Children.Add(botones);
+        Grid.SetColumn(form, 0); Grid.SetColumn(imgQr, 1);
+        top.Children.Add(form); top.Children.Add(imgQr);
+        DockPanel.SetDock(top, Dock.Top);
+        root.Children.Add(top); root.Children.Add(gridPagos);
+        dlg.Content = root;
+        try { await CargarAsync(); } catch { }
+        dlg.ShowDialog();
+    }
+
+    private async void Agencias_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Window { Title = "Localizador de Agencias y Rutas", Width = 760, Height = 440, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = this, Background = new SolidColorBrush(Color.FromRgb(243, 247, 250)) };
+        var root = new DockPanel { Margin = new Thickness(16) };
+        var grid = new DataGrid { AutoGenerateColumns = true, IsReadOnly = true };
+        var btnMapa = new Button { Content = "Abrir ruta en OpenStreetMap", Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 10, 0, 0), Background = new SolidColorBrush(Color.FromRgb(20, 59, 96)), Foreground = Brushes.White };
+        btnMapa.Click += (_, _) =>
+        {
+            if (grid.SelectedItem is not EurekaBank.Cliente.Modelos.AgenciaDto a) return;
+            var url = $"https://www.openstreetmap.org/directions?to={a.Latitud.ToString(System.Globalization.CultureInfo.InvariantCulture)}%2C{a.Longitud.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+        };
+        DockPanel.SetDock(btnMapa, Dock.Bottom);
+        root.Children.Add(btnMapa); root.Children.Add(grid);
+        dlg.Content = root;
+        try { grid.ItemsSource = await controlador.ListarAgenciasAsync(); } catch (Exception ex) { MostrarMensaje(ex.Message, true); }
+        dlg.ShowDialog();
+    }
 }

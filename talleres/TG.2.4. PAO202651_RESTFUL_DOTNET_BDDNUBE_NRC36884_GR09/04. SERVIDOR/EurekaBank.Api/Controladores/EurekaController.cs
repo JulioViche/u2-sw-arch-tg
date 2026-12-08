@@ -76,6 +76,89 @@ public sealed class EurekaController(IEurekaBankService servicio) : ControllerBa
         return NoContent();
     }
 
+    [HttpGet("conversion")]
+    public async Task<ActionResult<TasaCambioResponse>> ConvertirMoneda(
+        [FromHeader(Name = "Authorization")] string? authorization,
+        [FromQuery] string origen,
+        [FromQuery] string destino,
+        [FromQuery] decimal monto,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var res = await servicio.ConvertirMonedaAsync(ExtraerToken(authorization), origen, destino, monto, cancellationToken);
+            return res is null ? Unauthorized() : Ok(res);
+        }
+        catch (ArgumentException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
+    [HttpGet("agencias")]
+    public async Task<ActionResult<IReadOnlyList<AgenciaResponse>>> ListarAgencias(
+        [FromHeader(Name = "Authorization")] string? authorization,
+        CancellationToken cancellationToken)
+    {
+        var res = await servicio.ListarAgenciasAsync(ExtraerToken(authorization), cancellationToken);
+        return res is null ? Unauthorized() : Ok(res);
+    }
+
+    [HttpGet("qr/establecimientos")]
+    public async Task<ActionResult<IReadOnlyList<EstablecimientoResponse>>> ListarEstablecimientos(
+        [FromHeader(Name = "Authorization")] string? authorization,
+        CancellationToken cancellationToken)
+    {
+        var res = await servicio.ListarEstablecimientosAsync(ExtraerToken(authorization), cancellationToken);
+        return res is null ? Unauthorized() : Ok(res);
+    }
+
+    [HttpGet("qr/base64")]
+    public IActionResult GenerarQrBase64(
+        [FromHeader(Name = "Authorization")] string? authorization,
+        [FromQuery] string tokenQr)
+    {
+        try
+        {
+            var b64 = servicio.GenerarQrBase64(ExtraerToken(authorization), tokenQr);
+            return b64 is null ? Unauthorized() : Ok(new { qrBase64 = b64 });
+        }
+        catch (ArgumentException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
+    [HttpPost("qr/pagar")]
+    public async Task<ActionResult<PagoQrResponse>> PagarConQr(
+        [FromHeader(Name = "Authorization")] string? authorization,
+        [FromBody] PagoQrRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var res = await servicio.PagarConQrAsync(ExtraerToken(authorization), request, cancellationToken);
+            return res is null ? Unauthorized() : Ok(res);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    [HttpGet("qr/pagos")]
+    public async Task<ActionResult<IReadOnlyList<PagoQrResponse>>> ListarPagosQr(
+        [FromHeader(Name = "Authorization")] string? authorization,
+        CancellationToken cancellationToken)
+    {
+        var res = await servicio.ListarPagosQrAsync(ExtraerToken(authorization), cancellationToken);
+        return res is null ? Unauthorized() : Ok(res);
+    }
+
+    [HttpPost("qr/anular")]
+    public async Task<IActionResult> AnularPagoQr(
+        [FromHeader(Name = "Authorization")] string? authorization,
+        [FromBody] AnularPagoQrRequest request,
+        CancellationToken cancellationToken)
+    {
+        var res = await servicio.AnularPagoQrAsync(ExtraerToken(authorization), request.Referencia, cancellationToken);
+        return res is null ? Unauthorized() : Ok(new { anulado = res.Value });
+    }
+
     private static string? ExtraerToken(string? authorization) =>
         authorization?.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) == true
             ? authorization[7..].Trim()

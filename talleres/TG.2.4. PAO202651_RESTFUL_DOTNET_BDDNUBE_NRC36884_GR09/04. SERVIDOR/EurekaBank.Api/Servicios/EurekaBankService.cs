@@ -95,7 +95,57 @@ public sealed class EurekaBankService(IEurekaBankRepository repositorio, ISecret
             sesion.Usuario, sesion.CodigoCliente, normalizada, cancellationToken));
     }
 
+    private readonly FrankfurterClient _frankfurter = new();
+    private readonly QrGeneratorService _qrGenerator = new();
+
     public void CerrarSesion(string? token) => sesiones.Revocar(token);
+
+    public async Task<TasaCambioResponse?> ConvertirMonedaAsync(string? token, string origen, string destino, decimal monto, CancellationToken cancellationToken)
+    {
+        if (!sesiones.TryObtener(token, out _)) return null;
+        return await _frankfurter.ConvertirAsync(origen, destino, monto, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<AgenciaResponse>?> ListarAgenciasAsync(string? token, CancellationToken cancellationToken)
+    {
+        if (!sesiones.TryObtener(token, out _)) return null;
+        return await repositorio.ListarAgenciasActivasAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<EstablecimientoResponse>?> ListarEstablecimientosAsync(string? token, CancellationToken cancellationToken)
+    {
+        if (!sesiones.TryObtener(token, out _)) return null;
+        return await repositorio.ListarEstablecimientosAsync(cancellationToken);
+    }
+
+    public string? GenerarQrBase64(string? token, string tokenQr)
+    {
+        if (!sesiones.TryObtener(token, out _)) return null;
+        return _qrGenerator.GenerarPngBase64(tokenQr);
+    }
+
+    public async Task<PagoQrResponse?> PagarConQrAsync(string? token, PagoQrRequest solicitud, CancellationToken cancellationToken)
+    {
+        if (!sesiones.TryObtener(token, out var sesion)) return null;
+        if (sesion.CodigoCliente is null) throw new InvalidOperationException("Cliente no asociado a la sesión.");
+        if (string.IsNullOrWhiteSpace(solicitud.CuentaOrigen) || string.IsNullOrWhiteSpace(solicitud.TokenQr) || solicitud.Importe <= 0)
+            throw new ArgumentException("Cuenta origen, código QR e importe válido son obligatorios.");
+        var idemp = string.IsNullOrWhiteSpace(solicitud.ClaveIdempotencia) ? Guid.NewGuid().ToString() : solicitud.ClaveIdempotencia.Trim();
+        return await repositorio.PagarConQrAsync(sesion.CodigoCliente, solicitud.CuentaOrigen.Trim(), solicitud.TokenQr, Math.Round(solicitud.Importe, 2), idemp, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<PagoQrResponse>?> ListarPagosQrAsync(string? token, CancellationToken cancellationToken)
+    {
+        if (!sesiones.TryObtener(token, out var sesion)) return null;
+        return sesion.CodigoCliente is null ? Array.Empty<PagoQrResponse>() : await repositorio.ListarPagosQrAsync(sesion.CodigoCliente, cancellationToken);
+    }
+
+    public async Task<bool?> AnularPagoQrAsync(string? token, string referencia, CancellationToken cancellationToken)
+    {
+        if (!sesiones.TryObtener(token, out var sesion)) return null;
+        if (sesion.CodigoCliente is null || string.IsNullOrWhiteSpace(referencia)) return false;
+        return await repositorio.AnularPagoQrAsync(sesion.CodigoCliente, referencia.Trim(), cancellationToken);
+    }
 
     private static string? NormalizarCuenta(string? cuenta)
     {

@@ -1,0 +1,90 @@
+@using EurekaBank.Cliente.Modelos
+@using System.Globalization
+@{
+    ViewData["Title"] = "Localizador de Agencias | EurekaBank";
+    var agencias = ViewBag.Agencias as IReadOnlyList<AgenciaDto> ?? Array.Empty<AgenciaDto>();
+}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<header>
+    <h1>EUREKABANK</h1>
+    <nav style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+        <a asp-action="Index" style="color:white;text-decoration:none;font-weight:600;padding:6px 10px;border-radius:6px;">Cuentas</a>
+        <a asp-action="Conversion" style="color:white;text-decoration:none;font-weight:600;padding:6px 10px;border-radius:6px;">Conversión</a>
+        <a asp-action="PagosQr" style="color:white;text-decoration:none;font-weight:600;padding:6px 10px;border-radius:6px;">Pagos QR</a>
+        <a asp-action="Agencias" style="color:white;text-decoration:none;font-weight:700;padding:6px 10px;border-radius:6px;background:rgba(255,255,255,0.16);">Agencias</a>
+    </nav>
+    <span>Sesión de <strong>@ViewBag.Usuario</strong></span>
+    <form asp-action="Logout" method="post">
+        @Html.AntiForgeryToken()
+        <button type="submit">Cerrar sesión</button>
+    </form>
+</header>
+<main>
+    @if (!string.IsNullOrWhiteSpace(ViewBag.Mensaje as string))
+    {
+        <p class="status @(ViewBag.Error == true ? "error" : "")" role="status">@ViewBag.Mensaje</p>
+    }
+    <section class="panel" style="margin-top:0;">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">MASHUP GEO · LEAFLET + OPENSTREETMAP + OSRM</p>
+                <h2>Localizador de agencias y rutas</h2>
+            </div>
+            <button type="button" id="btn-mi-ubicacion">Usar mi ubicación</button>
+        </div>
+        <p id="ruta-resumen" class="notice">Selecciona una agencia para trazar la ruta desde tu ubicación.</p>
+        <div id="mapa-agencias" style="height:420px;border-radius:12px;border:1px solid var(--line);margin-top:14px;"></div>
+    </section>
+    <section class="accounts" style="margin-top:22px;">
+        <div class="account-list">
+            @foreach (var a in agencias)
+            {
+                <article class="account-card" style="grid-template-columns:1fr;">
+                    <div class="account-meta">
+                        <span class="account-type">@a.Codigo · @a.Ciudad</span>
+                        <strong>@a.Nombre</strong>
+                        <small>@a.Direccion</small>
+                        <small>Horario: @a.Horario</small>
+                        <small>Servicios: @a.Servicios</small>
+                        <button type="button" class="quiet" style="margin-top:8px;"
+                                onclick="trazarRuta(@a.Latitud.ToString(CultureInfo.InvariantCulture), @a.Longitud.ToString(CultureInfo.InvariantCulture), '@a.Nombre')">Trazar ruta OSRM</button>
+                    </div>
+                </article>
+            }
+        </div>
+    </section>
+</main>
+<script>
+const agencias = [
+    @for (int i = 0; i < agencias.Count; i++)
+    {
+        var a = agencias[i];
+        @:{ nombre: "@a.Nombre", direccion: "@a.Direccion", lat: @a.Latitud.ToString(CultureInfo.InvariantCulture), lng: @a.Longitud.ToString(CultureInfo.InvariantCulture) }@(i < agencias.Count - 1 ? "," : "")
+    }
+];
+let origen = { lat: -0.220164, lng: -78.512327 };
+const mapa = L.map('mapa-agencias').setView([origen.lat, origen.lng], 12);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(mapa);
+let marcadorOrigen = L.marker([origen.lat, origen.lng]).addTo(mapa).bindPopup('Tu ubicación');
+let capaRuta = null;
+agencias.forEach(a => L.marker([a.lat, a.lng]).addTo(mapa).bindPopup('<strong>' + a.nombre + '</strong><br>' + a.direccion));
+document.getElementById('btn-mi-ubicacion').addEventListener('click', () => {
+    navigator.geolocation?.getCurrentPosition(pos => {
+        origen = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        marcadorOrigen.setLatLng([origen.lat, origen.lng]).openPopup();
+        mapa.setView([origen.lat, origen.lng], 13);
+    });
+});
+async function trazarRuta(destLat, destLng, nombre) {
+    const url = `https://router.project-osrm.org/route/v1/driving/${origen.lng},${origen.lat};${destLng},${destLat}?overview=full&geometries=geojson`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!data.routes?.length) return;
+    const route = data.routes[0];
+    if (capaRuta) mapa.removeLayer(capaRuta);
+    capaRuta = L.geoJSON(route.geometry, { style: { color: '#087f7b', weight: 5 } }).addTo(mapa);
+    mapa.fitBounds(capaRuta.getBounds(), { padding: [30, 30] });
+    document.getElementById('ruta-resumen').textContent = `Ruta hacia ${nombre}: ${(route.distance/1000).toFixed(2)} km (~${Math.round(route.duration/60)} min).`;
+}
+</script>

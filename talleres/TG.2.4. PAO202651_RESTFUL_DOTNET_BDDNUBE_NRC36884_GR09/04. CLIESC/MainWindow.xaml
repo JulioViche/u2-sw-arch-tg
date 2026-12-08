@@ -82,6 +82,12 @@
                         </StackPanel>
                     </DockPanel>
 
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <Button Content="Conversión Monetaria" Click="Conversion_Click" Padding="14,7" Margin="0,0,8,0" Background="White" Foreground="{StaticResource Navy}" BorderBrush="{StaticResource Line}" BorderThickness="1" FontWeight="SemiBold" Cursor="Hand" />
+                        <Button Content="Pagos con QR" Click="PagosQr_Click" Padding="14,7" Margin="0,0,8,0" Background="White" Foreground="{StaticResource Navy}" BorderBrush="{StaticResource Line}" BorderThickness="1" FontWeight="SemiBold" Cursor="Hand" />
+                        <Button Content="Agencias y Rutas" Click="Agencias_Click" Padding="14,7" Background="White" Foreground="{StaticResource Navy}" BorderBrush="{StaticResource Line}" BorderThickness="1" FontWeight="SemiBold" Cursor="Hand" />
+                    </StackPanel>
+
                     <!-- Tarjetas de Cuentas Interactivas (Selección de cuenta) -->
                     <ListBox x:Name="ListaTarjetasCuentas"
                              SelectionChanged="ListaTarjetasCuentas_SelectionChanged"

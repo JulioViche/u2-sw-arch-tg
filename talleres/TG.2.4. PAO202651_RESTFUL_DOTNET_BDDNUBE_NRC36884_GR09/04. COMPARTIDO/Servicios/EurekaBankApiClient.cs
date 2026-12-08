@@ -126,6 +126,69 @@ public sealed class EurekaBankApiClient(HttpClient httpClient) : IEurekaBankApiC
         response.EnsureSuccessStatusCode();
     }
 
+    public async Task<TasaCambioDto> ConvertirMonedaAsync(string origen, string destino, decimal monto, string token, CancellationToken cancellationToken = default)
+    {
+        var ruta = $"api/eureka/conversion?origen={Uri.EscapeDataString(origen)}&destino={Uri.EscapeDataString(destino)}&monto={monto.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}";
+        using var request = CrearSolicitud(HttpMethod.Get, ruta, token);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<TasaCambioDto>(cancellationToken: cancellationToken)
+            ?? throw new InvalidDataException("Respuesta de conversión vacía.");
+    }
+
+    public async Task<IReadOnlyList<AgenciaDto>> ListarAgenciasAsync(string token, CancellationToken cancellationToken = default)
+    {
+        using var request = CrearSolicitud(HttpMethod.Get, "api/eureka/agencias", token);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<IReadOnlyList<AgenciaDto>>(cancellationToken: cancellationToken) ?? [];
+    }
+
+    public async Task<IReadOnlyList<EstablecimientoDto>> ListarEstablecimientosAsync(string token, CancellationToken cancellationToken = default)
+    {
+        using var request = CrearSolicitud(HttpMethod.Get, "api/eureka/qr/establecimientos", token);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<IReadOnlyList<EstablecimientoDto>>(cancellationToken: cancellationToken) ?? [];
+    }
+
+    public async Task<string> GenerarQrBase64Async(string tokenQr, string token, CancellationToken cancellationToken = default)
+    {
+        using var request = CrearSolicitud(HttpMethod.Get, $"api/eureka/qr/base64?tokenQr={Uri.EscapeDataString(tokenQr)}", token);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        using var doc = await System.Text.Json.JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+        return doc.RootElement.TryGetProperty("qrBase64", out var prop) ? prop.GetString() ?? "" : "";
+    }
+
+    public async Task<PagoQrDto> PagarConQrAsync(string cuentaOrigen, string tokenQr, decimal importe, string? claveIdempotencia, string token, CancellationToken cancellationToken = default)
+    {
+        using var request = CrearSolicitud(HttpMethod.Post, "api/eureka/qr/pagar", token);
+        request.Content = JsonContent.Create(new { cuentaOrigen, tokenQr, importe, claveIdempotencia });
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<PagoQrDto>(cancellationToken: cancellationToken)
+            ?? throw new InvalidDataException("Respuesta de pago QR vacía.");
+    }
+
+    public async Task<IReadOnlyList<PagoQrDto>> ListarPagosQrAsync(string token, CancellationToken cancellationToken = default)
+    {
+        using var request = CrearSolicitud(HttpMethod.Get, "api/eureka/qr/pagos", token);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<IReadOnlyList<PagoQrDto>>(cancellationToken: cancellationToken) ?? [];
+    }
+
+    public async Task<bool> AnularPagoQrAsync(string referencia, string token, CancellationToken cancellationToken = default)
+    {
+        using var request = CrearSolicitud(HttpMethod.Post, "api/eureka/qr/anular", token);
+        request.Content = JsonContent.Create(new { referencia });
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        using var doc = await System.Text.Json.JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+        return doc.RootElement.TryGetProperty("anulado", out var prop) && prop.GetBoolean();
+    }
+
     private HttpRequestMessage CrearSolicitud(HttpMethod metodo, string ruta, string? token)
     {
         var uri = _activeBaseUri is not null ? new Uri(_activeBaseUri, ruta) : new Uri(ruta, UriKind.RelativeOrAbsolute);
