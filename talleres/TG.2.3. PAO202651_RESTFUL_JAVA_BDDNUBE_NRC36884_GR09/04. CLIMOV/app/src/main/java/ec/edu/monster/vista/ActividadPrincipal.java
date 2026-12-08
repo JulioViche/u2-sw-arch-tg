@@ -1,17 +1,23 @@
 package ec.edu.monster.vista;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.util.Base64;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -343,6 +349,105 @@ public final class ActividadPrincipal extends Activity {
 
         // Cargar movimientos iniciales automáticamente
         cargarMovimientos(vistaMovimientos);
+
+        // 5. MASHUP: CONVERSIÓN MONETARIA (FRANKFURTER API)
+        tarjeta.addView(texto("CONVERSIÓN MONETARIA", 12, TURQUESA, true));
+        String[] monedas = {"USD", "EUR", "GBP", "MXN", "COP", "PEN", "BRL", "CHF", "JPY"};
+        Spinner spOrig = new Spinner(this);
+        Spinner spDest = new Spinner(this);
+        ArrayAdapter<String> adaptadorMon = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, monedas);
+        spOrig.setAdapter(adaptadorMon);
+        spDest.setAdapter(adaptadorMon);
+        spDest.setSelection(1);
+        tarjeta.addView(spOrig);
+        tarjeta.addView(spDest);
+        EditText montoConv = campo("Monto a convertir", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        montoConv.setText("100.00");
+        tarjeta.addView(montoConv);
+        TextView txtResConv = texto("", 13, TEXTO, false);
+        Button btnConv = boton("Convertir divisa", false);
+        tarjeta.addView(btnConv);
+        tarjeta.addView(txtResConv);
+        btnConv.setOnClickListener(v -> {
+            try {
+                BigDecimal m = new BigDecimal(montoConv.getText().toString().trim().replace(',', '.'));
+                ejecutar(() -> controlador.convertirMoneda(
+                        (String) spOrig.getSelectedItem(), (String) spDest.getSelectedItem(), m), res -> {
+                    var tc = (ec.edu.monster.modelo.TasaCambio) res;
+                    txtResConv.setText(tc.montoOriginal() + " " + tc.origen() + " = " + tc.montoConvertido()
+                            + " " + tc.destino() + " (Tasa " + tc.tasa() + " · " + tc.fecha() + ")");
+                });
+            } catch (NumberFormatException e) {
+                estado.setText("Ingrese un monto válido para convertir.");
+            }
+        });
+
+        // 6. MASHUP: PAGOS CON QR
+        tarjeta.addView(texto("PAGOS CON CÓDIGO QR", 12, TURQUESA, true));
+        ImageView imgQr = new ImageView(this);
+        imgQr.setAdjustViewBounds(true);
+        LinearLayout.LayoutParams imgLp = new LinearLayout.LayoutParams(dp(160), dp(160));
+        tarjeta.addView(imgQr, imgLp);
+        EditText txtTokenQr = campo("Token QR", InputType.TYPE_CLASS_TEXT);
+        tarjeta.addView(txtTokenQr);
+        EditText txtImporteQr = campo("Importe pago QR", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        txtImporteQr.setText("25.00");
+        tarjeta.addView(txtImporteQr);
+        Button btnPagarQr = boton("Pagar con QR", true);
+        tarjeta.addView(btnPagarQr);
+        TextView txtHistQr = texto("", 12, MUTED, false);
+        tarjeta.addView(txtHistQr);
+
+        ejecutar(() -> controlador.listarEstablecimientos(), res -> {
+            @SuppressWarnings("unchecked") var comercios = (List<ec.edu.monster.modelo.Establecimiento>) res;
+            if (!comercios.isEmpty() && comercios.get(0).tokenQr() != null) {
+                String tok = comercios.get(0).tokenQr();
+                txtTokenQr.setText(tok);
+                ejecutar(() -> controlador.generarQrBase64(tok), b64 -> {
+                    byte[] bytes = Base64.decode((String) b64, Base64.DEFAULT);
+                    Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                    imgQr.setImageBitmap(bmp);
+                });
+            }
+        });
+
+        btnPagarQr.setOnClickListener(v -> {
+            try {
+                BigDecimal imp = new BigDecimal(txtImporteQr.getText().toString().trim().replace(',', '.'));
+                ejecutar(() -> controlador.pagarConQr(cuentaActiva.numero(), txtTokenQr.getText().toString().trim(), imp), res -> {
+                    var pago = (ec.edu.monster.modelo.PagoQr) res;
+                    estado.setText("Pago QR confirmado: " + pago.referencia());
+                    recargarYActualizarUI(saldoBanner, vistaMovimientos);
+                    ejecutar(() -> controlador.listarPagosQr(), hRes -> {
+                        @SuppressWarnings("unchecked") var pagos = (List<ec.edu.monster.modelo.PagoQr>) hRes;
+                        StringBuilder sb = new StringBuilder();
+                        for (var p : pagos) {
+                            sb.append("• ").append(p.referencia()).append(" | ").append(p.establecimiento())
+                              .append(" | ").append(p.importe()).append(" ").append(p.moneda())
+                              .append(" (").append(p.estado()).append(")\n");
+                        }
+                        txtHistQr.setText(sb.toString());
+                    });
+                });
+            } catch (NumberFormatException e) {
+                estado.setText("Ingrese un importe QR válido.");
+            }
+        });
+
+        // 7. MASHUP: LOCALIZADOR DE AGENCIAS
+        tarjeta.addView(texto("LOCALIZADOR DE AGENCIAS", 12, TURQUESA, true));
+        LinearLayout listaAgencias = new LinearLayout(this);
+        listaAgencias.setOrientation(LinearLayout.VERTICAL);
+        tarjeta.addView(listaAgencias);
+        ejecutar(() -> controlador.listarAgencias(), res -> {
+            @SuppressWarnings("unchecked") var agencias = (List<ec.edu.monster.modelo.Agencia>) res;
+            for (var a : agencias) {
+                Button b = boton(a.nombre() + " (" + a.ciudad() + ") - Ver ruta", false);
+                b.setOnClickListener(ev -> startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://www.openstreetmap.org/directions?to=" + a.latitud() + "%2C" + a.longitud()))));
+                listaAgencias.addView(b);
+            }
+        });
     }
 
     private void cargarMovimientos(LinearLayout contenedorMovimientos) {

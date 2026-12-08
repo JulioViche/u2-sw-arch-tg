@@ -121,6 +121,115 @@ public class ControladorEureka {
         return Response.ok(java.util.Map.of("cerrada", true)).build();
     }
 
+    @GET
+    @Path("conversion")
+    public Response convertirMoneda(
+            @HeaderParam("Authorization") String authorization,
+            @QueryParam("origen") String origen,
+            @QueryParam("destino") String destino,
+            @QueryParam("monto") java.math.BigDecimal monto) {
+        try {
+            return Response.ok(servicio.convertirMoneda(extraerToken(authorization), origen, destino, monto)).build();
+        } catch (SecurityException e) {
+            return Response.status(Response.Status.UNAUTHORIZED).build();
+        } catch (IllegalArgumentException e) {
+            return Response.status(Response.Status.BAD_REQUEST).entity(java.util.Map.of("error", e.getMessage())).build();
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Error al convertir moneda.", e);
+            return Response.serverError().entity(java.util.Map.of("error", e.getMessage())).build();
+        }
+    }
+
+    @GET
+    @Path("agencias")
+    public Response listarAgencias(@HeaderParam("Authorization") String authorization) {
+        try {
+            return Response.ok(servicio.listarAgencias(extraerToken(authorization))).build();
+        } catch (SecurityException e) {
+            return Response.status(Response.Status.UNAUTHORIZED).build();
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Error al listar agencias.", e);
+            return Response.serverError().entity(List.of()).build();
+        }
+    }
+
+    @GET
+    @Path("qr/establecimientos")
+    public Response listarEstablecimientos(@HeaderParam("Authorization") String authorization) {
+        try {
+            return Response.ok(servicio.listarEstablecimientos(extraerToken(authorization))).build();
+        } catch (SecurityException e) {
+            return Response.status(Response.Status.UNAUTHORIZED).build();
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Error al listar establecimientos.", e);
+            return Response.serverError().entity(List.of()).build();
+        }
+    }
+
+    @GET
+    @Path("qr/base64")
+    public Response generarQrBase64(
+            @HeaderParam("Authorization") String authorization,
+            @QueryParam("tokenQr") String tokenQr) {
+        try {
+            String b64 = servicio.generarQrBase64(extraerToken(authorization), tokenQr);
+            return Response.ok(java.util.Map.of("qrBase64", b64)).build();
+        } catch (SecurityException e) {
+            return Response.status(Response.Status.UNAUTHORIZED).build();
+        } catch (RuntimeException e) {
+            return Response.status(Response.Status.BAD_REQUEST).entity(java.util.Map.of("error", e.getMessage())).build();
+        }
+    }
+
+    @POST
+    @Path("qr/pagar")
+    public Response pagarConQr(
+            @HeaderParam("Authorization") String authorization,
+            java.util.Map<String, Object> body) {
+        if (body == null) return Response.status(Response.Status.BAD_REQUEST).build();
+        try {
+            String cuentaOrigen = String.valueOf(body.getOrDefault("cuentaOrigen", ""));
+            String tokenQr = String.valueOf(body.getOrDefault("tokenQr", ""));
+            java.math.BigDecimal importe = new java.math.BigDecimal(String.valueOf(body.getOrDefault("importe", "0")));
+            String claveIdemp = body.get("claveIdempotencia") == null ? null : String.valueOf(body.get("claveIdempotencia"));
+            return Response.ok(servicio.pagarConQr(extraerToken(authorization), cuentaOrigen, tokenQr, importe, claveIdemp)).build();
+        } catch (SecurityException e) {
+            return Response.status(Response.Status.UNAUTHORIZED).build();
+        } catch (IllegalArgumentException | SQLException e) {
+            return Response.status(Response.Status.BAD_REQUEST).entity(java.util.Map.of("error", e.getMessage())).build();
+        }
+    }
+
+    @GET
+    @Path("qr/pagos")
+    public Response listarPagosQr(@HeaderParam("Authorization") String authorization) {
+        try {
+            return Response.ok(servicio.listarPagosQr(extraerToken(authorization))).build();
+        } catch (SecurityException e) {
+            return Response.status(Response.Status.UNAUTHORIZED).build();
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Error al listar pagos QR.", e);
+            return Response.serverError().entity(List.of()).build();
+        }
+    }
+
+    @POST
+    @Path("qr/anular")
+    public Response anularPagoQr(
+            @HeaderParam("Authorization") String authorization,
+            java.util.Map<String, Object> body) {
+        if (body == null) return Response.status(Response.Status.BAD_REQUEST).build();
+        try {
+            String referencia = String.valueOf(body.getOrDefault("referencia", ""));
+            boolean ok = servicio.anularPagoQr(extraerToken(authorization), referencia);
+            return Response.ok(java.util.Map.of("anulado", ok)).build();
+        } catch (SecurityException e) {
+            return Response.status(Response.Status.UNAUTHORIZED).build();
+        } catch (SQLException | RuntimeException e) {
+            return Response.serverError().entity(java.util.Map.of("anulado", false)).build();
+        }
+    }
+
     private static String extraerToken(String authorization) {
         return authorization != null && authorization.regionMatches(true, 0, "Bearer ", 0, 7)
                 ? authorization.substring(7).strip() : null;

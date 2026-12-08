@@ -100,7 +100,10 @@ public final class ConsolaVista {
             System.out.println("3. Registrar retiro");
             System.out.println("4. Transferir");
             System.out.println("5. Cambiar cuenta");
-            System.out.println("6. Cerrar sesión");
+            System.out.println("6. Conversión monetaria (Frankfurter API)");
+            System.out.println("7. Pagos con código QR");
+            System.out.println("8. Localizador de agencias");
+            System.out.println("9. Cerrar sesión");
             System.out.println("0. Salir");
 
             String opcion = leer(entrada, consola, "Opción: ").strip();
@@ -116,7 +119,10 @@ public final class ConsolaVista {
                 case "3" -> retirar(entrada, consola, cuentaActiva);
                 case "4" -> transferir(entrada, consola, cuentaActiva);
                 case "5" -> { return; } // Volver al listado de cuentas
-                case "6" -> {
+                case "6" -> convertirMoneda(entrada, consola);
+                case "7" -> menuPagosQr(entrada, consola, cuentaActiva);
+                case "8" -> listarAgencias();
+                case "9" -> {
                     cerrarSesionSegura();
                     System.out.println("Sesión cerrada.");
                     System.exit(0);
@@ -124,6 +130,78 @@ public final class ConsolaVista {
                 }
                 default -> System.out.println("Seleccione una opción válida.");
             }
+        }
+    }
+
+    private void convertirMoneda(Scanner entrada, Console consola) {
+        String origen = leer(entrada, consola, "Moneda origen (ej. USD): ");
+        String destino = leer(entrada, consola, "Moneda destino (ej. EUR): ");
+        String montoTxt = leer(entrada, consola, "Monto: ");
+        if (origen == null || destino == null || montoTxt == null) return;
+        try {
+            var res = controlador.convertirMoneda(origen.strip(), destino.strip(), new BigDecimal(montoTxt.strip()));
+            System.out.printf("  Tasa (%s): 1 %s = %s %s%n", res.fecha(), res.origen(), res.tasa(), res.destino());
+            System.out.printf("  Resultado: %s %s = %s %s%n",
+                    res.montoOriginal(), res.origen(), res.montoConvertido(), res.destino());
+        } catch (Exception e) {
+            System.out.println("Error en conversión: " + e.getMessage());
+        }
+    }
+
+    private void menuPagosQr(Scanner entrada, Console consola, Cuenta cuentaOrigen) {
+        try {
+            var comercios = controlador.listarEstablecimientos();
+            System.out.println("\n  --- Establecimientos afiliados QR ---");
+            for (var c : comercios) {
+                System.out.printf("  [%d] %s | Token QR: %s%n", c.idEstablecimiento(), c.nombre(), c.tokenQr());
+            }
+            System.out.println("  1) Pagar con QR   2) Ver historial QR   3) Anular pago QR   0) Volver");
+            String op = leer(entrada, consola, "Opción QR: ");
+            if (op == null || "0".equals(op.strip())) return;
+            switch (op.strip()) {
+                case "1" -> {
+                    String tokenQr = leer(entrada, consola, "Token QR: ");
+                    String importeTxt = leer(entrada, consola, "Importe: ");
+                    if (tokenQr == null || importeTxt == null) return;
+                    var pago = controlador.pagarConQr(cuentaOrigen.numero(), tokenQr.strip(), new BigDecimal(importeTxt.strip()));
+                    System.out.printf("  Pago QR confirmado [%s] a %s por %s %s%n",
+                            pago.referencia(), pago.establecimiento(), pago.importe(), pago.moneda());
+                    refrescarCuentasSeguro();
+                }
+                case "2" -> {
+                    var pagos = controlador.listarPagosQr();
+                    for (var p : pagos) {
+                        System.out.printf("  %s | %s | %s %s | %s | %s%n",
+                                p.referencia(), p.establecimiento(), p.importe(), p.moneda(), p.estado(), p.fecha());
+                    }
+                    if (pagos.isEmpty()) System.out.println("  Sin pagos QR registrados.");
+                }
+                case "3" -> {
+                    String ref = leer(entrada, consola, "Referencia a anular: ");
+                    if (ref != null && controlador.anularPagoQr(ref.strip())) {
+                        System.out.println("  Pago QR anulado.");
+                        refrescarCuentasSeguro();
+                    } else {
+                        System.out.println("  No se pudo anular el pago QR.");
+                    }
+                }
+                default -> System.out.println("Opción no válida.");
+            }
+        } catch (Exception e) {
+            System.out.println("Error en módulo QR: " + e.getMessage());
+        }
+    }
+
+    private void listarAgencias() {
+        try {
+            var agencias = controlador.listarAgencias();
+            System.out.println("\n  --- Agencias EurekaBank Activas ---");
+            for (var a : agencias) {
+                System.out.printf("  [%s] %s (%s) - %s | Horario: %s | Coords: %s, %s%n",
+                        a.codigo(), a.nombre(), a.ciudad(), a.direccion(), a.horario(), a.latitud(), a.longitud());
+            }
+        } catch (Exception e) {
+            System.out.println("Error al consultar agencias: " + e.getMessage());
         }
     }
 

@@ -7,7 +7,9 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Cursor;
+import java.awt.Desktop;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.GradientPaint;
@@ -34,6 +36,7 @@ import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -258,6 +261,21 @@ public final class VistaEureka {
         secHeader.add(textoSec, BorderLayout.WEST);
         secHeader.add(activas, BorderLayout.EAST);
         cuerpo.add(secHeader);
+        cuerpo.add(espaciador(10));
+
+        JPanel mashupBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        mashupBar.setOpaque(false);
+        mashupBar.setMaximumSize(new Dimension(Short.MAX_VALUE, 40));
+        BotonSecundario btnConversion = new BotonSecundario("Conversión Monetaria");
+        btnConversion.addActionListener(e -> abrirDialogoConversion());
+        BotonSecundario btnPagosQr = new BotonSecundario("Pagos con QR");
+        btnPagosQr.addActionListener(e -> abrirDialogoPagosQr());
+        BotonSecundario btnAgencias = new BotonSecundario("Agencias y Rutas");
+        btnAgencias.addActionListener(e -> abrirDialogoAgencias());
+        mashupBar.add(btnConversion);
+        mashupBar.add(btnPagosQr);
+        mashupBar.add(btnAgencias);
+        cuerpo.add(mashupBar);
         cuerpo.add(espaciador(12));
 
         // Tarjetas de Cuentas
@@ -930,5 +948,171 @@ public final class VistaEureka {
             g.fillOval(getWidth() - 230, -130, 360, 360);
             g.dispose();
         }
+    }
+
+    private void abrirDialogoConversion() {
+        JDialog dlg = new JDialog(ventana, "Conversión Monetaria (Frankfurter API)", true);
+        dlg.setSize(440, 320);
+        dlg.setLocationRelativeTo(ventana);
+        JPanel p = new JPanel(new GridLayout(0, 1, 8, 8));
+        p.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
+        p.setBackground(Color.WHITE);
+
+        String[] monedas = {"USD", "EUR", "GBP", "MXN", "COP", "PEN", "BRL", "CHF", "JPY"};
+        JComboBox<String> cbOrigen = new JComboBox<>(monedas);
+        JComboBox<String> cbDestino = new JComboBox<>(monedas);
+        cbDestino.setSelectedItem("EUR");
+        JTextField txtMonto = new JTextField("100.00");
+        JLabel lblResultado = new JLabel("Ingresa los datos y presiona Convertir.");
+        lblResultado.setForeground(AZUL);
+        lblResultado.setFont(new Font("Segoe UI", Font.BOLD, 13));
+
+        BotonPrimario btn = new BotonPrimario("Convertir divisa");
+        btn.addActionListener(e -> {
+            try {
+                var res = controlador.convertirMoneda(
+                        (String) cbOrigen.getSelectedItem(),
+                        (String) cbDestino.getSelectedItem(),
+                        new BigDecimal(txtMonto.getText().trim()));
+                lblResultado.setText(String.format("%s %s = %s %s (Tasa %s · %s)",
+                        res.montoOriginal(), res.origen(), res.montoConvertido(), res.destino(), res.tasa(), res.fecha()));
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(dlg, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        });
+
+        p.add(new JLabel("Moneda origen:")); p.add(cbOrigen);
+        p.add(new JLabel("Moneda destino:")); p.add(cbDestino);
+        p.add(new JLabel("Monto:")); p.add(txtMonto);
+        p.add(btn); p.add(lblResultado);
+        dlg.setContentPane(p);
+        dlg.setVisible(true);
+    }
+
+    private void abrirDialogoPagosQr() {
+        JDialog dlg = new JDialog(ventana, "Pagos con Código QR", true);
+        dlg.setSize(760, 520);
+        dlg.setLocationRelativeTo(ventana);
+        JPanel root = new JPanel(new BorderLayout(12, 12));
+        root.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+        root.setBackground(FONDO);
+
+        JPanel form = new JPanel(new GridLayout(0, 2, 8, 8));
+        form.setBackground(Color.WHITE);
+        form.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+
+        JComboBox<String> cbCuentas = new JComboBox<>();
+        for (Cuenta c : controlador.cuentas()) cbCuentas.addItem(c.numero());
+        if (cuentaActiva != null) cbCuentas.setSelectedItem(cuentaActiva.numero());
+
+        JTextField txtTokenQr = new JTextField();
+        JTextField txtImporte = new JTextField("25.00");
+        JLabel lblQrImg = new JLabel("QR", SwingConstants.CENTER);
+        lblQrImg.setPreferredSize(new Dimension(150, 150));
+
+        try {
+            var comercios = controlador.listarEstablecimientos();
+            if (!comercios.isEmpty() && comercios.get(0).tokenQr() != null) {
+                String tok = comercios.get(0).tokenQr();
+                txtTokenQr.setText(tok);
+                byte[] png = java.util.Base64.getDecoder().decode(controlador.generarQrBase64(tok));
+                lblQrImg.setText("");
+                lblQrImg.setIcon(new ImageIcon(new ImageIcon(png).getImage().getScaledInstance(140, 140, Image.SCALE_SMOOTH)));
+            }
+        } catch (Exception ignored) {}
+
+        DefaultTableModel modeloPagos = new DefaultTableModel(
+                new String[]{"Referencia", "Comercio", "Cuenta", "Importe", "Estado", "Fecha"}, 0);
+        Runnable cargarPagos = () -> {
+            modeloPagos.setRowCount(0);
+            try {
+                for (var p : controlador.listarPagosQr()) {
+                    modeloPagos.addRow(new Object[]{p.referencia(), p.establecimiento(), p.cuentaOrigen(),
+                            p.importe() + " " + p.moneda(), p.estado(), p.fecha()});
+                }
+            } catch (Exception ignored) {}
+        };
+        cargarPagos.run();
+
+        BotonPrimario btnPagar = new BotonPrimario("Pagar con QR");
+        btnPagar.addActionListener(e -> {
+            try {
+                var pago = controlador.pagarConQr(
+                        (String) cbCuentas.getSelectedItem(),
+                        txtTokenQr.getText().trim(),
+                        new BigDecimal(txtImporte.getText().trim()));
+                JOptionPane.showMessageDialog(dlg, "Pago confirmado: " + pago.referencia());
+                cargarPagos.run();
+                refrescarCuentasYSaldos(cuentaActiva == null ? null : cuentaActiva.numero());
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(dlg, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        });
+
+        BotonSecundario btnAnular = new BotonSecundario("Anular seleccionado");
+        btnAnular.addActionListener(e -> {
+            int row = ((JTable) ((JScrollPane) root.getComponent(1)).getViewport().getView()).getSelectedRow();
+            if (row < 0) return;
+            String ref = (String) modeloPagos.getValueAt(row, 0);
+            if (controlador.anularPagoQr(ref)) {
+                cargarPagos.run();
+                refrescarCuentasYSaldos(cuentaActiva == null ? null : cuentaActiva.numero());
+            } else {
+                JOptionPane.showMessageDialog(dlg, "No se pudo anular el pago.", "Aviso", JOptionPane.WARNING_MESSAGE);
+            }
+        });
+
+        form.add(new JLabel("Cuenta origen:")); form.add(cbCuentas);
+        form.add(new JLabel("Token QR:")); form.add(txtTokenQr);
+        form.add(new JLabel("Importe:")); form.add(txtImporte);
+        form.add(btnPagar); form.add(btnAnular);
+
+        JPanel top = new JPanel(new BorderLayout(12, 0));
+        top.setOpaque(false);
+        top.add(form, BorderLayout.CENTER);
+        top.add(lblQrImg, BorderLayout.EAST);
+
+        root.add(top, BorderLayout.NORTH);
+        root.add(new JScrollPane(new JTable(modeloPagos)), BorderLayout.CENTER);
+        dlg.setContentPane(root);
+        dlg.setVisible(true);
+    }
+
+    private void abrirDialogoAgencias() {
+        JDialog dlg = new JDialog(ventana, "Localizador de Agencias y Rutas", true);
+        dlg.setSize(760, 440);
+        dlg.setLocationRelativeTo(ventana);
+        JPanel root = new JPanel(new BorderLayout(10, 10));
+        root.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+        root.setBackground(FONDO);
+
+        DefaultTableModel modelo = new DefaultTableModel(
+                new String[]{"Código", "Nombre", "Ciudad", "Dirección", "Horario", "Lat", "Lng"}, 0);
+        try {
+            for (var a : controlador.listarAgencias()) {
+                modelo.addRow(new Object[]{a.codigo(), a.nombre(), a.ciudad(), a.direccion(),
+                        a.horario(), a.latitud(), a.longitud()});
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(dlg, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
+
+        JTable tabla = new JTable(modelo);
+        BotonPrimario btnMapa = new BotonPrimario("Abrir ruta en OpenStreetMap");
+        btnMapa.addActionListener(e -> {
+            int row = tabla.getSelectedRow();
+            if (row < 0) return;
+            String lat = String.valueOf(modelo.getValueAt(row, 5));
+            String lng = String.valueOf(modelo.getValueAt(row, 6));
+            try {
+                Desktop.getDesktop().browse(new java.net.URI(
+                        "https://www.openstreetmap.org/directions?to=" + lat + "%2C" + lng));
+            } catch (Exception ignored) {}
+        });
+
+        root.add(new JScrollPane(tabla), BorderLayout.CENTER);
+        root.add(btnMapa, BorderLayout.SOUTH);
+        dlg.setContentPane(root);
+        dlg.setVisible(true);
     }
 }

@@ -72,6 +72,55 @@ public final class ControladorEscritorio {
         transferenciaPendiente = null;
         return resultado;
     }
+
+    public ec.edu.monster.modelo.TasaCambio convertirMoneda(String origen, String destino, BigDecimal monto) {
+        exigirSesion();
+        try { return cliente.convertirMoneda(token, origen, destino, monto); }
+        catch (IOException e) { expirarSiCorresponde(e); throw new IllegalStateException(e.getMessage(), e); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
+    }
+
+    public List<ec.edu.monster.modelo.Agencia> listarAgencias() {
+        exigirSesion();
+        try { return cliente.listarAgencias(token); }
+        catch (IOException e) { expirarSiCorresponde(e); throw new IllegalStateException(e.getMessage(), e); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
+    }
+
+    public List<ec.edu.monster.modelo.Establecimiento> listarEstablecimientos() {
+        exigirSesion();
+        try { return cliente.listarEstablecimientos(token); }
+        catch (IOException e) { expirarSiCorresponde(e); throw new IllegalStateException(e.getMessage(), e); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
+    }
+
+    public String generarQrBase64(String tokenQr) {
+        exigirSesion();
+        try { return cliente.generarQrBase64(token, tokenQr); }
+        catch (IOException e) { expirarSiCorresponde(e); throw new IllegalStateException(e.getMessage(), e); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
+    }
+
+    public ec.edu.monster.modelo.PagoQr pagarConQr(String cuentaOrigen, String tokenQr, BigDecimal importe) {
+        exigirSesion();
+        try { return cliente.pagarConQr(token, cuentaOrigen, tokenQr, importe, java.util.UUID.randomUUID().toString()); }
+        catch (IOException e) { expirarSiCorresponde(e); throw new IllegalStateException(e.getMessage(), e); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
+    }
+
+    public List<ec.edu.monster.modelo.PagoQr> listarPagosQr() {
+        exigirSesion();
+        try { return cliente.listarPagosQr(token); }
+        catch (IOException e) { expirarSiCorresponde(e); throw new IllegalStateException(e.getMessage(), e); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
+    }
+
+    public boolean anularPagoQr(String referencia) {
+        exigirSesion();
+        try { return cliente.anularPagoQr(token, referencia); }
+        catch (IOException e) { expirarSiCorresponde(e); throw new IllegalStateException(e.getMessage(), e); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
+    }
     private void exigirSesion() { if (!estaAutenticado()) throw new IllegalStateException("Inicie sesión para continuar."); }
     private void expirarSiCorresponde(IOException error) { if (error.getMessage() != null && error.getMessage().contains("HTTP 401")) { token = null; usuario = null; cuentas = List.of(); transferenciaPendiente = null; } }
     private record TransferenciaPendiente(String origen, String destino, BigDecimal importe, String clave) {
