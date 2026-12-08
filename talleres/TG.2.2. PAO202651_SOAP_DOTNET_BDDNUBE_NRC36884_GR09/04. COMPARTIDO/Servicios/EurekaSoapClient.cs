@@ -119,6 +119,96 @@ public sealed class EurekaSoapClient : IEurekaSoapClient, IDisposable
         return LeerEntero(response, "resultado", "cerrarSesion", "return");
     }
 
+    public async Task<TasaCambio> ConvertirMonedaAsync(string token, string origen, string destino, decimal monto, CancellationToken cancellationToken = default)
+    {
+        var response = await EnviarAsync("convertirMoneda", writer =>
+        {
+            EscribirParametro(writer, "token", token);
+            EscribirParametro(writer, "origen", origen);
+            EscribirParametro(writer, "destino", destino);
+            EscribirParametro(writer, "monto", monto.ToString("0.00", CultureInfo.InvariantCulture));
+        }, cancellationToken);
+        var el = response.Descendants().FirstOrDefault(e => e.Name.LocalName.Equals("tasaCambio", StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidDataException("Respuesta SOAP incompleta: tasaCambio");
+        return new TasaCambio(
+            LeerTexto(el, "origen"), LeerTexto(el, "destino"), LeerDecimal(el, "tasa"),
+            LeerTexto(el, "fecha"), LeerDecimal(el, "montoOriginal"), LeerDecimal(el, "montoConvertido"));
+    }
+
+    public async Task<IReadOnlyList<Agencia>> ListarAgenciasAsync(string token, CancellationToken cancellationToken = default)
+    {
+        var response = await EnviarAsync("listarAgencias", writer => EscribirParametro(writer, "token", token), cancellationToken);
+        return response.Descendants()
+            .Where(e => e.Name.LocalName.Equals("agencia", StringComparison.OrdinalIgnoreCase) && e.Elements().Any())
+            .Select(el => new Agencia(
+                LeerTexto(el, "codigo"), LeerTexto(el, "nombre"), LeerTexto(el, "direccion"),
+                LeerTexto(el, "ciudad"), LeerTexto(el, "provincia"), LeerTexto(el, "telefono"),
+                LeerTexto(el, "correo"), LeerDecimal(el, "latitud"), LeerDecimal(el, "longitud"),
+                LeerTexto(el, "horario"), LeerTexto(el, "servicios"), LeerTexto(el, "estado")))
+            .ToArray();
+    }
+
+    public async Task<IReadOnlyList<Establecimiento>> ListarEstablecimientosAsync(string token, CancellationToken cancellationToken = default)
+    {
+        var response = await EnviarAsync("listarEstablecimientos", writer => EscribirParametro(writer, "token", token), cancellationToken);
+        return response.Descendants()
+            .Where(e => e.Name.LocalName.Equals("establecimiento", StringComparison.OrdinalIgnoreCase)
+                        && e.Elements().Any(h => h.Name.LocalName.Equals("idEstablecimiento", StringComparison.OrdinalIgnoreCase)))
+            .Select(el => new Establecimiento(
+                LeerInt(el, "idEstablecimiento"), LeerTexto(el, "nombre"), LeerTexto(el, "ruc"),
+                LeerTexto(el, "direccion"), LeerTexto(el, "telefono"), LeerTexto(el, "correo"),
+                LeerTexto(el, "cuentaReceptora"), LeerTexto(el, "tokenQr"), LeerTexto(el, "estado")))
+            .ToArray();
+    }
+
+    public async Task<string> GenerarQrBase64Async(string token, string tokenQr, CancellationToken cancellationToken = default)
+    {
+        var response = await EnviarAsync("generarQrBase64", writer =>
+        {
+            EscribirParametro(writer, "token", token);
+            EscribirParametro(writer, "tokenQr", tokenQr);
+        }, cancellationToken);
+        return response.Descendants().FirstOrDefault(e => e.Name.LocalName.Equals("qrBase64", StringComparison.OrdinalIgnoreCase))?.Value ?? "";
+    }
+
+    public async Task<PagoQr> PagarConQrAsync(string token, string cuentaOrigen, string tokenQr, decimal importe, string claveIdempotencia, CancellationToken cancellationToken = default)
+    {
+        var response = await EnviarAsync("pagarConQr", writer =>
+        {
+            EscribirParametro(writer, "token", token);
+            EscribirParametro(writer, "cuentaOrigen", cuentaOrigen);
+            EscribirParametro(writer, "tokenQr", tokenQr);
+            EscribirParametro(writer, "importe", importe.ToString("0.00", CultureInfo.InvariantCulture));
+            EscribirParametro(writer, "claveIdempotencia", claveIdempotencia);
+        }, cancellationToken);
+        return LeerPagosQr(response).FirstOrDefault() ?? throw new InvalidDataException("Respuesta SOAP incompleta: pagoQr");
+    }
+
+    public async Task<IReadOnlyList<PagoQr>> ListarPagosQrAsync(string token, CancellationToken cancellationToken = default)
+    {
+        var response = await EnviarAsync("listarPagosQr", writer => EscribirParametro(writer, "token", token), cancellationToken);
+        return LeerPagosQr(response);
+    }
+
+    public async Task<int> AnularPagoQrAsync(string token, string referencia, CancellationToken cancellationToken = default)
+    {
+        var response = await EnviarAsync("anularPagoQr", writer =>
+        {
+            EscribirParametro(writer, "token", token);
+            EscribirParametro(writer, "referencia", referencia);
+        }, cancellationToken);
+        return LeerEntero(response, "resultado", "anularPagoQr", "return");
+    }
+
+    private static IReadOnlyList<PagoQr> LeerPagosQr(XDocument response) =>
+        response.Descendants()
+            .Where(e => e.Name.LocalName.Equals("pagoQr", StringComparison.OrdinalIgnoreCase)
+                        && e.Elements().Any(h => h.Name.LocalName.Equals("referencia", StringComparison.OrdinalIgnoreCase)))
+            .Select(el => new PagoQr(
+                LeerTexto(el, "referencia"), LeerTexto(el, "cuentaOrigen"), LeerTexto(el, "establecimiento"),
+                LeerDecimal(el, "importe"), LeerTexto(el, "moneda"), LeerTexto(el, "estado"), LeerTexto(el, "fecha")))
+            .ToArray();
+
     private async Task<XDocument> EnviarAsync(string operacion, Action<XmlWriter> escribirParametros, CancellationToken cancellationToken)
     {
         var contenido = new StringBuilder();

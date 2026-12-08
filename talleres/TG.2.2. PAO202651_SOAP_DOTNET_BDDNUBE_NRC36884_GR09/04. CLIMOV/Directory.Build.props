@@ -1,5 +1,5 @@
 <Project>
   <PropertyGroup>
-    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)..\..\obj\soap-maui\</BaseIntermediateOutputPath>
+    <BaseIntermediateOutputPath>$(LocalAppData)\eb-obj\soap-maui\</BaseIntermediateOutputPath>
   </PropertyGroup>
 </Project>

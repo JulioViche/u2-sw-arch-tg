@@ -261,6 +261,145 @@ public sealed class HomeController(IEurekaSoapClient servicio) : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    [HttpGet]
+    public IActionResult Conversion()
+    {
+        if (!TieneSesion()) return RedirigirSinSesion();
+        ViewBag.Usuario = HttpContext.Session.GetString(ClaveUsuario);
+        ViewBag.Origen = "USD";
+        ViewBag.Destino = "EUR";
+        ViewBag.Monto = "100.00";
+        return View();
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Conversion(string origen, string destino, string monto)
+    {
+        if (!TieneSesion()) return RedirigirSinSesion();
+        ViewBag.Usuario = HttpContext.Session.GetString(ClaveUsuario);
+        ViewBag.Origen = origen;
+        ViewBag.Destino = destino;
+        ViewBag.Monto = monto;
+        try
+        {
+            var token = HttpContext.Session.GetString(ClaveToken)!;
+            var val = decimal.Parse((monto ?? "0").Trim().Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture);
+            ViewBag.Resultado = await _servicio.ConvertirMonedaAsync(token, origen, destino, val);
+        }
+        catch (Exception ex)
+        {
+            if (Expirada(ex)) { HttpContext.Session.Clear(); return RedirigirSinSesion(); }
+            ViewBag.Error = true;
+            ViewBag.Mensaje = ex.Message;
+        }
+        return View();
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> PagosQr()
+    {
+        if (!TieneSesion()) return RedirigirSinSesion();
+        await CargarDatosQrAsync();
+        return View();
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> PagosQr(string cuentaOrigen, string tokenQr, string importe, string? claveIdempotencia)
+    {
+        if (!TieneSesion()) return RedirigirSinSesion();
+        var token = HttpContext.Session.GetString(ClaveToken)!;
+        try
+        {
+            var val = decimal.Parse((importe ?? "0").Trim().Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture);
+            var idemp = string.IsNullOrWhiteSpace(claveIdempotencia) ? Guid.NewGuid().ToString() : claveIdempotencia;
+            var pago = await _servicio.PagarConQrAsync(token, cuentaOrigen, tokenQr, val, idemp);
+            ViewBag.Mensaje = $"Pago QR registrado con referencia {pago.Referencia}.";
+        }
+        catch (Exception ex)
+        {
+            if (Expirada(ex)) { HttpContext.Session.Clear(); return RedirigirSinSesion(); }
+            ViewBag.Error = true;
+            ViewBag.Mensaje = ex.Message;
+        }
+        await CargarDatosQrAsync();
+        return View();
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AnularPagoQr(string referencia)
+    {
+        if (!TieneSesion()) return RedirigirSinSesion();
+        var token = HttpContext.Session.GetString(ClaveToken)!;
+        try
+        {
+            var ok = await _servicio.AnularPagoQrAsync(token, referencia) == 1;
+            TempData["EsError"] = !ok;
+            TempData["Mensaje"] = ok ? $"Pago {referencia} anulado." : "No se pudo anular el pago QR.";
+        }
+        catch (Exception ex)
+        {
+            if (Expirada(ex)) { HttpContext.Session.Clear(); return RedirigirSinSesion(); }
+            TempData["EsError"] = true;
+            TempData["Mensaje"] = ex.Message;
+        }
+        return RedirectToAction(nameof(PagosQr));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> QrImagen(string tokenQr)
+    {
+        if (!TieneSesion() || string.IsNullOrWhiteSpace(tokenQr)) return Unauthorized();
+        var token = HttpContext.Session.GetString(ClaveToken)!;
+        var b64 = await _servicio.GenerarQrBase64Async(token, tokenQr);
+        return File(Convert.FromBase64String(b64), "image/png");
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Agencias()
+    {
+        if (!TieneSesion()) return RedirigirSinSesion();
+        ViewBag.Usuario = HttpContext.Session.GetString(ClaveUsuario);
+        var token = HttpContext.Session.GetString(ClaveToken)!;
+        try
+        {
+            ViewBag.Agencias = await _servicio.ListarAgenciasAsync(token);
+        }
+        catch (Exception ex)
+        {
+            if (Expirada(ex)) { HttpContext.Session.Clear(); return RedirigirSinSesion(); }
+            ViewBag.Error = true;
+            ViewBag.Mensaje = ex.Message;
+            ViewBag.Agencias = Array.Empty<Agencia>();
+        }
+        return View();
+    }
+
+    private async Task CargarDatosQrAsync()
+    {
+        var token = HttpContext.Session.GetString(ClaveToken)!;
+        ViewBag.Usuario = HttpContext.Session.GetString(ClaveUsuario);
+        ViewBag.ClaveIdempotencia = Guid.NewGuid().ToString();
+        ViewBag.Mensaje ??= TempData["Mensaje"] as string;
+        ViewBag.Error ??= TempData["EsError"] as bool? ?? false;
+        try
+        {
+            ViewBag.Cuentas = await _servicio.TraerCuentasAsync(token);
+            ViewBag.Establecimientos = await _servicio.ListarEstablecimientosAsync(token);
+            ViewBag.Pagos = await _servicio.ListarPagosQrAsync(token);
+        }
+        catch (Exception ex)
+        {
+            ViewBag.Error = true;
+            ViewBag.Mensaje = ex.Message;
+            ViewBag.Cuentas ??= Array.Empty<Cuenta>();
+            ViewBag.Establecimientos ??= Array.Empty<Establecimiento>();
+            ViewBag.Pagos ??= Array.Empty<PagoQr>();
+        }
+    }
+
     private bool TieneSesion() => !string.IsNullOrEmpty(HttpContext.Session.GetString(ClaveUsuario))
         && !string.IsNullOrEmpty(HttpContext.Session.GetString(ClaveToken));
     private static bool Expirada(Exception error) =>

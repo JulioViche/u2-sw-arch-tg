@@ -129,6 +129,49 @@ public sealed class EurekaBankController(IEurekaSoapClient servicio)
             throw new InvalidOperationException("Inicie sesión primero.");
     }
 
+    public Task<TasaCambio> ConvertirMonedaAsync(string origen, string destino, decimal monto, CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return ConSesionAsync(() => _servicio.ConvertirMonedaAsync(_token!, origen, destino, monto, cancellationToken));
+    }
+
+    public Task<IReadOnlyList<Agencia>> ListarAgenciasAsync(CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return ConSesionAsync(() => _servicio.ListarAgenciasAsync(_token!, cancellationToken));
+    }
+
+    public Task<IReadOnlyList<Establecimiento>> ListarEstablecimientosAsync(CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return ConSesionAsync(() => _servicio.ListarEstablecimientosAsync(_token!, cancellationToken));
+    }
+
+    public Task<string> GenerarQrBase64Async(string tokenQr, CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return ConSesionAsync(() => _servicio.GenerarQrBase64Async(_token!, tokenQr, cancellationToken));
+    }
+
+    public Task<PagoQr> PagarConQrAsync(string cuentaOrigen, string tokenQr, decimal importe, string? claveIdempotencia = null, CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        var idemp = string.IsNullOrWhiteSpace(claveIdempotencia) ? Guid.NewGuid().ToString() : claveIdempotencia.Trim();
+        return ConSesionAsync(() => _servicio.PagarConQrAsync(_token!, cuentaOrigen, tokenQr, importe, idemp, cancellationToken));
+    }
+
+    public Task<IReadOnlyList<PagoQr>> ListarPagosQrAsync(CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return ConSesionAsync(() => _servicio.ListarPagosQrAsync(_token!, cancellationToken));
+    }
+
+    public Task<bool> AnularPagoQrAsync(string referencia, CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return ConSesionAsync(async () => await _servicio.AnularPagoQrAsync(_token!, referencia, cancellationToken) == 1);
+    }
+
     private async Task<T> ConSesionAsync<T>(Func<Task<T>> operacion)
     {
         try { return await operacion(); }

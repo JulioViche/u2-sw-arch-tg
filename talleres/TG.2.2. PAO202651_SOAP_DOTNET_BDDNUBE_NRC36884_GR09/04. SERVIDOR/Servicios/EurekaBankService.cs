@@ -72,5 +72,62 @@ public sealed class EurekaBankService(EurekaBankRepository repositorio, Sesiones
         return await repositorio.TransferirAsync(sesion.Usuario, sesion.CodigoCliente, solicitud);
     }
 
+    private readonly FrankfurterClient _frankfurter = new();
+    private readonly QrGeneratorService _qrGenerator = new();
+
     public void CerrarSesion(string? token) => sesiones.Revocar(token);
+
+    public Task<ec.edu.monster.Modelos.TasaCambio> ConvertirMonedaAsync(string? token, string origen, string destino, decimal monto)
+    {
+        ExigirSesion(token);
+        return _frankfurter.ConvertirAsync(origen, destino, monto);
+    }
+
+    public Task<List<ec.edu.monster.Modelos.Agencia>> ListarAgenciasAsync(string? token)
+    {
+        ExigirSesion(token);
+        return repositorio.ListarAgenciasActivasAsync();
+    }
+
+    public Task<List<ec.edu.monster.Modelos.Establecimiento>> ListarEstablecimientosAsync(string? token)
+    {
+        ExigirSesion(token);
+        return repositorio.ListarEstablecimientosAsync();
+    }
+
+    public string GenerarQrBase64(string? token, string tokenQr)
+    {
+        ExigirSesion(token);
+        return _qrGenerator.GenerarPngBase64(tokenQr);
+    }
+
+    public Task<ec.edu.monster.Modelos.PagoQr> PagarConQrAsync(string? token, string cuentaOrigen, string tokenQr,
+        decimal importe, string? claveIdempotencia)
+    {
+        var (_, codigoCliente) = ExigirSesion(token);
+        if (string.IsNullOrWhiteSpace(cuentaOrigen) || string.IsNullOrWhiteSpace(tokenQr) || importe <= 0)
+            throw new ArgumentException("Cuenta origen, código QR e importe válido son obligatorios.");
+        var idemp = string.IsNullOrWhiteSpace(claveIdempotencia) ? Guid.NewGuid().ToString() : claveIdempotencia.Trim();
+        return repositorio.PagarConQrAsync(codigoCliente, cuentaOrigen.Trim(), tokenQr, Math.Round(importe, 2), idemp);
+    }
+
+    public Task<List<ec.edu.monster.Modelos.PagoQr>> ListarPagosQrAsync(string? token)
+    {
+        var (_, codigoCliente) = ExigirSesion(token);
+        return repositorio.ListarPagosQrAsync(codigoCliente);
+    }
+
+    public Task<bool> AnularPagoQrAsync(string? token, string referencia)
+    {
+        var (_, codigoCliente) = ExigirSesion(token);
+        if (string.IsNullOrWhiteSpace(referencia)) return Task.FromResult(false);
+        return repositorio.AnularPagoQrAsync(codigoCliente, referencia.Trim());
+    }
+
+    private (SesionUsuario Sesion, string CodigoCliente) ExigirSesion(string? token)
+    {
+        if (!sesiones.TryObtener(token, out var sesion) || sesion.CodigoCliente is null)
+            throw new UnauthorizedAccessException("Token ausente, inválido o caducado.");
+        return (sesion, sesion.CodigoCliente);
+    }
 }

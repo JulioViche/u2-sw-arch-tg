@@ -71,6 +71,9 @@ public partial class MainPage : ContentPage
         PanelDeposito.IsVisible = false;
         PanelRetiro.IsVisible = false;
         PanelTransferencia.IsVisible = false;
+        PanelConversion.IsVisible = false;
+        PanelPagosQr.IsVisible = false;
+        PanelAgencias.IsVisible = false;
         MensajeGlobal.Text = "";
     }
 
@@ -678,5 +681,116 @@ public partial class MainPage : ContentPage
         Usuario.Text = "";
         Contrasena.Text = "";
         MostrarLogin();
+    }
+
+    private void IrAConversion_Clicked(object? sender, EventArgs e)
+    {
+        OcultarTodosLosPaneles();
+        TituloSeccion.Text = "Conversión Monetaria";
+        DetalleSeccion.Text = "Tasas en tiempo real (Frankfurter API).";
+        var monedas = new[] { "USD", "EUR", "GBP", "MXN", "COP", "PEN", "BRL", "CHF", "JPY" };
+        PickerMonedaOrigen.ItemsSource = monedas;
+        PickerMonedaDestino.ItemsSource = monedas;
+        if (PickerMonedaOrigen.SelectedIndex < 0) PickerMonedaOrigen.SelectedIndex = 0;
+        if (PickerMonedaDestino.SelectedIndex < 0) PickerMonedaDestino.SelectedIndex = 1;
+        MensajeConversion.Text = "";
+        PanelConversion.IsVisible = true;
+    }
+
+    private async void Convertir_Clicked(object? sender, EventArgs e)
+    {
+        if (_controlador == null) return;
+        try
+        {
+            var monto = decimal.Parse((MontoConversion.Text ?? "0").Trim().Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture);
+            var orig = PickerMonedaOrigen.SelectedItem as string ?? "USD";
+            var dest = PickerMonedaDestino.SelectedItem as string ?? "EUR";
+            var tc = await _controlador.ConvertirMonedaAsync(orig, dest, monto);
+            MensajeConversion.Text = $"{tc.MontoOriginal:N2} {tc.Origen} = {tc.MontoConvertido:N2} {tc.Destino}\nTasa: 1 {tc.Origen} = {tc.Tasa} {tc.Destino} ({tc.Fecha})";
+        }
+        catch (Exception ex) { MensajeConversion.Text = $"Error: {ex.Message}"; }
+    }
+
+    private async void IrAPagosQr_Clicked(object? sender, EventArgs e)
+    {
+        OcultarTodosLosPaneles();
+        TituloSeccion.Text = "Pagos con QR";
+        DetalleSeccion.Text = "Pague a comercios afiliados desde su cuenta.";
+        MensajePagosQr.Text = "";
+        PanelPagosQr.IsVisible = true;
+        await CargarPagosQrAsync();
+    }
+
+    private async Task CargarPagosQrAsync()
+    {
+        if (_controlador == null) return;
+        try
+        {
+            var comercios = await _controlador.ListarEstablecimientosAsync();
+            if (comercios.Count > 0 && !string.IsNullOrEmpty(comercios[0].TokenQr))
+            {
+                if (string.IsNullOrWhiteSpace(TokenQrEntry.Text)) TokenQrEntry.Text = comercios[0].TokenQr;
+                var b64 = await _controlador.GenerarQrBase64Async(comercios[0].TokenQr);
+                var bytes = Convert.FromBase64String(b64);
+                ImagenQrComercio.Source = ImageSource.FromStream(() => new MemoryStream(bytes));
+            }
+            var pagos = await _controlador.ListarPagosQrAsync();
+            ContenedorPagosQr.Children.Clear();
+            foreach (var p in pagos)
+            {
+                ContenedorPagosQr.Children.Add(new Label
+                {
+                    Text = $"• {p.Referencia} | {p.Establecimiento} | {p.Importe:N2} {p.Moneda} ({p.Estado})",
+                    FontSize = 12,
+                    TextColor = Color.FromArgb("#17324D")
+                });
+            }
+        }
+        catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
+    }
+
+    private async void PagarQr_Clicked(object? sender, EventArgs e)
+    {
+        if (_controlador == null || _cuentaActiva == null) return;
+        try
+        {
+            var imp = decimal.Parse((ImporteQrEntry.Text ?? "0").Trim().Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture);
+            var pago = await _controlador.PagarConQrAsync(_cuentaActiva.Numero, TokenQrEntry.Text?.Trim() ?? "", imp);
+            MensajePagosQr.Text = $"Pago confirmado: {pago.Referencia}";
+            await RefrescarSaldosDesdeServidorAsync();
+            await CargarPagosQrAsync();
+        }
+        catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
+    }
+
+    private async void IrAAgencias_Clicked(object? sender, EventArgs e)
+    {
+        OcultarTodosLosPaneles();
+        TituloSeccion.Text = "Agencias y Rutas";
+        DetalleSeccion.Text = "Toque una agencia para abrir la ruta en OpenStreetMap.";
+        ContenedorAgencias.Children.Clear();
+        PanelAgencias.IsVisible = true;
+        if (_controlador == null) return;
+        try
+        {
+            var agencias = await _controlador.ListarAgenciasAsync();
+            foreach (var a in agencias)
+            {
+                var btn = new Button
+                {
+                    Text = $"{a.Nombre} ({a.Ciudad})\n{a.Direccion} · {a.Horario}",
+                    BackgroundColor = Color.FromArgb("#143B60"),
+                    TextColor = Colors.White,
+                    CornerRadius = 10
+                };
+                btn.Clicked += async (_, _) =>
+                {
+                    var uri = $"https://www.openstreetmap.org/directions?to={a.Latitud.ToString(System.Globalization.CultureInfo.InvariantCulture)}%2C{a.Longitud.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+                    await Launcher.Default.OpenAsync(uri);
+                };
+                ContenedorAgencias.Children.Add(btn);
+            }
+        }
+        catch (Exception ex) { MensajeGlobal.Text = $"Error: {ex.Message}"; }
     }
 }

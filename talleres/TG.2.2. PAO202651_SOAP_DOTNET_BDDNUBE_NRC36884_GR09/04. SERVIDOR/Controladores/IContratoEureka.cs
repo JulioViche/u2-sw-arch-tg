@@ -17,6 +17,13 @@ public static class ContratoEureka
     public const string AccionRegistrarRetiro = PrefijoAccion + "regRetiro";
     public const string AccionTransferir = PrefijoAccion + "transferir";
     public const string AccionCerrarSesion = PrefijoAccion + "cerrarSesion";
+    public const string AccionConvertirMoneda = PrefijoAccion + "convertirMoneda";
+    public const string AccionListarAgencias = PrefijoAccion + "listarAgencias";
+    public const string AccionListarEstablecimientos = PrefijoAccion + "listarEstablecimientos";
+    public const string AccionGenerarQrBase64 = PrefijoAccion + "generarQrBase64";
+    public const string AccionPagarConQr = PrefijoAccion + "pagarConQr";
+    public const string AccionListarPagosQr = PrefijoAccion + "listarPagosQr";
+    public const string AccionAnularPagoQr = PrefijoAccion + "anularPagoQr";
 }
 
 [ServiceContract(Name = ContratoEureka.NombreServicio, Namespace = ContratoEureka.EspacioNombres)]
@@ -69,4 +76,45 @@ public interface IContratoEureka
     [OperationContract(Name = "cerrarSesion", Action = ContratoEureka.AccionCerrarSesion)]
     [return: MessageParameter(Name = "resultado")]
     Task<int> CerrarSesionAsync([MessageParameter(Name = "token")] string token);
+
+    [OperationContract(Name = "convertirMoneda", Action = ContratoEureka.AccionConvertirMoneda)]
+    [return: MessageParameter(Name = "tasaCambio")]
+    Task<TasaCambio> ConvertirMonedaAsync(
+        [MessageParameter(Name = "token")] string token,
+        [MessageParameter(Name = "origen")] string origen,
+        [MessageParameter(Name = "destino")] string destino,
+        [MessageParameter(Name = "monto")] decimal monto);
+
+    [OperationContract(Name = "listarAgencias", Action = ContratoEureka.AccionListarAgencias)]
+    [return: MessageParameter(Name = "agencia")]
+    Task<List<Agencia>> ListarAgenciasAsync([MessageParameter(Name = "token")] string token);
+
+    [OperationContract(Name = "listarEstablecimientos", Action = ContratoEureka.AccionListarEstablecimientos)]
+    [return: MessageParameter(Name = "establecimiento")]
+    Task<List<Establecimiento>> ListarEstablecimientosAsync([MessageParameter(Name = "token")] string token);
+
+    [OperationContract(Name = "generarQrBase64", Action = ContratoEureka.AccionGenerarQrBase64)]
+    [return: MessageParameter(Name = "qrBase64")]
+    Task<string> GenerarQrBase64Async(
+        [MessageParameter(Name = "token")] string token,
+        [MessageParameter(Name = "tokenQr")] string tokenQr);
+
+    [OperationContract(Name = "pagarConQr", Action = ContratoEureka.AccionPagarConQr)]
+    [return: MessageParameter(Name = "pagoQr")]
+    Task<PagoQr> PagarConQrAsync(
+        [MessageParameter(Name = "token")] string token,
+        [MessageParameter(Name = "cuentaOrigen")] string cuentaOrigen,
+        [MessageParameter(Name = "tokenQr")] string tokenQr,
+        [MessageParameter(Name = "importe")] decimal importe,
+        [MessageParameter(Name = "claveIdempotencia")] string claveIdempotencia);
+
+    [OperationContract(Name = "listarPagosQr", Action = ContratoEureka.AccionListarPagosQr)]
+    [return: MessageParameter(Name = "pagoQr")]
+    Task<List<PagoQr>> ListarPagosQrAsync([MessageParameter(Name = "token")] string token);
+
+    [OperationContract(Name = "anularPagoQr", Action = ContratoEureka.AccionAnularPagoQr)]
+    [return: MessageParameter(Name = "resultado")]
+    Task<int> AnularPagoQrAsync(
+        [MessageParameter(Name = "token")] string token,
+        [MessageParameter(Name = "referencia")] string referencia);
 }

@@ -347,5 +347,271 @@ public sealed class EurekaBankRepository(ConexionDb conexiones)
             && lector.GetString(1).TrimEnd() == solicitud.CuentaDestino && lector.GetDecimal(2) == solicitud.Importe;
     }
 
+    public async Task<List<Agencia>> ListarAgenciasActivasAsync()
+    {
+        const string sql = """
+            SELECT chr_agencodigo, vch_agennombre, vch_agendireccion, vch_agenciudad,
+                   vch_agenprovincia, ISNULL(vch_agentelefono, ''), ISNULL(vch_agencorreo, ''),
+                   dec_agenlatitud, dec_agenlongitud, ISNULL(vch_agenhorario, ''),
+                   ISNULL(vch_agenservicios, ''), vch_agenestado
+            FROM dbo.Agencia
+            WHERE vch_agenestado = 'ACTIVA'
+            ORDER BY chr_agencodigo;
+            """;
+        var lista = new List<Agencia>();
+        await using var conexion = conexiones.CrearConexion();
+        await conexion.OpenAsync();
+        await using var cmd = new SqlCommand(sql, conexion);
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+        {
+            lista.Add(new Agencia(
+                r.GetString(0).TrimEnd(), r.GetString(1), r.GetString(2), r.GetString(3),
+                r.GetString(4), r.GetString(5), r.GetString(6), r.GetDecimal(7),
+                r.GetDecimal(8), r.GetString(9), r.GetString(10), r.GetString(11)));
+        }
+        return lista;
+    }
+
+    public async Task<List<Establecimiento>> ListarEstablecimientosAsync()
+    {
+        const string sql = """
+            SELECT e.int_estid, e.vch_estnombre, e.vch_estruc, e.vch_estdireccion,
+                   ISNULL(e.vch_esttelefono, ''), ISNULL(e.vch_estcorreo, ''),
+                   e.chr_cuencodigo, ISNULL(q.chr_qrtoken, ''), e.vch_estestado
+            FROM dbo.Establecimiento e
+            LEFT JOIN dbo.CodigoQR q ON q.int_estid = e.int_estid AND q.vch_qrestado = 'ACTIVO'
+            WHERE e.vch_estestado = 'ACTIVO'
+            ORDER BY e.int_estid;
+            """;
+        var lista = new List<Establecimiento>();
+        await using var conexion = conexiones.CrearConexion();
+        await conexion.OpenAsync();
+        await using var cmd = new SqlCommand(sql, conexion);
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+        {
+            lista.Add(new Establecimiento(
+                r.GetInt32(0), r.GetString(1), r.GetString(2), r.GetString(3),
+                r.GetString(4), r.GetString(5), r.GetString(6).TrimEnd(),
+                r.GetString(7).TrimEnd(), r.GetString(8)));
+        }
+        return lista;
+    }
+
+    public async Task<PagoQr> PagarConQrAsync(string codigoCliente, string cuentaOrigen, string tokenQr,
+        decimal importe, string claveIdempotencia)
+    {
+        var tokenLimpio = LimpiarTokenQr(tokenQr);
+        await using var conexion = conexiones.CrearConexion();
+        await conexion.OpenAsync();
+        await using var tx = (SqlTransaction)await conexion.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+        try
+        {
+            var existente = await BuscarPagoPorIdempotenciaAsync(conexion, tx, claveIdempotencia);
+            if (existente is not null) { await tx.CommitAsync(); return existente; }
+
+            int idQr, idEst;
+            string nombreEst, cuentaComercio;
+            await using (var cmd = new SqlCommand(
+                "SELECT q.int_qrid, e.int_estid, e.vch_estnombre, e.chr_cuencodigo " +
+                "FROM dbo.CodigoQR q JOIN dbo.Establecimiento e ON e.int_estid = q.int_estid " +
+                "WHERE q.chr_qrtoken = @tok AND q.vch_qrestado = 'ACTIVO' AND e.vch_estestado = 'ACTIVO' " +
+                "AND (q.dtt_qrexpiracion IS NULL OR q.dtt_qrexpiracion > SYSDATETIME());", conexion, tx))
+            {
+                cmd.Parameters.Add("@tok", SqlDbType.Char, 36).Value = tokenLimpio;
+                await using var r = await cmd.ExecuteReaderAsync();
+                if (!await r.ReadAsync())
+                    throw new InvalidOperationException("El código QR no existe, está inactivo o expiró.");
+                idQr = r.GetInt32(0);
+                idEst = r.GetInt32(1);
+                nombreEst = r.GetString(2);
+                cuentaComercio = r.GetString(3).TrimEnd();
+            }
+
+            if (cuentaOrigen == cuentaComercio)
+                throw new InvalidOperationException("La cuenta origen no puede ser la misma cuenta comercial.");
+
+            var bloqueadas = new Dictionary<string, CuentaTransferencia>();
+            foreach (var cod in new[] { cuentaOrigen, cuentaComercio }.OrderBy(c => c, StringComparer.Ordinal))
+            {
+                var c = await BloquearCuentaAsync(conexion, tx, cod)
+                    ?? throw new InvalidOperationException($"Cuenta no encontrada o inactiva: {cod}");
+                bloqueadas[cod] = c;
+            }
+
+            var origen = bloqueadas[cuentaOrigen];
+            if (origen.CodigoCliente != codigoCliente)
+                throw new InvalidOperationException("La cuenta origen no pertenece al cliente autenticado.");
+            if (origen.Saldo < importe)
+                throw new InvalidOperationException("Saldo insuficiente para realizar el pago QR.");
+
+            var moneda = origen.Moneda == "02" ? "USD" : "PEN";
+            var referencia = "QR-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+
+            await ActualizarSaldoAsync(conexion, tx, cuentaOrigen, -importe);
+            await ActualizarSaldoAsync(conexion, tx, cuentaComercio, importe);
+
+            var movOrig = await SiguienteMovimientoAsync(conexion, tx, cuentaOrigen);
+            await InsertarMovimientoQrAsync(conexion, tx, cuentaOrigen, movOrig, cuentaComercio, TipoRetiro, importe);
+
+            var movDest = await SiguienteMovimientoAsync(conexion, tx, cuentaComercio);
+            await InsertarMovimientoQrAsync(conexion, tx, cuentaComercio, movDest, cuentaOrigen, TipoDeposito, importe);
+
+            await using (var cmd = new SqlCommand(
+                "INSERT INTO dbo.PagoQR (vch_pagoreferencia, chr_cliecodigo, chr_cuenorigen, int_estid, int_qrid, " +
+                "dec_pagoimporte, vch_pagomoneda, vch_pagoestado, vch_pagoidempotencia) " +
+                "VALUES (@ref, @cli, @orig, @est, @qr, @imp, @mon, 'PAGADO', @idemp);", conexion, tx))
+            {
+                cmd.Parameters.Add("@ref", SqlDbType.VarChar, 50).Value = referencia;
+                cmd.Parameters.Add("@cli", SqlDbType.Char, 5).Value = codigoCliente;
+                cmd.Parameters.Add("@orig", SqlDbType.Char, 8).Value = cuentaOrigen;
+                cmd.Parameters.Add("@est", SqlDbType.Int).Value = idEst;
+                cmd.Parameters.Add("@qr", SqlDbType.Int).Value = idQr;
+                cmd.Parameters.Add("@imp", SqlDbType.Decimal).Value = importe;
+                cmd.Parameters["@imp"].Precision = 12;
+                cmd.Parameters["@imp"].Scale = 2;
+                cmd.Parameters.Add("@mon", SqlDbType.VarChar, 3).Value = moneda;
+                cmd.Parameters.Add("@idemp", SqlDbType.VarChar, 64).Value = claveIdempotencia;
+                await cmd.ExecuteNonQueryAsync();
+            }
+
+            await tx.CommitAsync();
+            return new PagoQr(referencia, cuentaOrigen, nombreEst, importe, moneda, "PAGADO",
+                DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss"));
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task<List<PagoQr>> ListarPagosQrAsync(string codigoCliente)
+    {
+        const string sql = """
+            SELECT p.vch_pagoreferencia, p.chr_cuenorigen, e.vch_estnombre,
+                   p.dec_pagoimporte, p.vch_pagomoneda, p.vch_pagoestado, p.dtt_pagofecha
+            FROM dbo.PagoQR p
+            JOIN dbo.Establecimiento e ON e.int_estid = p.int_estid
+            WHERE p.chr_cliecodigo = @cli
+            ORDER BY p.int_pagoid DESC;
+            """;
+        var lista = new List<PagoQr>();
+        await using var conexion = conexiones.CrearConexion();
+        await conexion.OpenAsync();
+        await using var cmd = new SqlCommand(sql, conexion);
+        cmd.Parameters.Add("@cli", SqlDbType.Char, 5).Value = codigoCliente;
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+        {
+            lista.Add(new PagoQr(
+                r.GetString(0), r.GetString(1).TrimEnd(), r.GetString(2),
+                r.GetDecimal(3), r.GetString(4), r.GetString(5),
+                r.GetDateTime(6).ToString("yyyy-MM-ddTHH:mm:ss")));
+        }
+        return lista;
+    }
+
+    public async Task<bool> AnularPagoQrAsync(string codigoCliente, string referencia)
+    {
+        await using var conexion = conexiones.CrearConexion();
+        await conexion.OpenAsync();
+        await using var tx = (SqlTransaction)await conexion.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+        try
+        {
+            string cuentaOrigen, cuentaComercio;
+            decimal importe;
+            await using (var cmd = new SqlCommand(
+                "SELECT p.chr_cuenorigen, e.chr_cuencodigo, p.dec_pagoimporte, p.vch_pagoestado " +
+                "FROM dbo.PagoQR p WITH (UPDLOCK, HOLDLOCK) " +
+                "JOIN dbo.Establecimiento e ON e.int_estid = p.int_estid " +
+                "WHERE p.vch_pagoreferencia = @ref AND p.chr_cliecodigo = @cli;", conexion, tx))
+            {
+                cmd.Parameters.Add("@ref", SqlDbType.VarChar, 50).Value = referencia;
+                cmd.Parameters.Add("@cli", SqlDbType.Char, 5).Value = codigoCliente;
+                await using var r = await cmd.ExecuteReaderAsync();
+                if (!await r.ReadAsync() || r.GetString(3) != "PAGADO") { await tx.RollbackAsync(); return false; }
+                cuentaOrigen = r.GetString(0).TrimEnd();
+                cuentaComercio = r.GetString(1).TrimEnd();
+                importe = r.GetDecimal(2);
+            }
+
+            foreach (var cod in new[] { cuentaOrigen, cuentaComercio }.OrderBy(c => c, StringComparer.Ordinal))
+            {
+                var c = await BloquearCuentaAsync(conexion, tx, cod);
+                if (c is null || (cod == cuentaComercio && c.Saldo < importe))
+                {
+                    await tx.RollbackAsync(); return false;
+                }
+            }
+
+            await ActualizarSaldoAsync(conexion, tx, cuentaComercio, -importe);
+            await ActualizarSaldoAsync(conexion, tx, cuentaOrigen, importe);
+
+            var movCom = await SiguienteMovimientoAsync(conexion, tx, cuentaComercio);
+            await InsertarMovimientoQrAsync(conexion, tx, cuentaComercio, movCom, cuentaOrigen, TipoRetiro, importe);
+
+            var movCli = await SiguienteMovimientoAsync(conexion, tx, cuentaOrigen);
+            await InsertarMovimientoQrAsync(conexion, tx, cuentaOrigen, movCli, cuentaComercio, TipoDeposito, importe);
+
+            await using (var cmd = new SqlCommand(
+                "UPDATE dbo.PagoQR SET vch_pagoestado = 'ANULADO' WHERE vch_pagoreferencia = @ref;", conexion, tx))
+            {
+                cmd.Parameters.Add("@ref", SqlDbType.VarChar, 50).Value = referencia;
+                await cmd.ExecuteNonQueryAsync();
+            }
+
+            await tx.CommitAsync();
+            return true;
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
+    }
+
+    private static async Task<PagoQr?> BuscarPagoPorIdempotenciaAsync(SqlConnection conexion, SqlTransaction tx, string clave)
+    {
+        if (string.IsNullOrWhiteSpace(clave)) return null;
+        await using var cmd = new SqlCommand(
+            "SELECT p.vch_pagoreferencia, p.chr_cuenorigen, e.vch_estnombre, " +
+            "p.dec_pagoimporte, p.vch_pagomoneda, p.vch_pagoestado, p.dtt_pagofecha " +
+            "FROM dbo.PagoQR p JOIN dbo.Establecimiento e ON e.int_estid = p.int_estid " +
+            "WHERE p.vch_pagoidempotencia = @idemp;", conexion, tx);
+        cmd.Parameters.Add("@idemp", SqlDbType.VarChar, 64).Value = clave;
+        await using var r = await cmd.ExecuteReaderAsync();
+        if (!await r.ReadAsync()) return null;
+        return new PagoQr(r.GetString(0), r.GetString(1).TrimEnd(), r.GetString(2),
+            r.GetDecimal(3), r.GetString(4), r.GetString(5), r.GetDateTime(6).ToString("yyyy-MM-ddTHH:mm:ss"));
+    }
+
+    private static async Task InsertarMovimientoQrAsync(SqlConnection conexion, SqlTransaction tx,
+        string cuenta, int numero, string referencia, string tipo, decimal importe)
+    {
+        await using var cmd = new SqlCommand(
+            "INSERT INTO dbo.Movimiento (chr_cuencodigo, int_movinumero, dtt_movifecha, chr_emplcodigo, " +
+            "chr_tipocodigo, dec_moviimporte, chr_cuenreferencia) " +
+            "VALUES (@cuenta, @numero, CONVERT(date, SYSUTCDATETIME()), '0001', @tipo, @importe, @referencia);",
+            conexion, tx);
+        cmd.Parameters.Add("@cuenta", SqlDbType.Char, 8).Value = cuenta;
+        cmd.Parameters.Add("@numero", SqlDbType.Int).Value = numero;
+        cmd.Parameters.Add("@tipo", SqlDbType.Char, 3).Value = tipo;
+        cmd.Parameters.Add("@importe", SqlDbType.Decimal).Value = importe;
+        cmd.Parameters["@importe"].Precision = 12;
+        cmd.Parameters["@importe"].Scale = 2;
+        cmd.Parameters.Add("@referencia", SqlDbType.Char, 8).Value = referencia;
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    private static string LimpiarTokenQr(string tokenQr)
+    {
+        var t = (tokenQr ?? string.Empty).Trim();
+        return t.StartsWith("EUREKABANK|PAY|", StringComparison.Ordinal)
+            ? t["EUREKABANK|PAY|".Length..].Trim()
+            : t;
+    }
+
     private sealed record CuentaTransferencia(string CodigoCliente, string Moneda, decimal Saldo, string Estado);
 }

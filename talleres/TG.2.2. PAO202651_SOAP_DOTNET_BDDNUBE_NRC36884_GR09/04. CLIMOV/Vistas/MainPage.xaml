@@ -48,6 +48,9 @@
                 <Button Text="Registrar depósito" Clicked="IrADeposito_Clicked" BackgroundColor="{StaticResource Navy}" TextColor="White" FontAttributes="Bold" FontSize="15" CornerRadius="12" HeightRequest="52" />
                 <Button Text="Registrar retiro" Clicked="IrARetiro_Clicked" BackgroundColor="{StaticResource Navy}" TextColor="White" FontAttributes="Bold" FontSize="15" CornerRadius="12" HeightRequest="52" />
                 <Button Text="Transferir" Clicked="IrATransferencia_Clicked" BackgroundColor="{StaticResource Navy}" TextColor="White" FontAttributes="Bold" FontSize="15" CornerRadius="12" HeightRequest="52" />
+                <Button Text="Conversión monetaria" Clicked="IrAConversion_Clicked" BackgroundColor="{StaticResource Teal}" TextColor="White" FontAttributes="Bold" FontSize="15" CornerRadius="12" HeightRequest="52" />
+                <Button Text="Pagos con código QR" Clicked="IrAPagosQr_Clicked" BackgroundColor="{StaticResource Teal}" TextColor="White" FontAttributes="Bold" FontSize="15" CornerRadius="12" HeightRequest="52" />
+                <Button Text="Agencias y rutas" Clicked="IrAAgencias_Clicked" BackgroundColor="{StaticResource Teal}" TextColor="White" FontAttributes="Bold" FontSize="15" CornerRadius="12" HeightRequest="52" />
 
                 <!-- BOTONES DE NAVEGACION -->
                 <Button Text="‹ Cambiar cuenta" Clicked="CambiarCuenta_Clicked" BackgroundColor="#EAF3F4" TextColor="{StaticResource Navy}" FontAttributes="Bold" CornerRadius="10" Margin="0,6,0,0" />
@@ -138,6 +141,38 @@
                 <Label x:Name="MensajeTransferencia" TextColor="{StaticResource Texto}" LineBreakMode="WordWrap" FontSize="13" />
 
                 <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" BackgroundColor="#EAF3F4" TextColor="{StaticResource Navy}" FontAttributes="Bold" CornerRadius="10" Margin="0,10,0,0" />
+            </VerticalStackLayout>
+
+            <!-- 8. PANEL DE CONVERSIÓN MONETARIA -->
+            <VerticalStackLayout x:Name="PanelConversion" IsVisible="False" Spacing="12">
+                <Label Text="Moneda origen" TextColor="{StaticResource Texto}" FontSize="13" FontAttributes="Bold" />
+                <Picker x:Name="PickerMonedaOrigen" />
+                <Label Text="Moneda destino" TextColor="{StaticResource Texto}" FontSize="13" FontAttributes="Bold" />
+                <Picker x:Name="PickerMonedaDestino" />
+                <Label Text="Monto a convertir" TextColor="{StaticResource Texto}" FontSize="13" FontAttributes="Bold" />
+                <Entry x:Name="MontoConversion" Placeholder="100.00" Keyboard="Numeric" Text="100.00" />
+                <Button Text="Convertir divisa" Clicked="Convertir_Clicked" BackgroundColor="{StaticResource Teal}" TextColor="White" FontAttributes="Bold" CornerRadius="12" HeightRequest="52" />
+                <Label x:Name="MensajeConversion" TextColor="{StaticResource Texto}" LineBreakMode="WordWrap" FontSize="13" />
+                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" BackgroundColor="#EAF3F4" TextColor="{StaticResource Navy}" FontAttributes="Bold" CornerRadius="10" Margin="0,8,0,0" />
+            </VerticalStackLayout>
+
+            <!-- 9. PANEL DE PAGOS QR -->
+            <VerticalStackLayout x:Name="PanelPagosQr" IsVisible="False" Spacing="12">
+                <Image x:Name="ImagenQrComercio" WidthRequest="180" HeightRequest="180" HorizontalOptions="Center" />
+                <Label Text="Token QR del comercio" TextColor="{StaticResource Texto}" FontSize="13" FontAttributes="Bold" />
+                <Entry x:Name="TokenQrEntry" Placeholder="Token QR" />
+                <Label Text="Importe a pagar" TextColor="{StaticResource Texto}" FontSize="13" FontAttributes="Bold" />
+                <Entry x:Name="ImporteQrEntry" Placeholder="25.00" Keyboard="Numeric" Text="25.00" />
+                <Button Text="Confirmar pago QR" Clicked="PagarQr_Clicked" BackgroundColor="{StaticResource Teal}" TextColor="White" FontAttributes="Bold" CornerRadius="12" HeightRequest="52" />
+                <Label x:Name="MensajePagosQr" TextColor="{StaticResource Texto}" LineBreakMode="WordWrap" FontSize="13" />
+                <VerticalStackLayout x:Name="ContenedorPagosQr" Spacing="6" />
+                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" BackgroundColor="#EAF3F4" TextColor="{StaticResource Navy}" FontAttributes="Bold" CornerRadius="10" Margin="0,8,0,0" />
+            </VerticalStackLayout>
+
+            <!-- 10. PANEL DE AGENCIAS Y RUTAS -->
+            <VerticalStackLayout x:Name="PanelAgencias" IsVisible="False" Spacing="10">
+                <VerticalStackLayout x:Name="ContenedorAgencias" Spacing="8" />
+                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" BackgroundColor="#EAF3F4" TextColor="{StaticResource Navy}" FontAttributes="Bold" CornerRadius="10" Margin="0,8,0,0" />
             </VerticalStackLayout>
 
             <!-- MENSAJE GLOBAL DE ERROR O ESTADO -->
