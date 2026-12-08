@@ -1,12 +1,12 @@
 {
   "profiles": {
-    "EurekaBank.Web": {
+    "ClienteWeb_DotNet_SOAP_GR09": {
       "commandName": "Project",
       "launchBrowser": true,
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
-      "applicationUrl": "https://localhost:56771;http://localhost:56772"
+      "applicationUrl": "https://localhost:63110;http://localhost:63113"
     }
   }
 }

@@ -12,13 +12,55 @@ namespace EurekaBank.ClienteEscritorio;
 public partial class MainWindow : Window
 {
     private readonly EurekaBankController controlador;
+    private readonly EurekaBank.Cliente.Servicios.MashupApiClient mashup;
     private CuentaDto? _cuentaActiva;
 
-    public MainWindow(EurekaBankController controlador)
+    public MainWindow(EurekaBankController controlador, EurekaBank.Cliente.Servicios.MashupApiClient mashup)
     {
         InitializeComponent();
         this.controlador = controlador;
+        this.mashup = mashup;
         SizeChanged += MainWindow_SizeChanged;
+    }
+
+    private void NavInicio_Click(object sender, RoutedEventArgs e) => ContenidoScroll.ScrollToTop();
+
+    private void NavCuentas_Click(object sender, RoutedEventArgs e) => ListaTarjetasCuentas.BringIntoView();
+
+    private void NavMovimientos_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cuentaActiva is null)
+        {
+            MostrarMensaje("Seleccione una cuenta para consultar sus movimientos.", true);
+            return;
+        }
+        MovimientosGrid.BringIntoView();
+    }
+
+    private void Mashup_Click(object sender, RoutedEventArgs e)
+    {
+        if (!controlador.SesionActiva) return;
+        new MashupWindow(mashup, controlador.Token!, controlador.Cuentas, async () =>
+        {
+            await controlador.RecargarCuentasAsync();
+            RefrescarCuentas();
+        }) { Owner = this }.Show();
+    }
+
+    private async void Perfil_Click(object sender, RoutedEventArgs e)
+    {
+        if (!controlador.SesionActiva || controlador.Token is null) return;
+        try
+        {
+            var p = await mashup.PerfilAsync(controlador.Token);
+            MessageBox.Show(this,
+                $"Nombre: {p.Nombre}\nIdentificación: {p.Identificacion}\nCorreo: {(string.IsNullOrWhiteSpace(p.Correo) ? "No registrado" : p.Correo)}\nTeléfono: {(string.IsNullOrWhiteSpace(p.Telefono) ? "No registrado" : p.Telefono)}",
+                "Mi perfil", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MostrarMensaje(ex.Message, true);
+        }
     }
 
     private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -355,13 +397,13 @@ public partial class MainWindow : Window
         {
             MensajeBorder.Background = new SolidColorBrush(Color.FromRgb(255, 240, 241));
             MensajeBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(240, 203, 208));
-            MensajeOperacion.Foreground = new SolidColorBrush(Color.FromRgb(163, 52, 69));
+            MensajeOperacion.Foreground = new SolidColorBrush(Color.FromRgb(179, 38, 30));
         }
         else
         {
-            MensajeBorder.Background = new SolidColorBrush(Color.FromRgb(234, 246, 244));
-            MensajeBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(191, 226, 220));
-            MensajeOperacion.Foreground = new SolidColorBrush(Color.FromRgb(23, 100, 95));
+            MensajeBorder.Background = new SolidColorBrush(Color.FromRgb(238, 247, 240));
+            MensajeBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(205, 231, 213));
+            MensajeOperacion.Foreground = new SolidColorBrush(Color.FromRgb(30, 107, 68));
         }
         MensajeBorder.Visibility = Visibility.Visible;
     }

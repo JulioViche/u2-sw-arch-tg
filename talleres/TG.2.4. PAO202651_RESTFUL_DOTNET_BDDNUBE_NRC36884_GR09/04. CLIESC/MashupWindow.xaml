@@ -1,0 +1,108 @@
+<Window x:Class="EurekaBank.ClienteEscritorio.MashupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="EurekaBank · Mashup" Width="900" Height="640" WindowStartupLocation="CenterOwner"
+        Background="{StaticResource Fondo}" FontFamily="Segoe UI">
+    <DockPanel Margin="20">
+        <Border DockPanel.Dock="Bottom" x:Name="EstadoBorder" Background="#F0E9FF" BorderBrush="#E7E0EF" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,12,0,0">
+            <TextBlock x:Name="EstadoText" Text="Conversión con Frankfurter, pagos con código QR y localizador de agencias." TextWrapping="Wrap" Foreground="{StaticResource Navy}" />
+        </Border>
+        <TabControl>
+            <TabItem Header="Conversión de divisas">
+                <StackPanel Margin="18" MaxWidth="460" HorizontalAlignment="Left">
+                    <TextBlock Text="Cuenta (moneda de origen)" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <ComboBox x:Name="CuentaConversionBox" DisplayMemberPath="Etiqueta" Margin="0,0,0,12" />
+                    <TextBlock Text="Moneda de destino (código ISO de 3 letras)" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <TextBox x:Name="DestinoBox" Text="EUR" MaxLength="3" Margin="0,0,0,12" />
+                    <TextBlock Text="Importe" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <TextBox x:Name="ImporteConversionBox" Margin="0,0,0,12" />
+                    <Button Content="Consultar conversión" Click="Convertir_Click" HorizontalAlignment="Left" />
+                    <TextBlock x:Name="ResultadoConversion" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Navy}" Margin="0,16,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+            </TabItem>
+            <TabItem Header="Pagos QR">
+                <Grid Margin="18">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="360" /><ColumnDefinition Width="20" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Contenido del código QR" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <TextBox x:Name="ContenidoQrBox" Margin="0,0,0,8" />
+                        <Button Content="Cargar imagen del QR…" Click="CargarImagen_Click" HorizontalAlignment="Left" Margin="0,0,0,8" />
+                        <Button Content="Consultar comercio" Click="ConsultarQr_Click" HorizontalAlignment="Left" />
+                        <StackPanel x:Name="PanelConfirmar" Visibility="Collapsed" Margin="0,16,0,0">
+                            <TextBlock x:Name="ComercioText" FontWeight="Bold" Foreground="{StaticResource Navy}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                            <TextBlock Text="Cuenta de origen" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <ComboBox x:Name="CuentaPagoBox" DisplayMemberPath="Etiqueta" Margin="0,0,0,10" />
+                            <TextBlock Text="Importe" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBox x:Name="ImportePagoBox" Margin="0,0,0,10" />
+                            <Button Content="Confirmar pago" Click="Pagar_Click" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </StackPanel>
+                    <DockPanel Grid.Column="2">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Anular seleccionado" Click="Anular_Click" />
+                            <TextBlock Text="Historial de pagos" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Navy}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DataGrid x:Name="PagosGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" HeadersVisibility="Column">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Fecha" Binding="{Binding FechaPago, StringFormat=yyyy-MM-dd HH:mm}" />
+                                <DataGridTextColumn Header="Comercio" Binding="{Binding Comercio.Nombre}" Width="*" />
+                                <DataGridTextColumn Header="Cuenta" Binding="{Binding NumeroCuenta}" />
+                                <DataGridTextColumn Header="Importe" Binding="{Binding Importe, StringFormat=N2}" />
+                                <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Agencias">
+                <DockPanel Margin="18">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBlock Text="Su ubicación (lat, lon):" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBox x:Name="UbicacionBox" Text="-0.3126, -78.4458" Width="200" />
+                        <Button Content="Ordenar por distancia" Click="Agencias_Click" Margin="8,0,0,0" />
+                        <Button Content="Ver ruta en el mapa" Click="Ruta_Click" Margin="8,0,0,0" />
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Por defecto se usa la ESPE (Sangolquí). La ruta se abre en OpenStreetMap con OSRM." Foreground="{StaticResource Muted}" Margin="0,0,0,8" />
+                    <DataGrid x:Name="AgenciasGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" HeadersVisibility="Column">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Km" Binding="{Binding Km, StringFormat=N1}" />
+                            <DataGridTextColumn Header="Agencia" Binding="{Binding Agencia.Nombre}" Width="*" />
+                            <DataGridTextColumn Header="Dirección" Binding="{Binding Agencia.Direccion}" Width="2*" />
+                            <DataGridTextColumn Header="Ciudad" Binding="{Binding Agencia.Ciudad}" />
+                            <DataGridTextColumn Header="Teléfono" Binding="{Binding Agencia.Telefono}" />
+                            <DataGridTextColumn Header="Horario" Binding="{Binding Agencia.Horario}" Width="*" />
+                            <DataGridTextColumn Header="Servicios" Binding="{Binding Agencia.Servicios}" Width="2*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Emitir QR (admin)">
+                <DockPanel Margin="18">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <TextBlock Text="Solo para usuario administrador. Permite emitir códigos QR para comercios." Foreground="{StaticResource Muted}" Margin="0,0,0,8"/>
+                        <StackPanel Orientation="Horizontal">
+                            <ComboBox x:Name="ComerciosBox" DisplayMemberPath="Nombre" Width="320" />
+                            <Button Content="Emitir QR" Click="EmitirQr_Click" Margin="8,0,0,0"/>
+                            <Button Content="Actualizar" Click="RefrescarQr_Click" Margin="8,0,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/><ColumnDefinition Width="280"/></Grid.ColumnDefinitions>
+                        <DataGrid x:Name="CodigosQrGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" SelectionChanged="CodigosQrGrid_SelectionChanged">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Id" Binding="{Binding IdQr}"/>
+                                <DataGridTextColumn Header="Comercio" Binding="{Binding Comercio.Nombre}" Width="*"/>
+                                <DataGridTextColumn Header="Token" Binding="{Binding Token}" Width="2*"/>
+                                <DataGridTextColumn Header="Estado" Binding="{Binding Estado}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Imagen QR" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <Image x:Name="QrImagen" Height="260" Stretch="Uniform"/>
+                        </StackPanel>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

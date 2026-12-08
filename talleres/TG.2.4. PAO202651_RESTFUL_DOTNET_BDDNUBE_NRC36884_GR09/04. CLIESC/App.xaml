@@ -1,16 +1,20 @@
-<Application x:Class="EurekaBank.ClienteEscritorio.App"
+﻿<Application x:Class="EurekaBank.ClienteEscritorio.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
-        <SolidColorBrush x:Key="Navy" Color="#143B60" />
-        <SolidColorBrush x:Key="Teal" Color="#087F7B" />
-        <SolidColorBrush x:Key="Fondo" Color="#F3F7FA" />
+        <!-- Paleta EurekaBank Mashup -->
+        <SolidColorBrush x:Key="Navy" Color="#211933" />
+        <SolidColorBrush x:Key="Teal" Color="#5C35B2" />
+        <SolidColorBrush x:Key="Fondo" Color="#F7F5FB" />
         <SolidColorBrush x:Key="Superficie" Color="#FFFFFF" />
-        <SolidColorBrush x:Key="Borde" Color="#DAE4EE" />
-        <SolidColorBrush x:Key="Muted" Color="#667B8E" />
-        <SolidColorBrush x:Key="Texto" Color="#17324D" />
-        <SolidColorBrush x:Key="Acento" Color="#143B60" />
+        <SolidColorBrush x:Key="Borde" Color="#E7E0EF" />
+        <SolidColorBrush x:Key="Muted" Color="#655D74" />
+        <SolidColorBrush x:Key="Texto" Color="#211933" />
+        <SolidColorBrush x:Key="Acento" Color="#5C35B2" />
+        <SolidColorBrush x:Key="Dark" Color="#211139" />
+        <SolidColorBrush x:Key="Soft" Color="#F0E9FF" />
+        <SolidColorBrush x:Key="PrimaryHover" Color="#47238F" />
 
         <Style TargetType="TextBox">
             <Setter Property="Height" Value="38" />
@@ -42,11 +46,57 @@
         <Style TargetType="Button">
             <Setter Property="Height" Value="38" />
             <Setter Property="Padding" Value="16,8" />
-            <Setter Property="Background" Value="{StaticResource Navy}" />
+            <Setter Property="Background" Value="{StaticResource Teal}" />
             <Setter Property="Foreground" Value="White" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="FontSize" Value="13" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PrimaryHover}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="Secundario" TargetType="Button">
+            <Setter Property="Height" Value="38" />
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="Background" Value="{StaticResource Superficie}" />
+            <Setter Property="Foreground" Value="{StaticResource Teal}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Borde}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+
+        <Style x:Key="NavBoton" TargetType="Button">
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource Texto}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="8">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource Soft}" />
+                    <Setter Property="Foreground" Value="{StaticResource Teal}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
     </Application.Resources>
 </Application>

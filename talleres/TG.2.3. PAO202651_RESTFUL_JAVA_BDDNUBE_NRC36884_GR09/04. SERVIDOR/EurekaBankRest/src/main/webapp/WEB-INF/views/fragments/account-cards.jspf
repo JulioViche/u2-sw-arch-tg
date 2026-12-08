@@ -1,0 +1,62 @@
+<%@ page pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<c:choose>
+    <c:when test="${empty cuentas}">
+        <p class="empty-state">Todavía no tienes cuentas asociadas a tu perfil.</p>
+    </c:when>
+    <c:otherwise>
+        <div class="account-grid${accountCarousel ? ' account-carousel' : ''}"
+             ${accountCarousel ? 'id="carruselCuentas" tabindex="0" role="region" aria-label="Cuentas bancarias"' : ''}>
+            <c:forEach var="cuenta" items="${cuentas}">
+                <article class="account-card">
+                    <div class="account-top">
+                        <span class="icon-tile" aria-hidden="true"><svg class="icon"><use href="${icons}#cuentas" /></svg></span>
+                        <span class="badge ${cuenta.estado eq 'ACTIVA' ? 'badge-ok' : 'badge-warn'}"><c:out value="${cuenta.estado}" /></span>
+                    </div>
+                    <h3><c:out value="${cuenta.tipo eq 'AHORROS' ? 'Cuenta de ahorros' : (cuenta.tipo eq 'CORRIENTE' ? 'Cuenta corriente' : cuenta.tipo)}" /></h3>
+                    <p class="account-number"><c:out value="${cuenta.numeroCuenta}" /></p>
+                    <div class="account-balance">
+                        <span class="muted">Saldo</span>
+                        <strong class="account-amount">
+                            <span data-balance><fmt:formatNumber value="${cuenta.saldo}" minFractionDigits="2" maxFractionDigits="2" /> <small><c:out value="${cuenta.moneda}" /></small></span>
+                            <span data-masked hidden>•••• <span class="sr-only">Saldo oculto</span></span>
+                        </strong>
+                    </div>
+                    <a class="account-link" href="${base}/movimientos?idCuenta=${cuenta.idCuenta}">
+                        Ver movimientos<span class="sr-only"> de la cuenta <c:out value="${cuenta.numeroCuenta}" /></span>
+                        <svg class="icon" aria-hidden="true"><use href="${icons}#flecha" /></svg>
+                    </a>
+                    <c:if test="${not accountCarousel}">
+                        <form method="post" action="${base}/cuentas" class="form-actions">
+                            <input type="hidden" name="csrfToken" value="${sessionScope.csrfToken}">
+                            <input type="hidden" name="idCuenta" value="${cuenta.idCuenta}">
+                            <c:if test="${cuenta.estado eq 'INACTIVA'}">
+                            <button type="submit" name="accion" value="activar" class="btn-secondary">
+                                Activar cuenta<span class="sr-only"> <c:out value="${cuenta.numeroCuenta}" /></span>
+                            </button>
+                            </c:if>
+                            <c:if test="${cuenta.tipo ne 'COMERCIAL' and cuenta.estado ne 'CERRADA'}">
+                                <c:choose>
+                                    <c:when test="${cuenta.saldo eq 0}">
+                                        <button type="submit" name="accion" value="cerrar" class="btn-danger">Eliminar cuenta<span class="sr-only"> <c:out value="${cuenta.numeroCuenta}" /></span></button>
+                                    </c:when>
+                                    <c:otherwise>
+                                        <button type="button" class="btn-danger" disabled aria-describedby="requisitoCerrar${cuenta.idCuenta}">Eliminar cuenta<span class="sr-only"> <c:out value="${cuenta.numeroCuenta}" /></span></button>
+                                        <small class="muted account-close-hint" id="requisitoCerrar${cuenta.idCuenta}">Transfiere o retira el saldo para poder eliminarla.</small>
+                                    </c:otherwise>
+                                </c:choose>
+                            </c:if>
+                        </form>
+                    </c:if>
+                </article>
+            </c:forEach>
+        </div>
+        <c:if test="${accountCarousel and fn:length(cuentas) gt 1}">
+            <div class="form-actions account-carousel-controls" id="controlesCuentas" hidden>
+                <button type="button" class="btn-secondary" aria-controls="carruselCuentas">Anterior</button>
+                <button type="button" class="btn-secondary" aria-controls="carruselCuentas">Siguiente</button>
+            </div>
+        </c:if>
+    </c:otherwise>
+</c:choose>

@@ -1,0 +1,67 @@
+@using EurekaBank.Cliente.Servicios
+@model List<CodigoQrAdmin>
+@{
+    ViewData["Title"] = "EurekaBank - Códigos QR (Admin)";
+    var comercios = ViewBag.Comercios as List<Comercio> ?? new();
+}
+<div class="app-shell">
+    <partial name="_NavMashup" />
+    <main class="app-main" id="contenido" tabindex="-1">
+        <header class="page-heading">
+            <p class="eyebrow">Administración</p>
+            <h1>Emisión de códigos QR</h1>
+            <p>Disponible para administradores. Genera códigos QR para comercios activos.</p>
+        </header>
+        <partial name="_Alertas" />
+
+        <section class="panel">
+            <h2>Emitir nuevo código</h2>
+            @if (comercios.Count == 0)
+            {
+                <p class="muted">No hay comercios disponibles o no tienes permisos de administrador.</p>
+            }
+            else
+            {
+                <form asp-action="EmitirQr" method="post" class="form-grid">
+                    @Html.AntiForgeryToken()
+                    <label>Comercio
+                        <select name="idEstablecimiento" required>
+                            @foreach (var c in comercios)
+                            {
+                                <option value="@c.IdEstablecimiento">@c.Nombre (@c.Ruc)</option>
+                            }
+                        </select>
+                    </label>
+                    <button type="submit" class="btn">Emitir QR</button>
+                </form>
+            }
+        </section>
+
+        <section class="panel" style="margin-top:16px">
+            <h2>Códigos activos</h2>
+            @if (Model.Count == 0)
+            {
+                <p class="muted">No hay códigos QR activos.</p>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead><tr><th>Id</th><th>Comercio</th><th>Token</th><th>Estado</th></tr></thead>
+                        <tbody>
+                        @foreach (var q in Model)
+                        {
+                            <tr>
+                                <td>@q.IdQr</td>
+                                <td>@q.Comercio.Nombre</td>
+                                <td style="font-size:.85em">@q.Token</td>
+                                <td>@q.Estado</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </main>
+</div>

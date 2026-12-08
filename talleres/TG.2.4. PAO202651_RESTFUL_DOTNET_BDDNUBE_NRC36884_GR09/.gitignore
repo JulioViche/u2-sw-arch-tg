@@ -1,0 +1,12 @@
+.env*
+!.env.example
+target/
+build/
+bin/
+obj/
+.vs/
+.gradle/
+*.apk
+*.p12
+*.keystore
+local.properties

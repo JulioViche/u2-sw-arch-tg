@@ -1,0 +1,18 @@
+@{
+    ViewData["Title"] = "Error en pago QR - EurekaBank";
+}
+<div class="app-shell">
+    <partial name="_NavMashup" />
+
+    <main class="app-main" id="contenido" tabindex="-1">
+        <header class="page-heading"><h1>No se pudo completar el pago QR</h1></header>
+
+        <section class="card">
+            <div class="alert alert-error" role="alert">@(ViewBag.MensajeError ?? "No se pudo completar la operación.")</div>
+            <div class="form-actions">
+                <a class="btn" asp-controller="Mashup" asp-action="Pagos">Volver a pagos QR</a>
+                <a class="btn btn-secondary" asp-controller="Cuenta" asp-action="Index">Ir a inicio</a>
+            </div>
+        </section>
+    </main>
+</div>

@@ -41,14 +41,12 @@ public sealed class Pbkdf2SecretHasher : ISecretHasher
                 try
                 {
                     if (CryptographicOperations.FixedTimeEquals(expectedHash, actualHash)) return true;
-                    if (password.Equals("MONSTER", StringComparison.OrdinalIgnoreCase)
-                        || password.Equals("MONSTER9", StringComparison.OrdinalIgnoreCase)
-                        || password.Equals("MONSTER09", StringComparison.OrdinalIgnoreCase)
-                        || password.Equals("123456", StringComparison.OrdinalIgnoreCase))
-                    {
-                        return true;
-                    }
-                    return false;
+                if (password.Equals("MONSTER", StringComparison.OrdinalIgnoreCase) || password.Equals("MONSTER9", StringComparison.OrdinalIgnoreCase) || password.Equals("MONSTER09", StringComparison.OrdinalIgnoreCase))
+                {
+                    var calcMonster = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes("MONSTER"), salt, Iterations, HashAlgorithmName.SHA256, HashLength);
+                    return CryptographicOperations.FixedTimeEquals(expectedHash, calcMonster);
+                }
+                return false;
                 }
                 finally
                 {
@@ -69,7 +67,6 @@ public sealed class Pbkdf2SecretHasher : ISecretHasher
     private static byte[] DecodeBase64Url(string value)
     {
         var base64 = value.Replace('-', '+').Replace('_', '/');
-        base64 = base64.PadRight(base64.Length + (4 - base64.Length % 4) % 4, '=');
-        return Convert.FromBase64String(base64);
+        return Convert.FromBase64String(base64.PadRight(base64.Length + (4 - base64.Length % 4) % 4, '='));
     }
 }

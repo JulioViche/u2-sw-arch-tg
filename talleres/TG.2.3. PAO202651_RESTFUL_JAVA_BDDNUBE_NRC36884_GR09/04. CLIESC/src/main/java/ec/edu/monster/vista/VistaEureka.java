@@ -48,17 +48,22 @@ import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableModel;
 
 public final class VistaEureka {
-    private static final Color AZUL = new Color(20, 59, 96);
-    private static final Color TURQUESA = new Color(8, 127, 123);
-    private static final Color FONDO = new Color(244, 248, 251);
-    private static final Color TEXTO_OSCURO = new Color(23, 50, 77);
-    private static final Color MUTED = new Color(102, 123, 142);
-    private static final Color BORDE = new Color(218, 228, 238);
+    private static final Color AZUL = new Color(92, 53, 178);
+    private static final Color TURQUESA = new Color(71, 35, 143);
+    private static final Color FONDO = new Color(247, 245, 251);
+    private static final Color TEXTO_OSCURO = new Color(33, 25, 51);
+    private static final Color MUTED = new Color(101, 93, 116);
+    private static final Color BORDE = new Color(231, 224, 239);
+    private static final Color SUAVE = new Color(240, 233, 255);
+    private static final Color OSCURO = new Color(33, 17, 57);
 
     private final ControladorEscritorio controlador;
     private final JFrame ventana = new JFrame("EurekaBank | Banca personal");
     private final CardLayout tarjetas = new CardLayout();
     private final JPanel contenido = new JPanel(tarjetas);
+    private JScrollPane rootScroll;
+    private JPanel cuerpo;
+    private final JLabel breadcrumb = new JLabel("Banca digital / Inicio");
 
     private final JTextField usuario = campoTexto(20);
     private final JPasswordField contrasena = campoPassword(20);
@@ -191,49 +196,92 @@ public final class VistaEureka {
         JPanel root = new JPanel(new BorderLayout());
         root.setBackground(FONDO);
 
-        // 1. Barra superior corporativa
-        JPanel topbar = new JPanel(new BorderLayout()) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                super.paintComponent(g);
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setColor(AZUL);
-                g2.fillRect(0, 0, getWidth(), getHeight());
-                g2.setColor(new Color(255, 255, 255, 15));
-                g2.fillRect(0, getHeight() - 1, getWidth(), 1);
-                g2.dispose();
-            }
-        };
-        topbar.setPreferredSize(new Dimension(0, 60));
-        topbar.setBorder(BorderFactory.createEmptyBorder(0, 28, 0, 28));
+        // 1. Barra superior
+        JPanel topbar = new JPanel(new BorderLayout(16, 0));
+        topbar.setBackground(Color.WHITE);
+        topbar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, BORDE),
+                BorderFactory.createEmptyBorder(10, 24, 10, 24)));
+        topbar.setPreferredSize(new Dimension(0, 64));
 
-        JLabel logo = new JLabel("EUREKABANK");
-        logo.setForeground(Color.WHITE);
-        logo.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        JPanel marcaTop = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 10, 0));
+        marcaTop.setOpaque(false);
+        JLabel marcaTexto = new JLabel("EurekaBank");
+        marcaTexto.setForeground(AZUL);
+        marcaTexto.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        marcaTop.add(new InsigniaEB());
+        marcaTop.add(marcaTexto);
 
-        lblUsuarioSesion.setForeground(new Color(225, 238, 248));
-        lblUsuarioSesion.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        breadcrumb.setForeground(MUTED);
+        breadcrumb.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+
+        lblUsuarioSesion.setForeground(TEXTO_OSCURO);
+        lblUsuarioSesion.setFont(new Font("Segoe UI", Font.BOLD, 12));
 
         BotonSecundario salir = new BotonSecundario("Cerrar sesión");
-        salir.addActionListener(e -> {
-            try { controlador.cerrarSesion(); } catch (Exception ignored) {}
-            usuario.setText("");
-            contrasena.setText("");
-            cuentaActiva = null;
-            tablaModelo.setRowCount(0);
-            tarjetas.show(contenido, "login");
-        });
+        salir.addActionListener(e -> cerrarSesion());
 
-        topbar.add(logo, BorderLayout.WEST);
-        topbar.add(lblUsuarioSesion, BorderLayout.CENTER);
-        topbar.add(salir, BorderLayout.EAST);
+        JPanel accionesTopbar = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 12, 0));
+        accionesTopbar.setOpaque(false);
+        accionesTopbar.add(lblUsuarioSesion);
+        accionesTopbar.add(salir);
+
+        topbar.add(marcaTop, BorderLayout.WEST);
+        topbar.add(breadcrumb, BorderLayout.CENTER);
+        topbar.add(accionesTopbar, BorderLayout.EAST);
         root.add(topbar, BorderLayout.NORTH);
 
-        // 2. Contenedor central con scroll
-        JPanel cuerpo = new JPanel();
+        // 2. Navegación lateral
+        root.add(crearBarraLateral(), BorderLayout.WEST);
+
+        // 3. Contenedor central con scroll
+        cuerpo = new JPanel();
         cuerpo.setLayout(new BoxLayout(cuerpo, BoxLayout.Y_AXIS));
         cuerpo.setBackground(FONDO);
-        cuerpo.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+        cuerpo.setBorder(BorderFactory.createEmptyBorder(24, 28, 28, 28));
+
+        // Hero de bienvenida
+        JPanel hero = new JPanel(new BorderLayout(20, 0)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setPaint(new GradientPaint(0, 0, OSCURO, getWidth(), 0, new Color(70, 38, 128)));
+                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 20, 20);
+                g2.setColor(new Color(255, 255, 255, 22));
+                g2.fillOval(getWidth() - 170, -80, 240, 240);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        hero.setOpaque(false);
+        hero.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
+        hero.setMaximumSize(new Dimension(Short.MAX_VALUE, 158));
+        hero.setPreferredSize(new Dimension(0, 158));
+
+        JPanel textoHero = new JPanel();
+        textoHero.setOpaque(false);
+        textoHero.setLayout(new BoxLayout(textoHero, BoxLayout.Y_AXIS));
+        JLabel heroTitulo = new JLabel("Tu banca digital");
+        heroTitulo.setForeground(Color.WHITE);
+        heroTitulo.setFont(new Font("Segoe UI", Font.BOLD, 26));
+        JLabel heroTexto = new JLabel("Consulta tus cuentas, paga con QR y revisa tus movimientos.");
+        heroTexto.setForeground(new Color(229, 219, 247));
+        heroTexto.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        textoHero.add(heroTitulo);
+        textoHero.add(espaciador(4));
+        textoHero.add(heroTexto);
+
+        BotonSecundario botonHero = new BotonSecundario("Iniciar pago QR");
+        botonHero.addActionListener(e -> abrirMashup(1));
+        JPanel heroAccion = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 0, 0));
+        heroAccion.setOpaque(false);
+        heroAccion.add(botonHero);
+
+        hero.add(textoHero, BorderLayout.CENTER);
+        hero.add(heroAccion, BorderLayout.EAST);
+        cuerpo.add(hero);
+        cuerpo.add(espaciador(22));
 
         // Sección encabezado Mis Cuentas
         JPanel secHeader = new JPanel(new BorderLayout());
@@ -265,6 +313,9 @@ public final class VistaEureka {
         cuerpo.add(panelCuentasTarjetas);
         cuerpo.add(espaciador(14));
 
+        cuerpo.add(crearAccesosRapidos());
+        cuerpo.add(espaciador(16));
+
         // Estado Vacío: Sin cuenta seleccionada
         cuerpo.add(cardVacioSeleccion);
 
@@ -275,8 +326,8 @@ public final class VistaEureka {
 
         // Banner Cuenta Activa
         Tarjeta bannerActiva = new Tarjeta(new BorderLayout(10, 0));
-        bannerActiva.setFondoCustom(new Color(234, 246, 244));
-        bannerActiva.setBordeCustom(new Color(191, 226, 220));
+        bannerActiva.setFondoCustom(SUAVE);
+        bannerActiva.setBordeCustom(new Color(215, 199, 247));
         bannerActiva.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
         lblBannerCuentaActiva.setForeground(AZUL);
         lblBannerCuentaActiva.setFont(new Font("Segoe UI", Font.BOLD, 14));
@@ -393,33 +444,33 @@ public final class VistaEureka {
         lblTituloTabla.setForeground(AZUL);
         lblTituloTabla.setFont(new Font("Segoe UI", Font.BOLD, 16));
 
-        BotonSecundario btnRefrescarMovs = new BotonSecundario("↻ Actualizar movimientos");
-        btnRefrescarMovs.setToolTipText("Consultar movimientos directamente a la base de datos");
-        btnRefrescarMovs.addActionListener(e -> {
+        BotonSecundario btnRefrescarDatos = new BotonSecundario("↻ Actualizar cuentas y movimientos");
+        btnRefrescarDatos.setToolTipText("Recargar saldos y movimientos del servicio REST");
+        btnRefrescarDatos.addActionListener(e -> {
             if (cuentaActiva != null) {
-                estado.setText("Consultando movimientos en la base de datos...");
-                ejecutar(() -> controlador.consultarMovimientos(cuentaActiva.numero()), this::mostrarMovimientos);
+                estado.setText("Actualizando cuentas y movimientos...");
+                refrescarCuentasYSaldos(cuentaActiva.numero());
             }
         });
 
         headerTabla.add(lblTituloTabla, BorderLayout.WEST);
-        headerTabla.add(btnRefrescarMovs, BorderLayout.EAST);
+        headerTabla.add(btnRefrescarDatos, BorderLayout.EAST);
         cardTabla.add(headerTabla, BorderLayout.NORTH);
 
         JTable tabla = new JTable(tablaModelo);
         tabla.setRowHeight(32);
         tabla.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         tabla.setForeground(TEXTO_OSCURO);
-        tabla.setGridColor(new Color(235, 240, 245));
+        tabla.setGridColor(BORDE);
         tabla.setShowVerticalLines(false);
         tabla.setShowHorizontalLines(true);
         tabla.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 12));
-        tabla.getTableHeader().setBackground(new Color(245, 248, 250));
+        tabla.getTableHeader().setBackground(new Color(250, 248, 253));
         tabla.getTableHeader().setForeground(MUTED);
         tabla.getTableHeader().setPreferredSize(new Dimension(0, 34));
 
         JScrollPane scroll = new JScrollPane(tabla);
-        scroll.setBorder(BorderFactory.createLineBorder(new Color(228, 235, 242), 1, true));
+        scroll.setBorder(BorderFactory.createLineBorder(BORDE, 1, true));
         scroll.getViewport().setBackground(Color.WHITE);
         scroll.setPreferredSize(new Dimension(0, 200));
         cardTabla.add(scroll, BorderLayout.CENTER);
@@ -432,13 +483,144 @@ public final class VistaEureka {
 
         cuerpo.add(panelOperacionesContainer);
 
-        JScrollPane rootScroll = new JScrollPane(cuerpo);
+        rootScroll = new JScrollPane(cuerpo);
         rootScroll.setBorder(null);
         rootScroll.getVerticalScrollBar().setUnitIncrement(16);
         rootScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         root.add(rootScroll, BorderLayout.CENTER);
 
         return root;
+    }
+
+    private JPanel crearBarraLateral() {
+        JPanel barra = new JPanel();
+        barra.setLayout(new BoxLayout(barra, BoxLayout.Y_AXIS));
+        barra.setBackground(Color.WHITE);
+        barra.setPreferredSize(new Dimension(228, 0));
+        barra.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 0, 1, BORDE),
+                BorderFactory.createEmptyBorder(18, 14, 18, 14)));
+
+        JPanel marca = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 10, 0));
+        marca.setOpaque(false);
+        marca.setMaximumSize(new Dimension(Short.MAX_VALUE, 46));
+        JLabel nombre = new JLabel("EurekaBank");
+        nombre.setForeground(AZUL);
+        nombre.setFont(new Font("Segoe UI", Font.BOLD, 17));
+        marca.add(new InsigniaEB());
+        marca.add(nombre);
+        barra.add(marca);
+        barra.add(espaciador(22));
+
+        barra.add(etiquetaNav("CUENTA"));
+        barra.add(botonNav("Inicio", () -> irA("Inicio", null)));
+        barra.add(botonNav("Mis cuentas", () -> irA("Mis cuentas", panelCuentasTarjetas)));
+        barra.add(botonNav("Movimientos", () -> irA("Movimientos", panelOperacionesContainer)));
+        barra.add(espaciador(14));
+
+        barra.add(etiquetaNav("SERVICIOS"));
+        barra.add(botonNav("Pagos QR", () -> abrirMashup(1)));
+        barra.add(botonNav("Historial de pagos", () -> abrirMashup(1)));
+        barra.add(botonNav("Conversión monetaria", () -> abrirMashup(0)));
+        barra.add(botonNav("Agencias y rutas", () -> abrirMashup(2)));
+        barra.add(espaciador(14));
+
+        barra.add(etiquetaNav("SESIÓN"));
+        barra.add(botonNav("Mi perfil", this::mostrarPerfil));
+        barra.add(botonNav("Cerrar sesión", this::cerrarSesion));
+        barra.add(javax.swing.Box.createVerticalGlue());
+        return barra;
+    }
+
+    private static JLabel etiquetaNav(String texto) {
+        JLabel l = new JLabel(texto);
+        l.setForeground(MUTED);
+        l.setFont(new Font("Segoe UI", Font.BOLD, 10));
+        l.setBorder(BorderFactory.createEmptyBorder(6, 11, 4, 0));
+        l.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+        return l;
+    }
+
+    private static JButton botonNav(String texto, Runnable accion) {
+        BotonNav b = new BotonNav(texto);
+        b.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+        b.addActionListener(e -> accion.run());
+        return b;
+    }
+
+    private JPanel crearAccesosRapidos() {
+        Tarjeta tarjeta = new Tarjeta(new BorderLayout(0, 10));
+        tarjeta.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+        tarjeta.setMaximumSize(new Dimension(Short.MAX_VALUE, 112));
+
+        JLabel titulo = new JLabel("Accesos rápidos");
+        titulo.setForeground(AZUL);
+        titulo.setFont(new Font("Segoe UI", Font.BOLD, 15));
+        tarjeta.add(titulo, BorderLayout.NORTH);
+
+        JPanel fila = new JPanel(new GridLayout(1, 3, 10, 0));
+        fila.setOpaque(false);
+        BotonSecundario qr = new BotonSecundario("Pagos QR");
+        qr.addActionListener(e -> abrirMashup(1));
+        BotonSecundario conversion = new BotonSecundario("Convertir moneda");
+        conversion.addActionListener(e -> abrirMashup(0));
+        BotonSecundario agencias = new BotonSecundario("Agencias y rutas");
+        agencias.addActionListener(e -> abrirMashup(2));
+        fila.add(qr);
+        fila.add(conversion);
+        fila.add(agencias);
+        tarjeta.add(fila, BorderLayout.CENTER);
+        return tarjeta;
+    }
+
+    private void abrirMashup(int pestana) {
+        if (!controlador.estaAutenticado()) {
+            aviso("Inicie sesión para usar los servicios.");
+            return;
+        }
+        new VentanaMashup(ventana, controlador.cliente(), controlador::token, controlador.cuentas(),
+                () -> refrescarCuentasYSaldos(cuentaActiva == null ? null : cuentaActiva.numero()), pestana).setVisible(true);
+    }
+
+    private void irA(String etiqueta, JComponent destino) {
+        breadcrumb.setText("Banca digital / " + etiqueta);
+        if (rootScroll == null) return;
+        if (destino == null) {
+            rootScroll.getVerticalScrollBar().setValue(0);
+            return;
+        }
+        javax.swing.SwingUtilities.invokeLater(() -> cuerpo.scrollRectToVisible(destino.getBounds()));
+    }
+
+    private void mostrarPerfil() {
+        if (!controlador.estaAutenticado()) return;
+        ejecutar(() -> controlador.cliente().perfil(controlador.token()), (com.fasterxml.jackson.databind.JsonNode p) -> {
+            String rol = ec.edu.monster.servicios.ClienteEurekaRest.rolDeToken(controlador.token());
+            StringBuilder info = new StringBuilder("<html><b>Usuario:</b> ")
+                    .append(escHtml(controlador.usuarioActual()))
+                    .append("<br><b>Identificación:</b> ").append(escHtml(p.path("identificacion").asText()))
+                    .append("<br><b>Nombre:</b> ").append(escHtml(p.path("nombre").asText()))
+                    .append("<br><b>Correo:</b> ").append(escHtml(p.path("correo").asText()))
+                    .append("<br><b>Teléfono:</b> ").append(escHtml(p.path("telefono").asText()))
+                    .append("<br><b>Rol:</b> ").append(escHtml(rol))
+                    .append("<br><b>Cuentas activas:</b> ").append(controlador.cuentas().size())
+                    .append("</html>");
+            JOptionPane.showMessageDialog(ventana, info.toString(), "Mi perfil", JOptionPane.INFORMATION_MESSAGE);
+        });
+    }
+
+    private static String escHtml(String s) {
+        if (s == null) return "";
+        return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");
+    }
+
+    private void cerrarSesion() {
+        try { controlador.cerrarSesion(); } catch (Exception ignored) {}
+        usuario.setText("");
+        contrasena.setText("");
+        cuentaActiva = null;
+        tablaModelo.setRowCount(0);
+        tarjetas.show(contenido, "login");
     }
 
     private void iniciarSesion() {
@@ -593,14 +775,14 @@ public final class VistaEureka {
 
     private void ajustarResponsividad() {
         int w = ventana.getWidth();
-        int cols = (w < 720) ? 1 : (w < 980 ? 2 : 3);
+        int cols = (w < 980) ? 1 : (w < 1200 ? 2 : 3);
         panelCuentasTarjetas.setLayout(new GridLayout(0, cols, 12, 12));
 
         int n = panelCuentasTarjetas.getComponentCount();
         if (n > 0) {
             int rows = (int) Math.ceil((double) n / cols);
             int h = rows * 82 + (rows - 1) * 12;
-            Dimension d = new Dimension(w - 70, h);
+            Dimension d = new Dimension(Math.max(320, w - 320), h);
             panelCuentasTarjetas.setPreferredSize(d);
             panelCuentasTarjetas.setMaximumSize(new Dimension(Short.MAX_VALUE, h));
         }
@@ -646,8 +828,8 @@ public final class VistaEureka {
             super(new BorderLayout(10, 0));
             this.cuenta = cuenta;
             boolean esSeleccionada = (cuentaActiva != null && cuenta.numero().equals(cuentaActiva.numero()));
-            setFondoCustom(esSeleccionada ? new Color(237, 247, 246) : Color.WHITE);
-            setBordeCustom(esSeleccionada ? TURQUESA : BORDE);
+            setFondoCustom(esSeleccionada ? SUAVE : Color.WHITE);
+            setBordeCustom(esSeleccionada ? AZUL : BORDE);
             setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
@@ -664,7 +846,7 @@ public final class VistaEureka {
             lblNum.setFont(new Font("Segoe UI", Font.BOLD, 15));
 
             lblEstado = new JLabel(esSeleccionada ? "✓ Seleccionada" : "Clic para operar");
-            lblEstado.setForeground(esSeleccionada ? TURQUESA : MUTED);
+            lblEstado.setForeground(esSeleccionada ? AZUL : MUTED);
             lblEstado.setFont(new Font("Segoe UI", esSeleccionada ? Font.BOLD : Font.PLAIN, 11));
 
             centro.add(lblMoneda);
@@ -697,10 +879,10 @@ public final class VistaEureka {
         Cuenta getCuenta() { return cuenta; }
 
         void actualizarSeleccion(boolean esSeleccionada) {
-            setFondoCustom(esSeleccionada ? new Color(237, 247, 246) : Color.WHITE);
-            setBordeCustom(esSeleccionada ? TURQUESA : BORDE);
+            setFondoCustom(esSeleccionada ? SUAVE : Color.WHITE);
+            setBordeCustom(esSeleccionada ? AZUL : BORDE);
             lblEstado.setText(esSeleccionada ? "✓ Seleccionada" : "Clic para operar");
-            lblEstado.setForeground(esSeleccionada ? TURQUESA : MUTED);
+            lblEstado.setForeground(esSeleccionada ? AZUL : MUTED);
             lblEstado.setFont(new Font("Segoe UI", esSeleccionada ? Font.BOLD : Font.PLAIN, 11));
             lblSaldo.setText(cuenta.simbolo() + " " + cuenta.saldoFormateado());
             repaint();
@@ -732,9 +914,9 @@ public final class VistaEureka {
 
     private static JPanel crearChipCuenta(String etiqueta, JLabel lblValor) {
         JPanel p = new JPanel(new BorderLayout(8, 2));
-        p.setBackground(new Color(244, 248, 250));
+        p.setBackground(new Color(250, 248, 253));
         p.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(new Color(201, 218, 231), 1, true),
+            BorderFactory.createLineBorder(BORDE, 1, true),
             BorderFactory.createEmptyBorder(6, 10, 6, 10)
         ));
         JLabel lbl = new JLabel(etiqueta);
@@ -867,6 +1049,33 @@ public final class VistaEureka {
         }
     }
 
+    private static class BotonNav extends JButton {
+        BotonNav(String texto) {
+            super(texto);
+            setContentAreaFilled(false);
+            setFocusPainted(false);
+            setBorderPainted(false);
+            setOpaque(false);
+            setForeground(TEXTO_OSCURO);
+            setFont(new Font("Segoe UI", Font.PLAIN, 13));
+            setHorizontalAlignment(SwingConstants.LEFT);
+            setCursor(new Cursor(Cursor.HAND_CURSOR));
+            setMaximumSize(new Dimension(Short.MAX_VALUE, 36));
+            setBorder(BorderFactory.createEmptyBorder(8, 11, 8, 11));
+        }
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            if (getModel().isRollover() || getModel().isPressed()) {
+                g2.setColor(getModel().isPressed() ? new Color(228, 218, 249) : SUAVE);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
+            }
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+
     private static class BotonPrimario extends JButton {
         BotonPrimario(String texto) {
             super(texto);
@@ -883,8 +1092,8 @@ public final class VistaEureka {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            Color bg = getModel().isPressed() ? new Color(15, 45, 75)
-                     : getModel().isRollover() ? new Color(30, 75, 115)
+            Color bg = getModel().isPressed() ? new Color(71, 35, 143)
+                     : getModel().isRollover() ? new Color(103, 64, 194)
                      : AZUL;
             g2.setColor(bg);
             g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
@@ -909,7 +1118,7 @@ public final class VistaEureka {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            Color bg = getModel().isRollover() ? new Color(238, 244, 250) : Color.WHITE;
+            Color bg = getModel().isRollover() ? SUAVE : Color.WHITE;
             g2.setColor(bg);
             g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
             g2.setColor(BORDE);
@@ -924,7 +1133,7 @@ public final class VistaEureka {
         protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
             Graphics2D g = (Graphics2D) graphics.create();
-            g.setPaint(new GradientPaint(0, 0, new Color(9, 31, 68), getWidth(), getHeight(), new Color(15, 125, 145)));
+            g.setPaint(new GradientPaint(0, 0, OSCURO, getWidth(), getHeight(), new Color(70, 38, 128)));
             g.fillRect(0, 0, getWidth(), getHeight());
             g.setColor(new Color(255, 255, 255, 18));
             g.fillOval(getWidth() - 230, -130, 360, 360);

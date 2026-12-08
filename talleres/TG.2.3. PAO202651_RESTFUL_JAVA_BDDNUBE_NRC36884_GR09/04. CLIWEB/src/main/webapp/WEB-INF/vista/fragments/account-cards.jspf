@@ -1,0 +1,40 @@
+<%@ page pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<c:choose>
+    <c:when test="${empty cuentas}">
+        <p class="empty-state">Todavía no tienes cuentas activas asociadas a tu perfil.</p>
+    </c:when>
+    <c:otherwise>
+        <div class="account-grid${accountCarousel ? ' account-carousel' : ''}"
+             ${accountCarousel ? 'id="carruselCuentas" tabindex="0" role="region" aria-label="Cuentas bancarias"' : ''}>
+            <c:forEach var="cuenta" items="${cuentas}">
+                <article class="account-card">
+                    <div class="account-top">
+                        <span class="icon-tile" aria-hidden="true"><svg class="icon"><use href="${icons}#cuentas" /></svg></span>
+                        <span class="badge badge-ok">ACTIVA</span>
+                    </div>
+                    <h3>Cuenta en <c:out value="${cuenta.nombreMoneda}" /></h3>
+                    <p class="account-number"><c:out value="${cuenta.numero}" /></p>
+                    <div class="account-balance">
+                        <span class="muted">Saldo</span>
+                        <strong class="account-amount">
+                            <span data-balance><c:out value="${cuenta.simbolo}" /> <c:out value="${cuenta.saldoFormateado}" /> <small><c:out value="${cuenta.nombreMoneda}" /></small></span>
+                            <span data-masked hidden>•••• <span class="sr-only">Saldo oculto</span></span>
+                        </strong>
+                    </div>
+                    <a class="account-link" href="${base}/movimientos?cuenta=${cuenta.numero}">
+                        Ver movimientos<span class="sr-only"> de la cuenta <c:out value="${cuenta.numero}" /></span>
+                        <svg class="icon" aria-hidden="true"><use href="${icons}#flecha" /></svg>
+                    </a>
+                </article>
+            </c:forEach>
+        </div>
+        <c:if test="${accountCarousel and fn:length(cuentas) gt 1}">
+            <div class="form-actions account-carousel-controls" id="controlesCuentas" hidden>
+                <button type="button" class="btn-secondary" aria-controls="carruselCuentas">Anterior</button>
+                <button type="button" class="btn-secondary" aria-controls="carruselCuentas">Siguiente</button>
+            </div>
+        </c:if>
+    </c:otherwise>
+</c:choose>

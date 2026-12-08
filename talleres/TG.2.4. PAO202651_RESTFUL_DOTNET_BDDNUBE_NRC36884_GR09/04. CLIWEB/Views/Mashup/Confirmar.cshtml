@@ -1,0 +1,55 @@
+@using EurekaBank.Cliente.Modelos
+@using EurekaBank.Cliente.Servicios
+@model PagoPendiente
+@{
+    ViewData["Title"] = "Confirmar pago QR - EurekaBank";
+    var cuentas = ViewBag.Cuentas as IReadOnlyList<CuentaDto> ?? Array.Empty<CuentaDto>();
+}
+<div class="app-shell">
+    <partial name="_NavMashup" />
+
+    <main class="app-main" id="contenido" tabindex="-1">
+        <header class="page-heading">
+            <h1>Confirmar pago QR</h1>
+            <p>Revisa el destinatario y el importe antes de autorizar el débito.</p>
+        </header>
+
+        <section class="card">
+            <p class="muted">Establecimiento receptor</p>
+            <h2>@Model.Comercio.Nombre</h2>
+            <p><strong>RUC:</strong> @Model.Comercio.Ruc</p>
+            <p><strong>Dirección:</strong> @Model.Comercio.Direccion</p>
+            <hr />
+
+            <h2>Datos de la operación</h2>
+            @if (cuentas.Count == 0)
+            {
+                <div class="alert alert-error" role="alert">No dispone de cuentas activas para realizar el pago.</div>
+            }
+            else
+            {
+                <form class="stack-form" method="post" asp-action="Confirmar">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="contenido" value="@ViewBag.Contenido" />
+                    <input type="hidden" name="clave" value="@Model.ClaveIdempotencia" />
+
+                    <label for="idCuenta">Cuenta de origen:</label>
+                    <select id="idCuenta" name="cuenta" required>
+                        @foreach (var cuenta in cuentas)
+                        {
+                            <option value="@cuenta.Numero">@cuenta.Numero - @cuenta.NombreMoneda - @cuenta.Saldo.ToString("N2")</option>
+                        }
+                    </select>
+
+                    <label for="importe">Importe del pago (USD):</label>
+                    <input type="number" id="importe" name="importe" min="0.01" max="9999999999999.99" step="0.01" inputmode="decimal" required />
+
+                    <div class="form-actions">
+                        <button type="submit">Confirmar pago</button>
+                        <a class="btn btn-secondary" asp-action="Pagos">Cancelar</a>
+                    </div>
+                </form>
+            }
+        </section>
+    </main>
+</div>

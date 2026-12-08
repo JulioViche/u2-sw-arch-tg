@@ -1,0 +1,76 @@
+<Window x:Class="ClienteEscritorio_DotNet_SOAP_GR09.Vistas.VentanaLogin"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Acceso al Sistema - Conversor de Unidades SOAP .NET" 
+        Height="620" Width="490" MinHeight="500" MinWidth="440"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="CanResizeWithGrip"
+        Background="#F1F5F9"
+        FontFamily="Segoe UI">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="30"/>
+        </Grid.RowDefinitions>
+
+        <!-- Encabezado Institucional ESPE -->
+        <Border Grid.Row="0" Background="#0F3C6E" Padding="16,10">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock Text="UNIVERSIDAD DE LAS FUERZAS ARMADAS ESPE" 
+                           Foreground="#FFFFFF" FontWeight="Bold" FontSize="13" 
+                           HorizontalAlignment="Center"/>
+                <TextBlock Text="Arquitectura de Software · Tarea TG.2.2 (SOAP .NET)" 
+                           Foreground="#C8DCF5" FontSize="12" Margin="0,3,0,0"
+                           HorizontalAlignment="Center"/>
+                <TextBlock Text="Grupo 09 | NRC 36884" 
+                           Foreground="#94A3B8" FontStyle="Italic" FontSize="11" Margin="0,2,0,0"
+                           HorizontalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Tarjeta de Login con ScrollViewer -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Border Background="#FFFFFF" Margin="24,12,24,12" 
+                    CornerRadius="10" Padding="20"
+                    BorderBrush="#CBD5E1" BorderThickness="1">
+                <Border.Effect>
+                    <DropShadowEffect Color="#000000" Opacity="0.08" BlurRadius="10" ShadowDepth="3"/>
+                </Border.Effect>
+                <StackPanel>
+                    <TextBlock Text="Iniciar Sesión" FontSize="18" FontWeight="Bold" Foreground="#1E293B"/>
+                    <TextBlock Text="Autenticación requerida para acceder al Conversor SOAP (BDDNUBE)" 
+                               FontSize="12" Foreground="#64748B" Margin="0,2,0,12"/>
+
+                    <TextBlock Text="Usuario:" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TxtUsuario" Style="{StaticResource ModernTextBox}" Text="MONSTER" Margin="0,0,0,10"/>
+
+                    <TextBlock Text="Contraseña:" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0,0,0,4"/>
+                    <PasswordBox x:Name="TxtClave" Style="{StaticResource ModernPasswordBox}" Password="MONSTER9" Margin="0,0,0,12"/>
+
+                    <!-- Caja Informativa de Credenciales -->
+                    <Border Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,12">
+                        <TextBlock Text="💡 Credenciales quemadas: Usuario: MONSTER | Clave: MONSTER9" 
+                                   FontSize="11" Foreground="#1D4ED8" TextWrapping="Wrap"/>
+                    </Border>
+
+                    <!-- Mensaje de Estado / Error -->
+                    <TextBlock x:Name="LblEstado" Foreground="#B91C1C" FontSize="12" FontWeight="SemiBold" 
+                               TextWrapping="Wrap" Margin="0,0,0,10" Visibility="Collapsed"/>
+
+                    <Button x:Name="BtnIngresar" Content="Ingresar al Conversor" Style="{StaticResource PrimaryButton}" 
+                            Click="BtnIngresar_Click" Height="40" Margin="0,2,0,8"/>
+
+                    <Button x:Name="BtnSalir" Content="Salir de la Aplicación" Background="Transparent" Foreground="#64748B" 
+                            BorderThickness="0" Cursor="Hand" Click="BtnSalir_Click" FontSize="12" Padding="4"/>
+                </StackPanel>
+            </Border>
+        </ScrollViewer>
+
+        <!-- Pie de Página -->
+        <Border Grid.Row="2" Background="#E2E8F0" Padding="12,0">
+            <TextBlock Text="Backend: http://192.168.137.1:8733/ServidorSOAP (SOAP .NET BDDNUBE)" 
+                       FontSize="10" Foreground="#475569" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+        </Border>
+    </Grid>
+</Window>

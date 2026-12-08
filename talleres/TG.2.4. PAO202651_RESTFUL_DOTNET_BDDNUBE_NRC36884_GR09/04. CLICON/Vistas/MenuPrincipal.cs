@@ -4,7 +4,7 @@ using EurekaBank.Cliente.Modelos;
 
 namespace EurekaBank.ClienteConsola.Vistas;
 
-public sealed class MenuPrincipal(EurekaBankController controlador)
+public sealed class MenuPrincipal(EurekaBankController controlador, MashupConsola mashup)
 {
     public async Task EjecutarAsync()
     {
@@ -82,6 +82,12 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
             Console.WriteLine("  4. Transferir entre cuentas");
             Console.WriteLine("  5. Cambiar cuenta");
             Console.WriteLine("  6. Cerrar sesión");
+            Console.WriteLine("  7. Conversión de divisas (Frankfurter)");
+            Console.WriteLine("  8. Pagar con código QR");
+            Console.WriteLine("  9. Historial y anulación de pagos QR");
+            Console.WriteLine(" 10. Agencias cercanas y ruta");
+            Console.WriteLine(" 11. Mi perfil");
+            Console.WriteLine(" 12. Códigos QR (admin)");
             Console.WriteLine("  0. Salir");
             Console.Write("Opción: ");
 
@@ -108,6 +114,26 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
 
             switch (opcion)
             {
+                case "7":
+                    await mashup.ConvertirAsync(cuentaActiva);
+                    break;
+                case "8":
+                    await mashup.PagarQrAsync(cuentaActiva);
+                    await RecargarCuentasSeguroAsync();
+                    break;
+                case "9":
+                    await mashup.HistorialPagosAsync();
+                    await RecargarCuentasSeguroAsync();
+                    break;
+                case "10":
+                    await mashup.AgenciasAsync();
+                    break;
+                case "11":
+                    await mashup.PerfilAsync();
+                    break;
+                case "12":
+                    await mashup.AdministrarQrAsync();
+                    break;
                 case "1":
                     await ConsultarMovimientosAsync(cuentaActiva);
                     break;
@@ -323,3 +349,4 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
         return new string(caracteres.ToArray());
     }
 }
+

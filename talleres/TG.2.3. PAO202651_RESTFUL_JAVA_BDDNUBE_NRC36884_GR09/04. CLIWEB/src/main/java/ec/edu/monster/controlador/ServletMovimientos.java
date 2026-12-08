@@ -1,5 +1,6 @@
 package ec.edu.monster.controlador;
 
+import ec.edu.monster.modelo.Cuenta;
 import ec.edu.monster.modelo.Movimiento;
 import ec.edu.monster.servicios.ClienteEurekaRest;
 import jakarta.servlet.ServletException;
@@ -28,6 +29,7 @@ public class ServletMovimientos extends HttpServlet {
         procesar(request, response);
     }
 
+    @SuppressWarnings("unchecked")
     private void procesar(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         HttpSession sesion = request.getSession(false);
@@ -44,24 +46,27 @@ public class ServletMovimientos extends HttpServlet {
             return;
         }
 
+        List<Cuenta> cuentas = (List<Cuenta>) sesion.getAttribute("cuentas");
         String cuenta = request.getParameter("cuenta");
+        if ((cuenta == null || cuenta.isBlank()) && cuentas != null && !cuentas.isEmpty()) {
+            cuenta = cuentas.get(0).numero();
+        }
         String format = request.getParameter("format");
         String accept = request.getHeader("Accept");
         boolean esJson = "json".equalsIgnoreCase(format) || (accept != null && accept.contains("application/json"));
 
         request.setAttribute("usuario", sesion.getAttribute("usuario"));
         request.setAttribute("cuenta", cuenta == null ? "" : cuenta.strip());
-        request.setAttribute("cuentaConsulta", cuenta == null ? "" : cuenta.strip());
 
         try {
-            if (cuenta == null || !cuenta.strip().matches("[0-9]{8}")) {
+            if (cuenta == null || !cuenta.strip().matches("[0-9]{6,20}")) {
                 if (esJson) {
                     response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                     response.setContentType("application/json;charset=UTF-8");
-                    response.getWriter().write("{\"error\":true,\"mensaje\":\"Ingrese una cuenta válida de ocho dígitos.\"}");
+                    response.getWriter().write("{\"error\":true,\"mensaje\":\"Ingrese una cuenta válida.\"}");
                     return;
                 }
-                request.setAttribute("mensaje", "Ingrese una cuenta válida de ocho dígitos.");
+                request.setAttribute("mensaje", "Ingrese una cuenta válida.");
                 request.setAttribute("error", true);
             } else {
                 List<Movimiento> movs = cliente.traerMovimientos(
@@ -118,10 +123,20 @@ public class ServletMovimientos extends HttpServlet {
             request.setAttribute("error", true);
         }
 
-        request.setAttribute("cuentas", sesion.getAttribute("cuentas"));
+        request.setAttribute("cuentas", cuentas);
+        if (cuenta != null && cuentas != null) {
+            String numeroCuenta = cuenta.strip();
+            request.setAttribute("cuentaActual", cuentas.stream()
+                    .filter(c -> c.numero().equals(numeroCuenta)).findFirst().orElse(null));
+        }
+        if (sesion.getAttribute("csrfToken") == null) {
+            byte[] bytes = new byte[32];
+            new java.security.SecureRandom().nextBytes(bytes);
+            sesion.setAttribute("csrfToken", java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes));
+        }
         request.setAttribute("csrfToken", sesion.getAttribute("csrfToken"));
         request.setAttribute("claveOperacion", UUID.randomUUID().toString());
-        request.getRequestDispatcher("/WEB-INF/vista/inicio.jsp").forward(request, response);
+        request.getRequestDispatcher("/WEB-INF/vista/movimientos.jsp").forward(request, response);
     }
 
     private static String escapeJson(String s) {

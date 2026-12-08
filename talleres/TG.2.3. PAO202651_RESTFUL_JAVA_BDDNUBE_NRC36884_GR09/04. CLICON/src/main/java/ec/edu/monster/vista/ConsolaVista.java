@@ -101,6 +101,12 @@ public final class ConsolaVista {
             System.out.println("4. Transferir");
             System.out.println("5. Cambiar cuenta");
             System.out.println("6. Cerrar sesión");
+            System.out.println("7. Conversión de divisas (Frankfurter)");
+            System.out.println("8. Pagar con código QR");
+            System.out.println("9. Historial y anulación de pagos QR");
+            System.out.println("10. Agencias cercanas y ruta");
+            System.out.println("11. Mi perfil");
+            System.out.println("12. Emitir códigos QR (ADMIN)");
             System.out.println("0. Salir");
 
             String opcion = leer(entrada, consola, "Opción: ").strip();
@@ -111,6 +117,12 @@ public final class ConsolaVista {
             }
 
             switch (opcion) {
+                case "7" -> mashup(entrada, consola).convertir(cuentaActiva);
+                case "8" -> { mashup(entrada, consola).pagarQr(cuentaActiva); refrescarCuentasSeguro(); }
+                case "9" -> { mashup(entrada, consola).historialPagos(); refrescarCuentasSeguro(); }
+                case "10" -> mashup(entrada, consola).agencias();
+                case "11" -> mostrarPerfil();
+                case "12" -> emitirQrAdmin(entrada, consola);
                 case "1" -> consultar(cuentaActiva);
                 case "2" -> depositar(entrada, consola, cuentaActiva);
                 case "3" -> retirar(entrada, consola, cuentaActiva);
@@ -260,6 +272,54 @@ public final class ConsolaVista {
                 System.out.println("Transferencia rechazada. Revise saldo e importe.");
             }
         } catch (IOException | InterruptedException e) { fallo(e); }
+    }
+
+    private void mostrarPerfil() {
+        try {
+            var p = controlador.cliente().perfil(controlador.token());
+            System.out.println("\n=== MI PERFIL ===");
+            System.out.println("Usuario:        " + controlador.usuarioActual());
+            System.out.println("Identificación: " + p.path("identificacion").asText());
+            System.out.println("Nombre:         " + p.path("nombre").asText());
+            System.out.println("Correo:         " + p.path("correo").asText());
+            System.out.println("Teléfono:      " + p.path("telefono").asText());
+            System.out.println("Rol:            " + ec.edu.monster.servicios.ClienteEurekaRest.rolDeToken(controlador.token()));
+        } catch (IOException | InterruptedException e) { fallo(e); }
+    }
+
+    private void emitirQrAdmin(Scanner entrada, Console consola) {
+        try {
+            if (!"ADMIN".equals(ec.edu.monster.servicios.ClienteEurekaRest.rolDeToken(controlador.token()))) {
+                System.out.println("Esta opción es solo para administradores.");
+                return;
+            }
+            var comercios = controlador.cliente().comercios(controlador.token());
+            System.out.println("\n=== EMISIÓN DE CÓDIGOS QR (ADMIN) ===");
+            System.out.println("Comercios activos:");
+            for (int i = 0; i < comercios.size(); i++) {
+                var c = comercios.get(i);
+                System.out.printf("  [%d] %s (RUC %s) - %s%n", c.path("idEstablecimiento").asLong(), c.path("nombre").asText(), c.path("ruc").asText(), c.path("direccion").asText());
+            }
+            String sel = leer(entrada, consola, "ID de comercio para emitir QR (Enter para solo listar): ").strip();
+            if (!sel.isBlank()) {
+                long id = Long.parseLong(sel);
+                long idQr = controlador.cliente().emitirCodigoQr(controlador.token(), id);
+                System.out.println("QR emitido. idQr=" + idQr);
+                System.out.println("Imagen (base64 PNG) disponible vía API /codigos-qr/" + idQr + "/imagen");
+            }
+            var codigos = controlador.cliente().codigosQr(controlador.token());
+            System.out.println("\nCódigos QR activos:");
+            for (var q : codigos) {
+                var com = q.path("comercio");
+                System.out.printf("  idQr=%d comercio=%s token=%s expira=%s%n", q.path("idQr").asLong(), com.path("nombre").asText(), q.path("token").asText(), q.path("fechaExpiracion").asText());
+            }
+        } catch (NumberFormatException e) {
+            System.out.println("ID inválido.");
+        } catch (IOException | InterruptedException e) { fallo(e); }
+    }
+
+    private ec.edu.monster.mashup.MashupConsola mashup(Scanner entrada, Console consola) {
+        return new ec.edu.monster.mashup.MashupConsola(controlador.cliente(), controlador::token, p -> leer(entrada, consola, p));
     }
 
     private String leer(Scanner entrada, Console consola, String prompt) {

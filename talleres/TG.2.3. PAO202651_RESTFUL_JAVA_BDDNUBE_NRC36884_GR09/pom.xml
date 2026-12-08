@@ -12,6 +12,6 @@
         <module>04. CLICON</module>
         <module>04. CLIESC</module>
         <module>04. CLIWEB</module>
-        <module>04. SERVIDOR</module>
+        <module>04. SERVIDOR/EurekaBankRest</module>
     </modules>
 </project>

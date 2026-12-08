@@ -25,6 +25,8 @@ public final class ControladorEscritorio {
         return true;
     }
     public List<Cuenta> cuentas() { return cuentas; }
+    public ClienteEurekaRest cliente() { return cliente; }
+    public String token() { exigirSesion(); return token; }
     public String usuarioActual() { return usuario; }
     public boolean estaAutenticado() { return usuario != null && token != null; }
 
@@ -46,17 +48,13 @@ public final class ControladorEscritorio {
     public boolean registrarDeposito(String cuenta, BigDecimal importe) throws IOException, InterruptedException {
         exigirSesion();
         try {
-            boolean exito = cliente.registrarDeposito(token, cuenta, importe);
-            if (exito) recargarCuentas();
-            return exito;
+            return cliente.registrarDeposito(token, cuenta, importe);
         } catch (IOException e) { expirarSiCorresponde(e); throw e; }
     }
     public boolean registrarRetiro(String cuenta, BigDecimal importe) throws IOException, InterruptedException {
         exigirSesion();
         try {
-            boolean exito = cliente.registrarRetiro(token, cuenta, importe);
-            if (exito) recargarCuentas();
-            return exito;
+            return cliente.registrarRetiro(token, cuenta, importe);
         } catch (IOException e) { expirarSiCorresponde(e); throw e; }
     }
     public boolean transferir(String origen, String destino, BigDecimal importe) throws IOException, InterruptedException {
@@ -66,7 +64,6 @@ public final class ControladorEscritorio {
         boolean resultado;
         try {
             resultado = cliente.transferir(token, origen, destino, importe, transferenciaPendiente.clave());
-            if (resultado) recargarCuentas();
         }
         catch (IOException e) { expirarSiCorresponde(e); throw e; }
         transferenciaPendiente = null;

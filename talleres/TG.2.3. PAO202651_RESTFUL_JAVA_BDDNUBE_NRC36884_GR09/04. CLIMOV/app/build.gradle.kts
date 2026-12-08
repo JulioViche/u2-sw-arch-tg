@@ -2,9 +2,19 @@ import java.util.concurrent.TimeUnit
 
 plugins { id("com.android.application") }
 
+// HOTSPOT_SERVER_IP (opcional) en U2/.env, para probar contra un servidor en la red local.
+val envFile = rootProject.file("../../.env")
+val hotspotIp = (if (envFile.exists()) envFile.readLines() else emptyList())
+    .firstOrNull { it.trim().startsWith("HOTSPOT_SERVER_IP=") }
+    ?.trim()
+    ?.substringAfter("=")
+    ?.trim()
+    ?.takeIf { it.isNotBlank() }
+    ?: "10.0.2.2"
+
 val apiBase = providers.gradleProperty("EUREKABANK_REST_URL")
     .orElse(providers.environmentVariable("EUREKABANK_REST_URL"))
-    .orElse("http://10.0.2.2:8080/WS_EurekaBank_REST_JAVA/api/eureka")
+    .orElse("https://10.0.2.2:8181/EurekaBankRest/api")
     .get().replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
@@ -16,6 +26,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "HOTSPOT_SERVER_IP", "\"$hotspotIp\"")
         buildConfigField("String", "API_BASE_URL", "\"$apiBase\"")
     }
     buildFeatures { buildConfig = true }
@@ -82,4 +93,9 @@ tasks.register<Exec>("installAndLaunchDebug") {
         file("${android.sdkDirectory}/platform-tools/adb.exe"),
         "shell", "monkey", "-p", (android.defaultConfig.applicationId ?: android.namespace).orEmpty(), "1"
     )
+}
+
+
+dependencies {
+    implementation("androidx.core:core:1.13.1")
 }

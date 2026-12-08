@@ -6,25 +6,29 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 
-@WebServlet("/inicio")
+/** Vistas de banca: inicio (dashboard), mis cuentas y perfil. */
+@WebServlet({"/inicio", "/cuentas", "/perfil"})
 public class ServletInicio extends HttpServlet {
     private final ClienteEurekaRest cliente = new ClienteEurekaRest();
 
-    @Override protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
-        if (request.getSession(false) == null || request.getSession(false).getAttribute("usuario") == null) {
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+        HttpSession sesion = request.getSession(false);
+        if (sesion == null || sesion.getAttribute("usuario") == null) {
             response.sendRedirect(request.getContextPath() + "/login");
             return;
         }
-        jakarta.servlet.http.HttpSession sesion = request.getSession(false);
         String token = (String) sesion.getAttribute("token");
         if (token != null) {
             try {
-                var cuentasActualizadas = cliente.traerCuentas(token);
-                sesion.setAttribute("cuentas", cuentasActualizadas);
+                sesion.setAttribute("cuentas", cliente.traerCuentas(token));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             } catch (Exception e) {
-                // Conservar estado previo si falla la consulta
+                // Conservar el estado previo si falla la consulta.
             }
         }
         if (sesion.getAttribute("csrfToken") == null) {
@@ -35,7 +39,22 @@ public class ServletInicio extends HttpServlet {
         request.setAttribute("usuario", sesion.getAttribute("usuario"));
         request.setAttribute("cuentas", sesion.getAttribute("cuentas"));
         request.setAttribute("csrfToken", sesion.getAttribute("csrfToken"));
-        request.setAttribute("claveOperacion", java.util.UUID.randomUUID().toString());
-        request.getRequestDispatcher("/WEB-INF/vista/inicio.jsp").forward(request, response);
+        request.setAttribute("rol", sesion.getAttribute("rol"));
+        if ("/perfil".equals(request.getServletPath()) && token != null) {
+            try {
+                var p = cliente.perfil(token);
+                request.setAttribute("perfilIdentificacion", p.path("identificacion").asText(""));
+                request.setAttribute("perfilNombre", p.path("nombre").asText(""));
+                request.setAttribute("perfilCorreo", p.path("correo").asText(""));
+                request.setAttribute("perfilTelefono", p.path("telefono").asText(""));
+            } catch (Exception e) { /* mantener datos de sesión */ }
+        }
+
+        String vista = switch (request.getServletPath()) {
+            case "/cuentas" -> "cuentas.jsp";
+            case "/perfil" -> "perfil.jsp";
+            default -> "dashboard.jsp";
+        };
+        request.getRequestDispatcher("/WEB-INF/vista/" + vista).forward(request, response);
     }
 }

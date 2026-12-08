@@ -1,0 +1,9 @@
+.env
+.git
+bin
+obj
+*.p12
+*.jks
+*.keystore
+**/bin
+**/obj

@@ -1,61 +1,63 @@
-using CoreWCF;
-using CoreWCF.Configuration;
-using CoreWCF.Description;
-using ec.edu.monster.Conexion;
-using ec.edu.monster.Controladores;
-using ec.edu.monster.Repositorios;
-using ec.edu.monster.Seguridad;
-using ec.edu.monster.Servicios;
-
-if (args.Length > 0 && args[0] == "--hash-password")
-{
-    Console.Write("Contraseña nueva: ");
-    var contrasena = LeerContrasena();
-    Console.WriteLine(PasswordHasher.CrearHash(contrasena));
-    return;
-}
+using WSServidorSOAP_DotNet_GR09.Datos;
+using WSServidorSOAP_DotNet_GR09.Seguridad;
+using WSServidorSOAP_DotNet_GR09.Servicios;
+using WSServidorSOAP_DotNet_GR09.Soap;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddSingleton(_ => ConexionDb.Instancia);
-builder.Services.AddSingleton<SesionesActivas>();
-builder.Services.AddTransient<EurekaBankRepository>();
-builder.Services.AddTransient<EurekaBankService>();
-builder.Services.AddTransient<ControladorEurekaSoap>();
-builder.Services.AddServiceModelServices().AddServiceModelMetadata();
-builder.Services.AddSingleton<IServiceBehavior, UseRequestHeadersForMetadataAddressBehavior>();
-builder.WebHost.UseUrls(builder.Configuration["Urls"] ?? "http://0.0.0.0:5080;http://0.0.0.0:5083");
+
+// Configuración de Kestrel para escuchar en 0.0.0.0:8733
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.ListenAnyIP(8733);
+});
+
+builder.Services.AddSingleton<AdministradorTokens>();
+// BDDNUBE: SQL Server en AWS; la cadena llega por la variable de entorno CONUNI_DB_CONNECTION_STRING.
+builder.Services.AddSingleton(sp => new RepositorioConversor(
+    builder.Configuration["CONUNI_DB_CONNECTION_STRING"]
+        ?? "Server=127.0.0.1,1433;Database=conuni_soap_dotnet;Integrated Security=False;TrustServerCertificate=True",
+    sp.GetRequiredService<ILogger<RepositorioConversor>>()));
+builder.Services.AddSingleton<ServicioSOAP>();
+builder.Services.AddSingleton<ManejadorSOAP>();
 
 var app = builder.Build();
-app.UseServiceModel(serviceBuilder =>
-{
-    serviceBuilder
-        .AddService<ControladorEurekaSoap>()
-        .AddServiceEndpoint<ControladorEurekaSoap, IContratoEureka>(new BasicHttpBinding(), "/WSEureka");
-    serviceBuilder.ConfigureServiceHostBase<ControladorEurekaSoap>(host =>
-    {
-        foreach (var endpoint in host.Description.Endpoints)
-            if (endpoint.Contract.Name == ContratoEureka.NombreServicio)
-                endpoint.Name = ContratoEureka.NombrePuerto;
-    });
-});
-app.Services.GetRequiredService<ServiceMetadataBehavior>().HttpGetEnabled = true;
-app.MapGet("/", () => Results.Text("EurekaBank SOAP disponible. Consulte /WSEureka?wsdl."));
-app.Run();
 
-static string LeerContrasena()
+app.UseRouting();
+
+// Rutas compatibles con todos los clientes SOAP (móvil, escritorio, consola, web)
+app.MapMethods("/04.SERVIDOR/WSConversionUnidades_DotNet_SOAP_GR09", ["GET", "POST"], async (HttpContext ctx, ManejadorSOAP handler) =>
 {
-    var caracteres = new List<char>();
-    while (true)
-    {
-        var tecla = Console.ReadKey(intercept: true);
-        if (tecla.Key == ConsoleKey.Enter) break;
-        if (tecla.Key == ConsoleKey.Backspace && caracteres.Count > 0) caracteres.RemoveAt(caracteres.Count - 1);
-        else if (!char.IsControl(tecla.KeyChar)) caracteres.Add(tecla.KeyChar);
-    }
-    Console.WriteLine();
-    var contenido = caracteres.ToArray();
-    var valor = new string(contenido);
-    Array.Clear(contenido);
-    caracteres.Clear();
-    return valor;
-}
+    await handler.ProcesarSolicitudAsync(ctx);
+});
+
+app.MapMethods("/ServidorSOAP", ["GET", "POST"], async (HttpContext ctx, ManejadorSOAP handler) =>
+{
+    await handler.ProcesarSolicitudAsync(ctx);
+});
+
+app.MapMethods("/ServidorSOAP/ServicioAutenticacion", ["GET", "POST"], async (HttpContext ctx, ManejadorSOAP handler) =>
+{
+    await handler.ProcesarSolicitudAsync(ctx);
+});
+
+app.MapMethods("/ServidorSOAP/ServicioConversion", ["GET", "POST"], async (HttpContext ctx, ManejadorSOAP handler) =>
+{
+    await handler.ProcesarSolicitudAsync(ctx);
+});
+
+app.MapMethods("/ServicioAutenticacion", ["GET", "POST"], async (HttpContext ctx, ManejadorSOAP handler) =>
+{
+    await handler.ProcesarSolicitudAsync(ctx);
+});
+
+app.MapMethods("/ServicioConversion", ["GET", "POST"], async (HttpContext ctx, ManejadorSOAP handler) =>
+{
+    await handler.ProcesarSolicitudAsync(ctx);
+});
+
+app.MapMethods("/", ["GET", "POST"], async (HttpContext ctx, ManejadorSOAP handler) =>
+{
+    await handler.ProcesarSolicitudAsync(ctx);
+});
+
+app.Run();

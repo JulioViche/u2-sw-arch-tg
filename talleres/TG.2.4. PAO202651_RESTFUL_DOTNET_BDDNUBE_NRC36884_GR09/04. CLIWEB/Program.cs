@@ -13,9 +13,10 @@ builder.Services.AddSession(options =>
 });
 builder.Services.AddSingleton(_ => new HttpClient
 {
-    BaseAddress = EurekaBankApiConfiguration.GetBaseAddress("http://localhost:5081/")
+    BaseAddress = EurekaBankApiConfiguration.GetBaseAddress()
 });
 builder.Services.AddSingleton<IEurekaBankApiClient, EurekaBankApiClient>();
+builder.Services.AddSingleton<MashupApiClient>();
 builder.Services.AddScoped<IEurekaBankService, EurekaBankService>();
 
 var app = builder.Build();

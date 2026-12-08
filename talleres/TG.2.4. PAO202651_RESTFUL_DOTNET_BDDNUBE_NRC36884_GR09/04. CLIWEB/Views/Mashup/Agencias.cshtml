@@ -1,0 +1,86 @@
+@using EurekaBank.Cliente.Servicios
+@model List<Agencia>
+@{
+    ViewData["Title"] = "EurekaBank - Localizar agencias";
+    ViewData["BodyClass"] = "agencias-page";
+    var json = System.Text.Json.JsonSerializer.Serialize(Model,
+        new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase });
+}
+@section Head {
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="~/css/mapa.css" asp-append-version="true" />
+}
+<div class="app-shell">
+    <partial name="_NavMashup" />
+
+    <main class="app-main" id="contenido" tabindex="-1">
+        <header class="page-heading">
+            <h1>Agencias y rutas</h1>
+            <p>Encuentra una agencia de EurekaBank y planifica cómo llegar.</p>
+        </header>
+
+        <partial name="_Alertas" />
+
+        <div class="map-layout">
+            <section class="map-card map-controls" aria-labelledby="tituloOrigen">
+                <h3 id="tituloOrigen">Punto de partida</h3>
+                <div class="location-actions">
+                    <button type="button" id="btnUbicacion" class="map-secondary">Usar mi ubicación</button>
+                    <button type="button" id="btnUbicacionMapa" class="map-secondary">Marcar en el mapa</button>
+                </div>
+                <p id="estadoUbicacion" class="map-status" role="status">Elige desde dónde quieres salir.</p>
+
+                <details class="manual-coords">
+                    <summary>Ingresar coordenadas</summary>
+                    <div class="coordinate-fields">
+                        <div>
+                            <label for="latManual">Latitud</label>
+                            <input type="number" id="latManual" step="any" min="-90" max="90" placeholder="-0.180653" />
+                        </div>
+                        <div>
+                            <label for="lngManual">Longitud</label>
+                            <input type="number" id="lngManual" step="any" min="-180" max="180" placeholder="-78.467834" />
+                        </div>
+                    </div>
+                    <button type="button" id="btnAplicarManual" class="map-secondary">Aplicar coordenadas</button>
+                </details>
+
+                <div class="map-destination">
+                    <h3>Destino</h3>
+                    <label for="agencia">Agencia</label>
+                    <select id="agencia" required>
+                        <option value="">Elige una agencia</option>
+                    </select>
+                    <div id="datosAgencia" class="agencia-box" aria-live="polite"></div>
+
+                    <label for="criterio">Tipo de ruta</label>
+                    <select id="criterio">
+                        <option value="tiempo">Ruta más rápida</option>
+                        <option value="distancia">Ruta más corta</option>
+                        <option value="equilibrada">Ruta equilibrada</option>
+                    </select>
+                    <button type="button" id="btnRutas">Calcular rutas</button>
+                </div>
+            </section>
+
+            <div class="map-content">
+                <section class="map-card map-preview" aria-labelledby="tituloMapa">
+                    <h3 id="tituloMapa">Mapa de agencias</h3>
+                    <div id="map"></div>
+                </section>
+                <section class="map-card map-results" aria-labelledby="tituloRutas">
+                    <h3 id="tituloRutas">Rutas disponibles</h3>
+                    <p id="estadoRutas" class="map-status" role="status">Las rutas aparecerán aquí al calcular el recorrido.</p>
+                    <div id="resultadosRutas"></div>
+                </section>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script id="agencias-datos" type="application/json">@Html.Raw(json)</script>
+
+@section Scripts {
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="~/js/mapa.js" asp-append-version="true"></script>
+}

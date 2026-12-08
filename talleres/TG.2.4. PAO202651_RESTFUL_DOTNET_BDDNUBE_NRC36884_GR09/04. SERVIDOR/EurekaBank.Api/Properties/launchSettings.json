@@ -4,7 +4,7 @@
     "EurekaBank.Api": {
       "commandName": "Project",
       "launchBrowser": false,
-      "applicationUrl": "http://localhost:5081",
+      "applicationUrl": "http://0.0.0.0:5081",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       }

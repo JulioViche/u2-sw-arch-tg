@@ -1,0 +1,22 @@
+services:
+  mysql:
+    image: mysql:8.4
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Configura MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: java_restful_nube
+      MYSQL_USER: ${MYSQL_USER:?Configura MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Configura MYSQL_PASSWORD}
+    volumes:
+      - java_restful_nube_data:/var/lib/mysql
+      - ./database/init:/seed:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+
+volumes:
+  java_restful_nube_data:
+    name: java_restful_nube_data

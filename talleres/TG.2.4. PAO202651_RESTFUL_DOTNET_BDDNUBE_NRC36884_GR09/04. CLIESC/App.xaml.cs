@@ -15,10 +15,10 @@ public partial class App : Application
         base.OnStartup(e);
         _httpClient = new HttpClient
         {
-            BaseAddress = EurekaBankApiConfiguration.GetBaseAddress("http://localhost:5081/")
+            BaseAddress = EurekaBankApiConfiguration.GetBaseAddress()
         };
         var servicio = new EurekaBankService(new EurekaBankApiClient(_httpClient));
-        MainWindow = new MainWindow(new EurekaBankController(servicio));
+        MainWindow = new MainWindow(new EurekaBankController(servicio), new MashupApiClient(_httpClient));
         MainWindow.Show();
     }
 

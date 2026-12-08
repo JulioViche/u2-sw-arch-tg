@@ -1,0 +1,78 @@
+@using EurekaBank.Cliente.Servicios
+@model List<PagoQr>
+@{
+    ViewData["Title"] = "Historial de pagos QR - EurekaBank";
+    var iconos = Url.Content("~/img/iconos.svg");
+}
+<div class="app-shell">
+    <partial name="_NavMashup" />
+
+    <main class="app-main" id="contenido" tabindex="-1">
+        <header class="page-heading page-heading-actions">
+            <div>
+                <h1>Historial de pagos QR</h1>
+                <p>Consulta el estado de tus pagos y sus comprobantes.</p>
+            </div>
+            <a class="btn" asp-action="Pagos"><svg class="icon" aria-hidden="true"><use href="@(iconos)#qr" /></svg> Nuevo pago</a>
+        </header>
+
+        <partial name="_Alertas" />
+
+        <section class="card">
+            @if (Model.Count == 0)
+            {
+                <h2>Todavía no hay pagos</h2>
+                <p class="muted">Cuando hagas un pago QR, podrás consultar aquí su comprobante.</p>
+            }
+            else
+            {
+                <div class="table-scroll" tabindex="0" role="region" aria-label="Pagos realizados">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Referencia</th>
+                                <th>Establecimiento</th>
+                                <th>Cuenta origen</th>
+                                <th>Importe</th>
+                                <th>Moneda</th>
+                                <th>Fecha</th>
+                                <th>Estado</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in Model)
+                            {
+                                <tr>
+                                    <td><code>@p.Referencia</code></td>
+                                    <td class="wrap-cell">@p.Comercio.Nombre</td>
+                                    <td>@p.NumeroCuenta</td>
+                                    <td>@p.Importe.ToString("N2")</td>
+                                    <td>@p.Moneda</td>
+                                    <td>@p.FechaPago.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>
+                                        <span class="badge @(p.Estado == "CONFIRMADO" ? "badge-ok" : "badge-warn")">@p.Estado</span>
+                                    </td>
+                                    <td>
+                                        <div class="table-actions">
+                                            <a class="btn btn-secondary" asp-action="Comprobante" asp-route-referencia="@p.Referencia">Comprobante</a>
+                                            @if (p.Estado == "CONFIRMADO")
+                                            {
+                                                <form class="inline-form" method="post" asp-action="Anular"
+                                                      onsubmit="return confirm('¿Desea anular este pago y revertir el monto?');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="referencia" value="@p.Referencia" />
+                                                    <button type="submit" class="btn-danger">Anular</button>
+                                                </form>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </main>
+</div>

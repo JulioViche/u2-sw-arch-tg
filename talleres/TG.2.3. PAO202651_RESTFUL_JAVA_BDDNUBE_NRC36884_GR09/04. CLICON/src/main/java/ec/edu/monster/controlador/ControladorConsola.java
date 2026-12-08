@@ -32,6 +32,8 @@ public final class ControladorConsola {
     }
 
     public List<Cuenta> cuentas() { return cuentas; }
+    public ClienteEurekaRest cliente() { return cliente; }
+    public String token() { exigirSesion(); return token; }
 
     public boolean estaAutenticado() { return usuario != null && token != null; }
     public String usuarioActual() { return usuario; }

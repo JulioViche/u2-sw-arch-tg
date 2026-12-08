@@ -1,57 +1,81 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
+
     <groupId>ec.edu.monster</groupId>
-    <artifactId>WS_EurekaBank_SOAP_JAVA_GR09</artifactId>
-    <version>1.0-SNAPSHOT</version>
+    <artifactId>ServidorSOAP</artifactId>
+    <version>1.0.0</version>
     <packaging>war</packaging>
-    <name>GR09 - SOAP - Java - CON BDD - EurekaBank - Servidor</name>
+    <name>Servidor SOAP - Conversor de Unidades (BDDNUBE)</name>
 
     <properties>
-        <netbeans.hint.jdkPlatform>JDK_21</netbeans.hint.jdkPlatform>
+        <maven.compiler.source>11</maven.compiler.source>
+        <maven.compiler.target>11</maven.compiler.target>
+        <maven.compiler.release>11</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <maven.compiler.release>21</maven.compiler.release>
+        <failOnMissingWebXml>false</failOnMissingWebXml>
+        <!-- Integración automática con NetBeans para despliegue en Payara Server (RNF-004) -->
         <netbeans.hint.deploy.server>pfv5ee8</netbeans.hint.deploy.server>
-        <netbeans.hint.context_path>/WS_EurekaBank_SOAP_JAVA_GR09</netbeans.hint.context_path>
-        <netbeans.hint.deploy.clientUrlPart>/WSEureka?wsdl</netbeans.hint.deploy.clientUrlPart>
     </properties>
 
     <dependencies>
+        <!-- Jakarta EE Web API provisto por el servidor de aplicaciones (Payara Server 5/6) -->
         <dependency>
             <groupId>jakarta.platform</groupId>
-            <artifactId>jakarta.jakartaee-api</artifactId>
-            <version>11.0.0</version>
+            <artifactId>jakarta.jakartaee-web-api</artifactId>
+            <version>10.0.0</version>
             <scope>provided</scope>
         </dependency>
+
+        <!-- Jakarta XML Web Services API (provisto nativamente por Payara Server) -->
         <dependency>
             <groupId>jakarta.xml.ws</groupId>
             <artifactId>jakarta.xml.ws-api</artifactId>
+            <version>4.0.1</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Implementación Metro JAX-WS Runtime (provisto por Payara Server y disponible en test/exec para Publisher.java) -->
+        <dependency>
+            <groupId>com.sun.xml.ws</groupId>
+            <artifactId>jaxws-rt</artifactId>
             <version>4.0.2</version>
             <scope>provided</scope>
         </dependency>
+
+        <!-- Jakarta Servlet API para filtros y descriptores web -->
         <dependency>
-            <groupId>jakarta.jws</groupId>
-            <artifactId>jakarta.jws-api</artifactId>
-            <version>3.0.0</version>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <version>6.0.0</version>
             <scope>provided</scope>
         </dependency>
+
+        <!-- Driver JDBC para MySQL en la nube (BDDNUBE) -->
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
-            <version>9.7.0</version>
-            <scope>runtime</scope>
+            <version>9.1.0</version>
+        </dependency>
+        <!-- Pruebas unitarias automatizadas JUnit 5 -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.10.2</version>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 
     <build>
-        <finalName>WS_EurekaBank_SOAP_JAVA_GR09</finalName>
+        <finalName>ServidorSOAP</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.13.0</version>
+                <version>3.11.0</version>
                 <configuration>
-                    <release>${maven.compiler.release}</release>
+                    <release>11</release>
                 </configuration>
             </plugin>
             <plugin>
@@ -65,4 +89,3 @@
         </plugins>
     </build>
 </project>
-

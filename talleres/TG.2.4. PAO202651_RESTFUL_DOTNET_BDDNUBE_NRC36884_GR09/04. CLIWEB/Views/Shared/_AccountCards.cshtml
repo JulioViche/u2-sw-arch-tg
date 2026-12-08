@@ -1,0 +1,46 @@
+@using EurekaBank.Cliente.Modelos
+@model IReadOnlyList<CuentaDto>
+@{
+    var iconos = Url.Content("~/img/iconos.svg");
+    var carrusel = ViewData["Carrusel"] is true;
+}
+@if (Model.Count == 0)
+{
+    <p class="empty-state">Todavía no tienes cuentas asociadas a tu perfil.</p>
+}
+else
+{
+    <div class="account-grid@(carrusel ? " account-carousel" : "")"
+         id="@(carrusel ? "carruselCuentas" : null)" tabindex="@(carrusel ? "0" : null)"
+         role="@(carrusel ? "region" : null)" aria-label="@(carrusel ? "Cuentas bancarias" : null)">
+        @foreach (var cuenta in Model)
+        {
+            <article class="account-card">
+                <div class="account-top">
+                    <span class="icon-tile" aria-hidden="true"><svg class="icon"><use href="@iconos#cuentas" /></svg></span>
+                    <span class="badge badge-ok">ACTIVA</span>
+                </div>
+                <h3>Cuenta bancaria</h3>
+                <p class="account-number">@cuenta.Numero</p>
+                <div class="account-balance">
+                    <span class="muted">Saldo</span>
+                    <strong class="account-amount">
+                        <span data-balance>@cuenta.Saldo.ToString("N2") <small>@cuenta.NombreMoneda</small></span>
+                        <span data-masked hidden>•••• <span class="sr-only">Saldo oculto</span></span>
+                    </strong>
+                </div>
+                <a class="account-link" asp-controller="Cuenta" asp-action="Movimientos" asp-route-cuenta="@cuenta.Numero">
+                    Ver movimientos<span class="sr-only"> de la cuenta @cuenta.Numero</span>
+                    <svg class="icon" aria-hidden="true"><use href="@iconos#flecha" /></svg>
+                </a>
+            </article>
+        }
+    </div>
+    @if (carrusel && Model.Count > 1)
+    {
+        <div class="form-actions account-carousel-controls" id="controlesCuentas" hidden>
+            <button type="button" class="btn-secondary" aria-controls="carruselCuentas">Anterior</button>
+            <button type="button" class="btn-secondary" aria-controls="carruselCuentas">Siguiente</button>
+        </div>
+    }
+}

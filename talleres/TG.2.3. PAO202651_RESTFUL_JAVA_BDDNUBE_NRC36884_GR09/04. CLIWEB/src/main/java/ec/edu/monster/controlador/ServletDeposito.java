@@ -1,16 +1,16 @@
 package ec.edu.monster.controlador;
 
-import ec.edu.monster.modelo.Movimiento;
 import ec.edu.monster.servicios.ClienteEurekaRest;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.util.List;
-import java.util.UUID;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 @WebServlet("/deposito")
 public class ServletDeposito extends HttpServlet {
@@ -19,63 +19,66 @@ public class ServletDeposito extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        response.sendRedirect(request.getContextPath() + "/inicio");
+        response.sendRedirect(request.getContextPath() + "/movimientos");
     }
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        if (request.getSession(false) == null || request.getSession(false).getAttribute("usuario") == null) {
+        HttpSession sesion = request.getSession(false);
+        if (sesion == null || sesion.getAttribute("usuario") == null) {
             response.sendRedirect(request.getContextPath() + "/login");
             return;
         }
         request.setCharacterEncoding("UTF-8");
+        if (!csrfValido(sesion, request.getParameter("csrfToken"))) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Token CSRF inválido");
+            return;
+        }
         String cuenta = request.getParameter("cuenta");
-        request.setAttribute("usuario", request.getSession(false).getAttribute("usuario"));
-        request.setAttribute("cuenta", cuenta == null ? "" : cuenta);
-        request.setAttribute("cuentaDeposito", cuenta == null ? "" : cuenta);
-        String mensaje;
-        boolean error = false;
         try {
             BigDecimal importe = new BigDecimal(request.getParameter("importe"));
-            if (cuenta == null || !cuenta.matches("[0-9]{8}") || importe.signum() <= 0 || importe.scale() > 2) {
-                mensaje = "La cuenta o el importe no son válidos. Use un importe positivo de hasta dos decimales.";
-                error = true;
-            } else if (cliente.registrarDeposito((String) request.getSession(false).getAttribute("token"), cuenta, importe)) {
-                mensaje = "Depósito registrado exitosamente.";
-                String token = (String) request.getSession(false).getAttribute("token");
-                List<Movimiento> movimientos = cliente.traerMovimientos(token, cuenta);
-                request.setAttribute("movimientos", movimientos);
-                try {
-                    request.getSession(false).setAttribute("cuentas", cliente.traerCuentas(token));
-                } catch (Exception recarga) {
-                    // Conservar estado previo
-                }
-            } else {
-                mensaje = "No se pudo registrar el depósito. Revise que la cuenta esté activa.";
-                error = true;
+            if (cuenta == null || !cuenta.matches("[0-9]{6,20}") || importe.signum() <= 0 || importe.scale() > 2) {
+                throw new IllegalArgumentException("La cuenta o el importe no son válidos. Use un importe positivo de hasta dos decimales.");
             }
-        } catch (NumberFormatException e) {
-            mensaje = "Ingrese un importe decimal válido.";
-            error = true;
+            cliente.registrarDeposito((String) sesion.getAttribute("token"), cuenta, importe);
+            actualizarCuentas(sesion);
+            redirigir(request, response, cuenta, "exito", "Depósito registrado exitosamente.");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            mensaje = "La solicitud fue interrumpida.";
-            error = true;
+            redirigir(request, response, cuenta, "error", "La solicitud fue interrumpida.");
         } catch (Exception e) {
             if (e.getMessage() != null && e.getMessage().contains("HTTP 401")) {
-                request.getSession(false).invalidate();
+                sesion.invalidate();
                 response.sendRedirect(request.getContextPath() + "/login?expirada=1");
                 return;
             }
-            mensaje = "No se pudo comunicar con EurekaBank.";
-            error = true;
+            redirigir(request, response, cuenta, "error", e instanceof IllegalArgumentException ? e.getMessage()
+                    : "No se pudo registrar el depósito. Revise que la cuenta esté activa.");
         }
-        request.setAttribute("cuentas", request.getSession(false).getAttribute("cuentas"));
-        request.setAttribute("csrfToken", request.getSession(false).getAttribute("csrfToken"));
-        request.setAttribute("claveOperacion", UUID.randomUUID().toString());
-        request.setAttribute("mensaje", mensaje);
-        request.setAttribute("error", error);
-        request.getRequestDispatcher("/WEB-INF/vista/inicio.jsp").forward(request, response);
+    }
+
+    private static void actualizarCuentas(HttpSession sesion) {
+        try {
+            sesion.setAttribute("cuentas", new ClienteEurekaRest().traerCuentas((String) sesion.getAttribute("token")));
+        } catch (Exception recarga) {
+            // Conservar estado previo
+        }
+    }
+
+    private static void redirigir(HttpServletRequest request, HttpServletResponse response, String cuenta,
+                                   String resultado, String mensaje) throws IOException {
+        response.sendRedirect(request.getContextPath() + "/movimientos?cuenta=" + codificar(cuenta)
+                + "&resultado=" + resultado + "&mensaje=" + codificar(mensaje));
+    }
+
+    private static String codificar(String valor) {
+        return URLEncoder.encode(valor == null ? "" : valor, StandardCharsets.UTF_8);
+    }
+
+    private static boolean csrfValido(HttpSession sesion, String recibido) {
+        Object esperado = sesion.getAttribute("csrfToken");
+        return esperado != null && recibido != null && java.security.MessageDigest.isEqual(
+                esperado.toString().getBytes(StandardCharsets.UTF_8), recibido.getBytes(StandardCharsets.UTF_8));
     }
 }

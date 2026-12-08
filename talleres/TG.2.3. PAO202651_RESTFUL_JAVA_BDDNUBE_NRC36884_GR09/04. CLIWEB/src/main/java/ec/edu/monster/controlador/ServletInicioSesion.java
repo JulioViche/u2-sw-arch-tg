@@ -33,6 +33,7 @@ public class ServletInicioSesion extends HttpServlet {
                 request.changeSessionId();
                 sesion.setAttribute("usuario", usuario.strip());
                 sesion.setAttribute("token", token);
+                sesion.setAttribute("rol", ec.edu.monster.servicios.ClienteEurekaRest.rolDeToken(token));
                 sesion.setAttribute("cuentas", cuentas);
                 sesion.setMaxInactiveInterval(30 * 60);
                 response.sendRedirect(request.getContextPath() + "/inicio");

@@ -8,9 +8,9 @@
         <Grid x:Name="LoginPanel">
             <Grid.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#091F44" Offset="0.0" />
-                    <GradientStop Color="#0D4760" Offset="0.5" />
-                    <GradientStop Color="#0F7D91" Offset="1.0" />
+                    <GradientStop Color="#211139" Offset="0.0" />
+                    <GradientStop Color="#3B1F6E" Offset="0.5" />
+                    <GradientStop Color="#5C35B2" Offset="1.0" />
                 </LinearGradientBrush>
             </Grid.Background>
             <Border Width="420" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -36,9 +36,9 @@
                     <PasswordBox x:Name="ContrasenaBox" Margin="0,0,0,20" Height="44" />
                     
                     <Button Content="Iniciar sesión" Click="IniciarSesion_Click" Height="46" />
-                    <TextBlock x:Name="MensajeLogin" Foreground="#A33445" TextWrapping="Wrap" Margin="0,12,0,0" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="MensajeLogin" Foreground="#B3261E" TextWrapping="Wrap" Margin="0,12,0,0" HorizontalAlignment="Center" />
 
-                    <Border BorderBrush="#EEF3F7" BorderThickness="0,1,0,0" Margin="0,20,0,0" Padding="0,14,0,0">
+                    <Border BorderBrush="#E7E0EF" BorderThickness="0,1,0,0" Margin="0,20,0,0" Padding="0,14,0,0">
                         <TextBlock Text="🔒 Conexión segura · Cifrado bancario" Foreground="{StaticResource Muted}" FontSize="11" HorizontalAlignment="Center" />
                     </Border>
                 </StackPanel>
@@ -48,7 +48,7 @@
         <!-- Panel Banco Principal -->
         <DockPanel x:Name="BancoPanel" Visibility="Collapsed">
             <!-- Topbar -->
-            <Border DockPanel.Dock="Top" Background="{StaticResource Navy}" Height="60" Padding="28,0">
+            <Border DockPanel.Dock="Top" Background="{StaticResource Dark}" Height="60" Padding="28,0">
                 <Grid VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -59,23 +59,50 @@
                     <TextBlock Grid.Column="0" Text="EUREKABANK" Foreground="White" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1" x:Name="SaludoText" Text="Sesión activa" Foreground="#E1EEF8" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     
-                    <Button Grid.Column="2" Content="Cerrar sesión" Click="CerrarSesion_Click" 
-                            Background="White" Foreground="{StaticResource Navy}" BorderBrush="{StaticResource Borde}" BorderThickness="1"
-                            Padding="16,6" Height="34" FontWeight="Bold" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                        <Button Content="Mi perfil" Click="Perfil_Click" Margin="0,0,10,0"
+                                Background="White" Foreground="{StaticResource Navy}" BorderBrush="{StaticResource Borde}" BorderThickness="1"
+                                Padding="16,6" Height="34" FontWeight="Bold" />
+                        <Button Content="Mashup: divisas · QR · agencias" Click="Mashup_Click" Margin="0,0,10,0"
+                                Background="{StaticResource Teal}" Foreground="White" BorderThickness="0"
+                                Padding="16,6" Height="34" FontWeight="Bold" />
+                        <Button Content="Cerrar sesión" Click="CerrarSesion_Click" 
+                                Background="White" Foreground="{StaticResource Navy}" BorderBrush="{StaticResource Borde}" BorderThickness="1"
+                                Padding="16,6" Height="34" FontWeight="Bold" />
+                    </StackPanel>
                 </Grid>
             </Border>
 
-            <!-- Cuerpo con Scroll -->
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <!-- Cuerpo con navegación lateral y Scroll -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="210" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Background="{StaticResource Superficie}" BorderBrush="{StaticResource Borde}" BorderThickness="0,0,1,0" Padding="14,18">
+                    <StackPanel>
+                        <TextBlock Text="CUENTA" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold" Margin="12,0,0,6" />
+                        <Button Style="{StaticResource NavBoton}" Content="Inicio" Click="NavInicio_Click" />
+                        <Button Style="{StaticResource NavBoton}" Content="Mis cuentas" Click="NavCuentas_Click" />
+                        <Button Style="{StaticResource NavBoton}" Content="Movimientos" Click="NavMovimientos_Click" />
+
+                        <TextBlock Text="SERVICIOS" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold" Margin="12,18,0,6" />
+                        <Button Style="{StaticResource NavBoton}" Content="Mashup: divisas, QR y agencias" Click="Mashup_Click" />
+                        <Button Style="{StaticResource NavBoton}" Content="Cerrar sesión" Click="CerrarSesion_Click" />
+                    </StackPanel>
+                </Border>
+
+                <ScrollViewer Grid.Column="1" x:Name="ContenidoScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="28,20,28,28">
                     <!-- Mensaje de estado -->
-                    <Border x:Name="MensajeBorder" Background="#EAF3F4" BorderBrush="#D1E3E4" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,16" Visibility="Collapsed">
+                    <Border x:Name="MensajeBorder" Background="#F0E9FF" BorderBrush="#E7E0EF" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,16" Visibility="Collapsed">
                         <TextBlock x:Name="MensajeOperacion" Foreground="{StaticResource Navy}" FontWeight="SemiBold" TextWrapping="Wrap" />
                     </Border>
 
                     <!-- Encabezado Mis Cuentas -->
                     <DockPanel Margin="0,0,0,12">
-                        <TextBlock x:Name="CuentasCountText" Text="0 activas" Foreground="{StaticResource Teal}" Background="#EAF3F4" Padding="10,4" FontSize="13" FontWeight="Bold" DockPanel.Dock="Right" VerticalAlignment="Center" />
+                        <TextBlock x:Name="CuentasCountText" Text="0 activas" Foreground="{StaticResource Teal}" Background="#F0E9FF" Padding="10,4" FontSize="13" FontWeight="Bold" DockPanel.Dock="Right" VerticalAlignment="Center" />
                         <StackPanel>
                             <TextBlock Text="TU DINERO, DE UN VISTAZO" Foreground="{StaticResource Teal}" FontSize="11" FontWeight="Bold" />
                             <TextBlock Text="Mis cuentas" Foreground="{StaticResource Navy}" FontSize="24" FontWeight="Bold" Margin="0,2,0,0" />
@@ -118,7 +145,7 @@
                                                 <Trigger Property="IsSelected" Value="True">
                                                     <Setter TargetName="CardBorder" Property="BorderBrush" Value="{StaticResource Teal}" />
                                                     <Setter TargetName="CardBorder" Property="BorderThickness" Value="2" />
-                                                    <Setter TargetName="CardBorder" Property="Background" Value="#EDF7F6" />
+                                                    <Setter TargetName="CardBorder" Property="Background" Value="#F0E9FF" />
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -140,7 +167,7 @@
                                     <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding NombreMoneda}" Foreground="{StaticResource Muted}" FontSize="10" FontWeight="Bold" />
                                         <TextBlock Text="{Binding Numero}" Foreground="{StaticResource Navy}" FontSize="15" FontWeight="Bold" Margin="0,2,0,2" />
-                                        <Border Background="#EAF3F4" CornerRadius="99" Padding="6,2" HorizontalAlignment="Left">
+                                        <Border Background="#F0E9FF" CornerRadius="99" Padding="6,2" HorizontalAlignment="Left">
                                             <TextBlock Text="Cuenta activa" Foreground="{StaticResource Teal}" FontSize="10" FontWeight="SemiBold" />
                                         </Border>
                                     </StackPanel>
@@ -161,7 +188,7 @@
                     </ListBox>
 
                     <!-- Estado Vacío Inicial: Sin cuenta seleccionada -->
-                    <Border x:Name="CardVacioSeleccion" Background="White" BorderBrush="#B9CAD7" BorderThickness="2" CornerRadius="16" Padding="32,24" Margin="0,0,0,20">
+                    <Border x:Name="CardVacioSeleccion" Background="White" BorderBrush="#D9C9F5" BorderThickness="2" CornerRadius="16" Padding="32,24" Margin="0,0,0,20">
                         <StackPanel HorizontalAlignment="Center">
                             <TextBlock Text="👆" FontSize="34" HorizontalAlignment="Center" Margin="0,0,0,8" />
                             <TextBlock Text="Selecciona una cuenta para operar" Foreground="{StaticResource Navy}" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" />
@@ -172,7 +199,7 @@
                     <!-- Contenedor de Operaciones (Visible únicamente con cuenta seleccionada) -->
                     <StackPanel x:Name="PanelOperacionesContainer" Visibility="Collapsed">
                         <!-- Banner de Cuenta Activa -->
-                        <Border Background="#EAF6F4" BorderBrush="#BFE2DC" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,16">
+                        <Border Background="#F0E9FF" BorderBrush="#D9C9F5" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,16">
                             <DockPanel>
                                 <TextBlock Text="Haz clic en otra cuenta arriba para cambiar" Foreground="{StaticResource Muted}" FontSize="12" DockPanel.Dock="Right" VerticalAlignment="Center" />
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -199,7 +226,7 @@
                             <Border Grid.Row="0" Grid.Column="0" Background="{StaticResource Superficie}" BorderBrush="{StaticResource Borde}" BorderThickness="1" CornerRadius="14" Padding="18">
                                 <StackPanel>
                                     <TextBlock Text="Consultar movimientos" Foreground="{StaticResource Navy}" FontSize="16" FontWeight="Bold" Margin="0,0,0,12" />
-                                    <Border Background="#F4F8FA" BorderBrush="#C9DAE7" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,12">
+                                    <Border Background="#F7F5FB" BorderBrush="#E7E0EF" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,12">
                                         <DockPanel>
                                             <TextBlock x:Name="lblChipConsultaMoneda" Foreground="{StaticResource Teal}" FontWeight="Bold" FontSize="12" DockPanel.Dock="Right" VerticalAlignment="Center" />
                                             <StackPanel>
@@ -217,7 +244,7 @@
                             <Border Grid.Row="0" Grid.Column="2" Background="{StaticResource Superficie}" BorderBrush="{StaticResource Borde}" BorderThickness="1" CornerRadius="14" Padding="18">
                                 <StackPanel>
                                     <TextBlock Text="Registrar depósito" Foreground="{StaticResource Navy}" FontSize="16" FontWeight="Bold" Margin="0,0,0,12" />
-                                    <Border Background="#F4F8FA" BorderBrush="#C9DAE7" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,10">
+                                    <Border Background="#F7F5FB" BorderBrush="#E7E0EF" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,10">
                                         <DockPanel>
                                             <TextBlock x:Name="lblChipDepositoMoneda" Foreground="{StaticResource Teal}" FontWeight="Bold" FontSize="12" DockPanel.Dock="Right" VerticalAlignment="Center" />
                                             <StackPanel>
@@ -236,7 +263,7 @@
                             <Border Grid.Row="2" Grid.Column="0" Background="{StaticResource Superficie}" BorderBrush="{StaticResource Borde}" BorderThickness="1" CornerRadius="14" Padding="18">
                                 <StackPanel>
                                     <TextBlock Text="Registrar retiro" Foreground="{StaticResource Navy}" FontSize="16" FontWeight="Bold" Margin="0,0,0,12" />
-                                    <Border Background="#F4F8FA" BorderBrush="#C9DAE7" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,10">
+                                    <Border Background="#F7F5FB" BorderBrush="#E7E0EF" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,10">
                                         <DockPanel>
                                             <TextBlock x:Name="lblChipRetiroMoneda" Foreground="{StaticResource Teal}" FontWeight="Bold" FontSize="12" DockPanel.Dock="Right" VerticalAlignment="Center" />
                                             <StackPanel>
@@ -255,7 +282,7 @@
                             <Border Grid.Row="2" Grid.Column="2" Background="{StaticResource Superficie}" BorderBrush="{StaticResource Borde}" BorderThickness="1" CornerRadius="14" Padding="18">
                                 <StackPanel>
                                     <TextBlock Text="Transferir" Foreground="{StaticResource Navy}" FontSize="16" FontWeight="Bold" Margin="0,0,0,12" />
-                                    <Border Background="#F4F8FA" BorderBrush="#C9DAE7" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
+                                    <Border Background="#F7F5FB" BorderBrush="#E7E0EF" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
                                         <DockPanel>
                                             <TextBlock x:Name="lblChipOrigenMoneda" Foreground="{StaticResource Teal}" FontWeight="Bold" FontSize="12" DockPanel.Dock="Right" VerticalAlignment="Center" />
                                             <StackPanel>
@@ -283,7 +310,7 @@
                                 </DockPanel>
                                 <DataGrid x:Name="MovimientosGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
                                           Background="{StaticResource Superficie}" Foreground="{StaticResource Texto}" BorderThickness="0" HeadersVisibility="Column"
-                                          GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#EBF0F5" RowHeight="32">
+                                          GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E7E0EF" RowHeight="32">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="N.º" Binding="{Binding Numero}" Width="70" />
                                         <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha, StringFormat=yyyy-MM-dd}" Width="140" />
@@ -297,6 +324,7 @@
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
+            </Grid>
         </DockPanel>
     </Grid>
 </Window>

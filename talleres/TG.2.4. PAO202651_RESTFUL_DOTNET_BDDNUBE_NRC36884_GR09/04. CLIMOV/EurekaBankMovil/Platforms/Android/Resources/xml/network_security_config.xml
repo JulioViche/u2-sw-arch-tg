@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Laboratorio: la API en AWS ECS usa HTTP sin certificado; ApiRules solo acepta HTTP en compilaciones Debug. -->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

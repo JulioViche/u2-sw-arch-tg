@@ -34,8 +34,6 @@ public sealed class EurekaBankController(IEurekaBankService servicio)
         Cuentas = await ConSesionAsync(() => servicio.ConsultarCuentasAsync(Token!, cancellationToken));
     }
 
-    public Task RefrescarCuentasAsync(CancellationToken cancellationToken = default) => RecargarCuentasAsync(cancellationToken);
-
     public Task<IReadOnlyList<MovimientoDto>> ConsultarMovimientosAsync(
         string cuenta,
         CancellationToken cancellationToken = default)
@@ -62,10 +60,6 @@ public sealed class EurekaBankController(IEurekaBankService servicio)
         return ConSesionAsync(() => servicio.RegistrarDepositoAsync(cuenta, importe, Token!, cancellationToken));
     }
 
-    public Task<bool> TransferirAsync(string origen, string destino, decimal importe,
-        CancellationToken cancellationToken = default) =>
-        TransferirAsync(origen, destino, importe, Guid.NewGuid(), cancellationToken);
-
     public Task<bool> TransferirAsync(string origen, string destino, decimal importe, Guid claveOperacion,
         CancellationToken cancellationToken = default)
     {
@@ -85,8 +79,6 @@ public sealed class EurekaBankController(IEurekaBankService servicio)
         _transferenciaPendiente = null;
         return resultado;
     }
-
-    public void CerrarSesion() => _ = CerrarSesionAsync();
 
     public async Task CerrarSesionAsync(CancellationToken cancellationToken = default)
     {

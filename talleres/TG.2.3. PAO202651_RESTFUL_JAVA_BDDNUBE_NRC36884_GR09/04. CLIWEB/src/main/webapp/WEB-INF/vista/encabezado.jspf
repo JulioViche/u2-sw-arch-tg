@@ -1,0 +1,14 @@
+<%-- Cabecera con la navegación del Mashup: banca, pagos QR y agencias. --%>
+<header>
+    <h1>EUREKABANK</h1>
+    <nav class="mashup-nav" aria-label="Secciones">
+        <a href="${pageContext.request.contextPath}/inicio">Mis cuentas</a>
+        <a href="${pageContext.request.contextPath}/pagos">Pagos QR</a>
+        <a href="${pageContext.request.contextPath}/agencias">Agencias</a>
+    </nav>
+    <span>Sesión de <strong><c:out value="${usuario}"/></strong></span>
+    <form action="${pageContext.request.contextPath}/logout" method="post">
+        <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>">
+        <button type="submit">Cerrar sesión</button>
+    </form>
+</header>

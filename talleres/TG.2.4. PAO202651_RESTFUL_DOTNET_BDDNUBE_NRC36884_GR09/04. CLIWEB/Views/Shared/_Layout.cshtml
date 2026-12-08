@@ -3,10 +3,13 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Banca personal | EurekaBank</title>
-    <link rel="stylesheet" href="~/css/eureka.css" asp-append-version="true" />
+    <title>@(ViewData["Title"] ?? "EurekaBank")</title>
+    <link rel="stylesheet" href="~/css/estilos.css" asp-append-version="true" />
+    @await RenderSectionAsync("Head", required: false)
 </head>
 <body class="@ViewData["BodyClass"]">
     @RenderBody()
+    <script src="~/js/app.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

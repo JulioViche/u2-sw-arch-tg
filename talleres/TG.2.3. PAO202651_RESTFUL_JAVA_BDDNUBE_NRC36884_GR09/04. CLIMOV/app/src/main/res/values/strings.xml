@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">EurekaBank</string>
+    <string name="app_name">EurekaBank REST Java</string>
     <string name="titulo_acceso">Banca personal</string>
     <string name="descripcion_acceso">Acceso seguro a tus cuentas</string>
     <string name="usuario">Usuario</string>

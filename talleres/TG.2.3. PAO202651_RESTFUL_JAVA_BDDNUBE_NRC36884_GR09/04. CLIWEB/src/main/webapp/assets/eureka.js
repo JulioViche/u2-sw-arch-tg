@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const cuerpoMovimientos = document.querySelector('#cuerpo-movimientos');
     const lblCuentaMovimientos = document.querySelector('#lbl-cuenta-movimientos');
     const estadoMovimientos = document.querySelector('#estado-movimientos');
-    const btnRefrescarMovimientos = document.querySelector('#btn-refrescar-movimientos');
+    const btnRefrescarDatos = document.querySelector('#btn-refrescar-movimientos');
 
     const metaContext = document.querySelector('meta[name="context-path"]');
     const contextPath = metaContext ? metaContext.getAttribute('content') : (window.location.pathname.includes('/04. CLIWEB') ? '/04. CLIWEB' : '');
@@ -153,10 +153,10 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    if (btnRefrescarMovimientos) {
-        btnRefrescarMovimientos.addEventListener('click', () => {
+    if (btnRefrescarDatos) {
+        btnRefrescarDatos.addEventListener('click', () => {
             if (activeAccountNum) {
-                cargarMovimientos(activeAccountNum);
+                window.location.assign((contextPath || '') + '/inicio?cuenta=' + encodeURIComponent(activeAccountNum));
             }
         });
     }

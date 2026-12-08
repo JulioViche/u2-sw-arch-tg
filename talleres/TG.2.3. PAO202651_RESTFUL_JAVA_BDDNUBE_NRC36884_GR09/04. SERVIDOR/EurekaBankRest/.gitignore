@@ -1,0 +1,13 @@
+/target/
+/tmp/
+/.idea/
+/*.iml
+/.vscode/
+*.log
+.env
+.env.*
+/certificates/
+*.p12
+*.jks
+*.pfx
+*.pem

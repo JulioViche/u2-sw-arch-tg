@@ -1,247 +1,319 @@
 package ec.edu.monster.servicios;
 
-import ec.edu.monster.BuildConfig;
-import ec.edu.monster.modelo.Movimiento;
 import ec.edu.monster.modelo.Cuenta;
-import java.io.BufferedReader;
+import ec.edu.monster.modelo.Movimiento;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.math.BigDecimal;
 import java.net.HttpURLConnection;
 import java.net.URI;
-import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import javax.net.ssl.HostnameVerifier;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLPeerUnverifiedException;
+import javax.net.ssl.SSLSocketFactory;
+import javax.net.ssl.TrustManagerFactory;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
+/**
+ * Cliente de la API REST de TG.2.3 (EurekaBankRest/api): sesión con cookie y token CSRF,
+ * operaciones bancarias y bloques del Mashup (conversión, pagos QR y agencias).
+ */
 public final class ClienteEurekaRest {
-    public static final String EMULATOR_URL = "http://10.0.2.2:8080/WS_EurekaBank_REST_JAVA/api/eureka";
-    public static final String HOTSPOT_URL = "http://192.168.137.1:8080/WS_EurekaBank_REST_JAVA/api/eureka";
-    public static final String LOCAL_WIFI_URL = "http://192.168.9.200:8080/WS_EurekaBank_REST_JAVA/api/eureka";
-    public static final String ADB_REVERSE_URL = "http://127.0.0.1:8080/WS_EurekaBank_REST_JAVA/api/eureka";
+    public static final String PREFIJO_QR = "EUREKABANK|PAY|";
 
+    private final SSLSocketFactory tls;
+    private final X509Certificate certificadoServidor;
     private volatile String baseUrl;
 
-    public static boolean isEmulator() {
-        return (android.os.Build.BRAND.startsWith("generic") && android.os.Build.DEVICE.startsWith("generic"))
-                || android.os.Build.FINGERPRINT.startsWith("generic")
-                || android.os.Build.FINGERPRINT.startsWith("unknown")
-                || android.os.Build.HARDWARE.contains("goldfish")
-                || android.os.Build.HARDWARE.contains("ranchu")
-                || android.os.Build.MODEL.contains("google_sdk")
-                || android.os.Build.MODEL.contains("Emulator")
-                || android.os.Build.MODEL.contains("Android SDK built for x86")
-                || android.os.Build.MANUFACTURER.contains("Genymotion")
-                || android.os.Build.PRODUCT.contains("sdk_google")
-                || android.os.Build.PRODUCT.contains("google_sdk")
-                || android.os.Build.PRODUCT.contains("sdk")
-                || android.os.Build.PRODUCT.contains("sdk_x86")
-                || android.os.Build.PRODUCT.contains("vbox86p")
-                || android.os.Build.PRODUCT.contains("emulator")
-                || android.os.Build.PRODUCT.contains("simulator");
+    /**
+     * @param certificadoPem certificado autofirmado de Payara (res/raw). Se confía solo en él, además de las CA del sistema;
+     *                       como su CN es "localhost", se acepta la IP del servidor únicamente si presenta ese mismo certificado.
+     */
+    public ClienteEurekaRest(String url, InputStream certificadoPem) {
+        setBaseUrl(url);
+        try (InputStream pem = certificadoPem) {
+            certificadoServidor = (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(pem);
+            KeyStore almacen = KeyStore.getInstance(KeyStore.getDefaultType());
+            almacen.load(null, null);
+            almacen.setCertificateEntry("payara-eureka", certificadoServidor);
+            TrustManagerFactory confianza = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+            confianza.init(almacen);
+            SSLContext contexto = SSLContext.getInstance("TLS");
+            contexto.init(null, confianza.getTrustManagers(), null);
+            tls = contexto.getSocketFactory();
+        } catch (Exception e) {
+            throw new IllegalStateException("No se pudo cargar el certificado del servidor.", e);
+        }
     }
 
-    public static List<String> getCandidateUrls(String preferredUrl) {
-        List<String> list = new ArrayList<>();
-        boolean isEmu = isEmulator();
+    public String getBaseUrl() { return baseUrl; }
 
-        if (preferredUrl != null && !preferredUrl.trim().isEmpty() && !preferredUrl.contains("10.0.2.2")) {
-            list.add(preferredUrl.trim().replaceAll("/+$", ""));
-        }
-
-        if (isEmu) {
-            list.add(EMULATOR_URL);
-            list.add(HOTSPOT_URL);
-            list.add(LOCAL_WIFI_URL);
-            list.add(ADB_REVERSE_URL);
-        } else {
-            list.add(HOTSPOT_URL);
-            list.add(LOCAL_WIFI_URL);
-            list.add(ADB_REVERSE_URL);
-            list.add(EMULATOR_URL);
-        }
-
-        if (preferredUrl != null && !preferredUrl.trim().isEmpty()) {
-            String norm = preferredUrl.trim().replaceAll("/+$", "");
-            if (!list.contains(norm)) list.add(norm);
-        }
-
-        List<String> unique = new ArrayList<>();
-        for (String url : list) {
-            if (!unique.contains(url)) {
-                unique.add(url);
-            }
-        }
-        return unique;
-    }
-
-    public ClienteEurekaRest() {
-        this(isEmulator() ? EMULATOR_URL : HOTSPOT_URL);
-    }
-
-    public ClienteEurekaRest(String customUrl) {
-        String url = (customUrl != null && !customUrl.trim().isEmpty())
-                ? customUrl.trim()
-                : (isEmulator() ? EMULATOR_URL : HOTSPOT_URL);
-        URI uri = URI.create(url);
-        if (uri.getHost() == null || !("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))) {
+    public void setBaseUrl(String url) {
+        String limpia = url == null ? "" : url.trim().replaceAll("/+$", "");
+        URI uri = URI.create(limpia);
+        if (uri.getHost() == null || !("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme())))
             throw new IllegalArgumentException("La URL del servidor debe usar HTTP o HTTPS.");
-        }
-        this.baseUrl = url.replaceAll("/+$", "");
+        baseUrl = limpia;
     }
 
-    public String getBaseUrl() {
-        return baseUrl;
-    }
-
-    public void setBaseUrl(String baseUrl) {
-        if (baseUrl != null) {
-            this.baseUrl = baseUrl.replaceAll("/+$", "");
-        }
-    }
-
+    /** Devuelve "csrf;JSESSIONID=..." o null si las credenciales son incorrectas. */
     public String iniciarSesion(String usuario, String contrasena) throws IOException {
-        List<String> candidates = getCandidateUrls(this.baseUrl);
-        IOException lastError = null;
-
-        for (String candidate : candidates) {
-            try {
-                this.baseUrl = candidate;
-                JSONObject respuesta = enviarUrl(candidate, null, "POST", "/login", objeto("usuario", usuario, "contrasena", contrasena), 6000);
-                String token = respuesta.optString("token", null);
-                if (token != null && !token.isBlank()) {
-                    return token;
-                }
-            } catch (IOException e) {
-                lastError = e;
-            }
-        }
-        if (lastError != null) throw lastError;
-        return null;
-    }
-
-    public List<Movimiento> traerMovimientos(String token, String cuenta) throws IOException {
-        String ruta = "/movimientos?cuenta=" + URLEncoder.encode(cuenta, StandardCharsets.UTF_8);
-        HttpURLConnection conexion = abrir("GET", ruta, null, token);
+        HttpURLConnection c = abrir(null, "POST", "/sesion", objeto("usuario", usuario, "contrasena", contrasena).toString().getBytes(StandardCharsets.UTF_8), "application/json");
         try {
-            String cuerpo = leerRespuesta(conexion);
-            JSONArray filas = new JSONArray(cuerpo);
-            List<Movimiento> movimientos = new ArrayList<>();
-            for (int i = 0; i < filas.length(); i++) {
-                JSONObject fila = filas.getJSONObject(i);
-                movimientos.add(new Movimiento(fila.optInt("numero"), fila.optString("cuenta"),
-                        fila.optString("fecha"), fila.optString("tipo"), fila.optString("accion"),
-                        new BigDecimal(fila.get("importe").toString())));
-            }
-            return movimientos;
-        } catch (org.json.JSONException | NumberFormatException e) {
-            throw new IOException("El servidor envió movimientos con formato inválido.", e);
-        } finally { conexion.disconnect(); }
+            if (c.getResponseCode() == 401) return null;
+            JSONObject r = new JSONObject(leer(c));
+            String cookie = null;
+            List<String> cabeceras = c.getHeaderFields().get("Set-Cookie");
+            if (cabeceras != null) for (String h : cabeceras) if (h.startsWith("JSESSIONID=")) cookie = h.split(";", 2)[0];
+            if (cookie == null) throw new IOException("Falta la sesi\u00f3n REST.");
+            return r.getString("csrfToken") + ";" + cookie + ";" + r.optString("rol", "");
+        } catch (JSONException e) {
+            throw new IOException("Respuesta de inicio de sesión inválida.", e);
+        } finally { c.disconnect(); }
     }
 
     public List<Cuenta> traerCuentas(String token) throws IOException {
-        HttpURLConnection conexion = abrir("GET", "/cuentas", null, token);
-        try {
-            JSONArray filas = new JSONArray(leerRespuesta(conexion));
-            List<Cuenta> cuentas = new ArrayList<>();
-            for (int i = 0; i < filas.length(); i++) {
-                JSONObject fila = filas.getJSONObject(i);
-                cuentas.add(new Cuenta(fila.getString("numero"), fila.getString("moneda"), fila.optString("monedaNombre", ""), new BigDecimal(fila.get("saldo").toString())));
-            }
-            return cuentas;
-        } catch (org.json.JSONException | NumberFormatException e) {
-            throw new IOException("El servidor envió cuentas con formato inválido.", e);
-        } finally { conexion.disconnect(); }
+        JSONArray filas = arreglo(token, "GET", "/cuentas", null);
+        List<Cuenta> cuentas = new ArrayList<>();
+        for (int i = 0; i < filas.length(); i++) {
+            JSONObject f = filas.optJSONObject(i);
+            if (f != null && "ACTIVA".equals(f.optString("estado")))
+                cuentas.add(new Cuenta(f.optString("numeroCuenta"), f.optString("moneda"), f.optString("moneda"),
+                        new BigDecimal(f.optString("saldo", "0"))));
+        }
+        return cuentas;
+    }
+
+    public List<Movimiento> traerMovimientos(String token, String cuenta) throws IOException {
+        JSONArray filas = arreglo(token, "GET", "/cuentas/" + idCuenta(token, cuenta) + "/movimientos", null);
+        List<Movimiento> movimientos = new ArrayList<>();
+        for (int i = 0; i < filas.length(); i++) {
+            JSONObject f = filas.optJSONObject(i);
+            if (f == null) continue;
+            String tipo = f.optString("tipo");
+            movimientos.add(new Movimiento(f.optInt("idMovimiento"), cuenta, f.optString("fecha").split("T", 2)[0], tipo,
+                    tipo.equals("DEPOSITO") || tipo.equals("TRANSFERENCIA_ENTRADA") ? "INGRESO" : "SALIDA",
+                    new BigDecimal(f.optString("valor", "0"))));
+        }
+        return movimientos;
     }
 
     public boolean registrarDeposito(String token, String cuenta, BigDecimal importe) throws IOException {
-        JSONObject solicitud = objeto("cuenta", cuenta, "importe", importe);
-        return enviar(token, "POST", "/depositos", solicitud).optBoolean("registrado", false);
+        objetoJson(token, "POST", "/cuentas/" + idCuenta(token, cuenta) + "/depositos", objeto("importe", importe));
+        return true;
     }
 
     public boolean registrarRetiro(String token, String cuenta, BigDecimal importe) throws IOException {
-        JSONObject solicitud = objeto("cuenta", cuenta, "importe", importe);
-        return enviar(token, "POST", "/retiros", solicitud).optBoolean("registrado", false);
+        objetoJson(token, "POST", "/cuentas/" + idCuenta(token, cuenta) + "/retiros", objeto("importe", importe));
+        return true;
     }
 
     public boolean transferir(String token, String origen, String destino, BigDecimal importe, String claveOperacion) throws IOException {
-        JSONObject solicitud = objeto("cuentaOrigen", origen, "cuentaDestino", destino, "importe", importe,
-                "claveOperacion", claveOperacion);
-        return enviar(token, "POST", "/transferencias", solicitud).optBoolean("registrada", false);
+        objetoJson(token, "POST", "/cuentas/" + idCuenta(token, origen) + "/transferencias",
+                objeto("cuentaDestino", destino, "importe", importe));
+        return true;
     }
 
     public void cerrarSesion(String token) throws IOException {
-        HttpURLConnection conexion = abrir("POST", "/logout", new JSONObject(), token);
+        HttpURLConnection c = abrir(token, "DELETE", "/sesion", null, null);
+        try { leer(c); } finally { c.disconnect(); }
+    }
+
+    // ---- Mashup ----
+
+    public JSONObject convertir(String token, BigDecimal importe, String origen, String destino) throws IOException {
+        return objetoJson(token, "GET", "/conversion?importe=" + importe.toPlainString() + "&origen=" + codificar(origen.trim())
+                + "&destino=" + codificar(destino.trim()), null);
+    }
+
+    public JSONArray agencias(String token) throws IOException { return arreglo(token, "GET", "/agencias", null); }
+
+    /** Acepta "EUREKABANK|PAY|uuid" o solo el uuid; devuelve comercio y claveIdempotencia. */
+    public JSONObject consultarPagoQr(String token, String contenidoQr) throws IOException {
+        return objetoJson(token, "POST", "/pagos/consulta", objeto("token", tokenQr(contenidoQr)));
+    }
+
+    public String pagarQr(String token, String cuenta, String contenidoQr, BigDecimal importe, String clave) throws IOException {
+        JSONObject datos = objeto("idCuenta", idCuenta(token, cuenta), "token", tokenQr(contenidoQr));
+        try { datos.put("importe", importe).put("claveIdempotencia", clave); }
+        catch (JSONException e) { throw new IOException("No se pudo preparar el pago.", e); }
+        return objetoJson(token, "POST", "/pagos", datos).optString("referencia");
+    }
+
+    public JSONArray pagos(String token) throws IOException { return arreglo(token, "GET", "/pagos", null); }
+
+    public void anularPago(String token, String referencia) throws IOException {
+        objetoJson(token, "POST", "/pagos/" + codificar(referencia) + "/anulacion", null);
+    }
+
+    /** El servidor decodifica la imagen PNG/JPG y devuelve el contenido del QR. */
+    public String leerQr(String token, byte[] imagen) throws IOException {
+        HttpURLConnection c = abrir(token, "POST", "/codigos-qr/leer", imagen, "application/octet-stream");
+        try { return new JSONObject(leer(c)).optString("contenido"); }
+        catch (JSONException e) { throw new IOException("Respuesta inválida al leer el QR.", e); }
+        finally { c.disconnect(); }
+    }
+
+    public static String tokenQr(String contenido) {
+        String valor = contenido == null ? "" : contenido.trim();
+        if (valor.startsWith(PREFIJO_QR)) valor = valor.substring(PREFIJO_QR.length());
+        try { return UUID.fromString(valor).toString(); }
+        catch (IllegalArgumentException e) { throw new IllegalArgumentException("El código QR no es de EurekaBank."); }
+    }
+
+    /** Distancia en km entre dos coordenadas (fórmula de Haversine). */
+    public static double distanciaKm(double lat1, double lon1, double lat2, double lon2) {
+        double a = Math.pow(Math.sin(Math.toRadians(lat2 - lat1) / 2), 2) + Math.cos(Math.toRadians(lat1))
+                * Math.cos(Math.toRadians(lat2)) * Math.pow(Math.sin(Math.toRadians(lon2 - lon1) / 2), 2);
+        return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    public JSONObject perfil(String token) throws IOException { return objetoJson(token, "GET", "/perfil", null); }
+
+    public JSONArray comercios(String token) throws IOException { return arreglo(token, "GET", "/comercios", null); }
+
+    public JSONArray codigosQr(String token) throws IOException { return arreglo(token, "GET", "/codigos-qr", null); }
+
+    public long emitirCodigoQr(String token, long idEstablecimiento) throws IOException {
+        return objetoJson(token, "POST", "/codigos-qr", objeto("idEstablecimiento", idEstablecimiento)).optLong("idQr");
+    }
+
+    public byte[] imagenQr(String token, long idQr) throws IOException {
+        HttpURLConnection c = abrir(token, "GET", "/codigos-qr/" + idQr + "/imagen", null, null);
         try {
-            int estado = conexion.getResponseCode();
-            if (estado < 200 || estado >= 300) throw new IOException("El servidor respondió HTTP " + estado + ".");
-        } finally { conexion.disconnect(); }
+            int estado = c.getResponseCode();
+            InputStream flujo = estado >= 200 && estado < 300 ? c.getInputStream() : c.getErrorStream();
+            byte[] bytes = new byte[0];
+            if (flujo != null) {
+                try (InputStream entrada = flujo; ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+                    byte[] buf = new byte[8192]; int n; while ((n = entrada.read(buf)) > 0) bos.write(buf, 0, n); bytes = bos.toByteArray();
+                }
+            }
+            if (estado < 200 || estado >= 300) {
+                String mensaje = null;
+                try { mensaje = new JSONObject(new String(bytes, StandardCharsets.UTF_8)).optString("mensaje", null); } catch (Exception ignorada) {}
+                throw new IOException(mensaje != null ? mensaje : "El servidor respondi\u00f3 HTTP " + estado + ".");
+            }
+            return bytes;
+        } finally { c.disconnect(); }
     }
 
-    private static JSONObject objeto(String campo1, Object valor1, String campo2, Object valor2) throws IOException {
-        try { return new JSONObject().put(campo1, valor1).put(campo2, valor2); }
-        catch (org.json.JSONException e) { throw new IOException("No se pudo preparar la solicitud.", e); }
+    public static String rolDeToken(String token) {
+        if (token == null) return "";
+        String[] partes = token.split(";", 3);
+        return partes.length >= 3 ? partes[2] : "";
     }
 
-    private static JSONObject objeto(String c1, Object v1, String c2, Object v2, String c3, Object v3, String c4, Object v4) throws IOException {
-        try { return new JSONObject().put(c1, v1).put(c2, v2).put(c3, v3).put(c4, v4); }
-        catch (org.json.JSONException e) { throw new IOException("No se pudo preparar la transferencia.", e); }
-    }
+    // ---- HTTP ----
 
-    private JSONObject enviar(String metodo, String ruta, JSONObject cuerpo) throws IOException {
-        return enviar(null, metodo, ruta, cuerpo);
-    }
-
-    private JSONObject enviar(String token, String metodo, String ruta, JSONObject cuerpo) throws IOException {
-        return enviarUrl(this.baseUrl, token, metodo, ruta, cuerpo, 3000);
-    }
-
-    private JSONObject enviarUrl(String urlBase, String token, String metodo, String ruta, JSONObject cuerpo, int timeoutMs) throws IOException {
-        HttpURLConnection conexion = abrirUrl(urlBase, metodo, ruta, cuerpo, token, timeoutMs);
-        try { return new JSONObject(leerRespuesta(conexion)); }
-        catch (org.json.JSONException e) { throw new IOException("El servidor envió una respuesta inválida.", e); }
-        finally { conexion.disconnect(); }
-    }
-
-    private HttpURLConnection abrir(String metodo, String ruta, JSONObject cuerpo) throws IOException {
-        return abrir(metodo, ruta, cuerpo, null);
-    }
-
-    private HttpURLConnection abrir(String metodo, String ruta, JSONObject cuerpo, String token) throws IOException {
-        return abrirUrl(this.baseUrl, metodo, ruta, cuerpo, token, 3000);
-    }
-
-    private HttpURLConnection abrirUrl(String urlBase, String metodo, String ruta, JSONObject cuerpo, String token, int timeoutMs) throws IOException {
-        URL url = URI.create(urlBase + ruta).toURL();
-        HttpURLConnection conexion = (HttpURLConnection) url.openConnection();
-        conexion.setRequestMethod(metodo);
-        conexion.setConnectTimeout(timeoutMs);
-        conexion.setReadTimeout(8000);
-        conexion.setRequestProperty("Accept", "application/json");
-        if (token != null && !token.isBlank()) conexion.setRequestProperty("Authorization", "Bearer " + token);
-        if (cuerpo != null) {
-            conexion.setDoOutput(true);
-            conexion.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
-            try (var salida = conexion.getOutputStream()) { salida.write(cuerpo.toString().getBytes(StandardCharsets.UTF_8)); }
-            catch (IOException e) { conexion.disconnect(); throw e; }
+    private long idCuenta(String token, String numero) throws IOException {
+        JSONArray filas = arreglo(token, "GET", "/cuentas", null);
+        for (int i = 0; i < filas.length(); i++) {
+            JSONObject f = filas.optJSONObject(i);
+            if (f != null && numero.equals(f.optString("numeroCuenta"))) return f.optLong("idCuenta");
         }
-        return conexion;
+        throw new IOException("Cuenta no disponible.");
     }
 
-    private static String leerRespuesta(HttpURLConnection conexion) throws IOException {
-        int estado = conexion.getResponseCode();
-        InputStream flujo = estado >= 200 && estado < 300 ? conexion.getInputStream() : conexion.getErrorStream();
-        if (flujo == null) throw new IOException("El servidor respondió HTTP " + estado + ".");
-        try (BufferedReader lector = new BufferedReader(new InputStreamReader(flujo, StandardCharsets.UTF_8))) {
-            StringBuilder texto = new StringBuilder();
-            String linea;
-            while ((linea = lector.readLine()) != null) texto.append(linea);
-            if (estado < 200 || estado >= 300) throw new IOException("El servidor respondió HTTP " + estado + ".");
-            return texto.toString();
+    private JSONArray arreglo(String token, String metodo, String ruta, JSONObject cuerpo) throws IOException {
+        HttpURLConnection c = abrir(token, metodo, ruta, cuerpo == null ? null : cuerpo.toString().getBytes(StandardCharsets.UTF_8), "application/json");
+        try { return new JSONArray(leer(c)); }
+        catch (JSONException e) { throw new IOException("El servidor envió una respuesta inválida.", e); }
+        finally { c.disconnect(); }
+    }
+
+    private JSONObject objetoJson(String token, String metodo, String ruta, JSONObject cuerpo) throws IOException {
+        HttpURLConnection c = abrir(token, metodo, ruta, cuerpo == null ? null : cuerpo.toString().getBytes(StandardCharsets.UTF_8), "application/json");
+        try {
+            String texto = leer(c);
+            return texto.isBlank() ? new JSONObject() : new JSONObject(texto);
+        } catch (JSONException e) {
+            throw new IOException("El servidor envió una respuesta inválida.", e);
+        } finally { c.disconnect(); }
+    }
+
+    private HttpURLConnection abrir(String token, String metodo, String ruta, byte[] cuerpo, String tipo) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) URI.create(baseUrl + ruta).toURL().openConnection();
+        if (c instanceof HttpsURLConnection https) {
+            https.setSSLSocketFactory(tls);
+            https.setHostnameVerifier(verificador(https.getHostnameVerifier()));
+        }
+        c.setRequestMethod(metodo);
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(20000);
+        c.setRequestProperty("Accept", "application/json");
+        if (token != null) {
+            String[] partes = token.split(";", 3);
+            c.setRequestProperty("X-CSRF-Token", partes[0]);
+            c.setRequestProperty("Cookie", partes[1]);
+        }
+        if (cuerpo != null) {
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", tipo);
+            try (var salida = c.getOutputStream()) { salida.write(cuerpo); }
+            catch (IOException e) { c.disconnect(); throw e; }
+        }
+        return c;
+    }
+
+    /** Acepta el nombre de host si lo valida el sistema, o si el servidor presenta exactamente el certificado de Payara incluido. */
+    private HostnameVerifier verificador(HostnameVerifier sistema) {
+        return (host, sesion) -> {
+            if (sistema.verify(host, sesion)) return true;
+            try {
+                Certificate[] cadena = sesion.getPeerCertificates();
+                return cadena.length > 0 && cadena[0].equals(certificadoServidor);
+            } catch (SSLPeerUnverifiedException e) {
+                return false;
+            }
+        };
+    }
+
+    private static String leer(HttpURLConnection c) throws IOException {
+        int estado = c.getResponseCode();
+        InputStream flujo = estado >= 200 && estado < 300 ? c.getInputStream() : c.getErrorStream();
+        String texto = "";
+        if (flujo != null) {
+            try (InputStream entrada = flujo; ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192];
+                int n;
+                while ((n = entrada.read(buffer)) > 0) bytes.write(buffer, 0, n);
+                texto = bytes.toString(StandardCharsets.UTF_8.name());
+            }
+        }
+        if (estado < 200 || estado >= 300) {
+            String mensaje = null;
+            try { mensaje = new JSONObject(texto).optString("mensaje", null); } catch (JSONException ignorada) { /* no es JSON */ }
+            throw new IOException(mensaje != null ? mensaje : "El servidor respondió HTTP " + estado + ".");
+        }
+        return texto;
+    }
+
+    private static String codificar(String valor) {
+        try { return URLEncoder.encode(valor, StandardCharsets.UTF_8.name()); }
+        catch (java.io.UnsupportedEncodingException e) { throw new IllegalStateException(e); }
+    }
+
+    private static JSONObject objeto(Object... pares) throws IOException {
+        try {
+            JSONObject o = new JSONObject();
+            for (int i = 0; i < pares.length; i += 2) o.put((String) pares[i], pares[i + 1]);
+            return o;
+        } catch (JSONException e) {
+            throw new IOException("No se pudo preparar la solicitud.", e);
         }
     }
 }

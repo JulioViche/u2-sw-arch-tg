@@ -1,0 +1,36 @@
+@using EurekaBank.Cliente.Servicios
+@model PagoQr
+@{
+    ViewData["Title"] = "Comprobante de pago QR - EurekaBank";
+    var iconos = Url.Content("~/img/iconos.svg");
+    var usuario = Context.Session.GetString("usuario");
+}
+<div class="app-shell">
+    <partial name="_NavMashup" />
+
+    <main class="app-main" id="contenido" tabindex="-1">
+        <section class="card receipt-card" aria-labelledby="tituloComprobante">
+            <header class="receipt-header">
+                <span class="icon-tile" aria-hidden="true"><svg class="icon"><use href="@(iconos)#historial" /></svg></span>
+                <h1 id="tituloComprobante">Comprobante de pago QR</h1>
+                <span class="badge @(Model.Estado == "CONFIRMADO" ? "badge-ok" : "badge-warn")">@Model.Estado</span>
+                <p class="receipt-amount">@Model.Importe.ToString("N2") @Model.Moneda</p>
+            </header>
+
+            <dl class="details-list">
+                <div><dt>Institución</dt><dd>EurekaBank</dd></div>
+                <div><dt>Referencia</dt><dd><code>@Model.Referencia</code></dd></div>
+                <div><dt>Cliente</dt><dd>@usuario</dd></div>
+                <div><dt>Cuenta de origen</dt><dd>@Model.NumeroCuenta</dd></div>
+                <div><dt>Establecimiento</dt><dd>@Model.Comercio.Nombre</dd></div>
+                <div><dt>Fecha</dt><dd>@Model.FechaPago.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd></div>
+            </dl>
+
+            <div class="form-actions">
+                <button type="button" data-print hidden><svg class="icon" aria-hidden="true"><use href="@(iconos)#imprimir" /></svg> Imprimir</button>
+                <a class="btn btn-secondary" asp-action="Historial">Ir al historial</a>
+                <a class="btn btn-secondary" asp-action="Pagos">Nuevo pago QR</a>
+            </div>
+        </section>
+    </main>
+</div>

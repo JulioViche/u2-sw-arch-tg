@@ -1,0 +1,85 @@
+---
+- name: Instalar motores del laboratorio en Ubuntu 22.04
+  hosts: all
+  become: true
+  tasks:
+    - name: Instalar MySQL y herramientas para el repositorio de Microsoft
+      ansible.builtin.apt:
+        name: [mysql-server, ca-certificates, gnupg, openssl]
+        update_cache: true
+        cache_valid_time: 3600
+        lock_timeout: 180
+
+    - name: Descargar clave del repositorio de Microsoft
+      ansible.builtin.get_url:
+        url: https://packages.microsoft.com/keys/microsoft.asc
+        dest: /usr/share/keyrings/microsoft-prod.asc
+        mode: '0644'
+
+    - name: Preparar clave para APT
+      ansible.builtin.command:
+        cmd: gpg --batch --dearmor -o /usr/share/keyrings/microsoft-prod.gpg /usr/share/keyrings/microsoft-prod.asc
+        creates: /usr/share/keyrings/microsoft-prod.gpg
+
+    - name: Configurar los repositorios oficiales de Microsoft
+      ansible.builtin.copy:
+        content: |
+          deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft-prod.gpg] https://packages.microsoft.com/ubuntu/22.04/{{ item }} jammy main
+        dest: '/etc/apt/sources.list.d/{{ item }}.list'
+        mode: '0644'
+      loop: [mssql-server-2022, prod]
+
+    - name: Instalar SQL Server y sqlcmd
+      ansible.builtin.apt:
+        name: [mssql-server, mssql-tools18]
+        update_cache: true
+        lock_timeout: 180
+      environment:
+        ACCEPT_EULA: 'Y'
+
+    - name: Inicializar SQL Server Developer con una clave exclusiva del nodo
+      ansible.builtin.shell: |
+        set -eu
+        umask 077
+        install -d -m 0700 /etc/java-restful-nube
+        clave=/etc/java-restful-nube/sqlserver-sa
+        if [ ! -s "$clave" ]; then
+          aleatorio=$(openssl rand -hex 32)
+          printf 'Aa1!%s\n' "$aleatorio" > "$clave"
+        fi
+        /opt/mssql/bin/mssql-conf set memory.memorylimitmb 4096
+        MSSQL_PID=Developer ACCEPT_EULA=Y MSSQL_SA_PASSWORD="$(cat "$clave")" /opt/mssql/bin/mssql-conf -n setup
+        touch /etc/java-restful-nube/sqlserver-inicializado
+      args:
+        creates: /etc/java-restful-nube/sqlserver-inicializado
+      no_log: true
+
+    - name: Arrancar y habilitar ambos motores
+      ansible.builtin.systemd:
+        name: '{{ item }}'
+        state: started
+        enabled: true
+      loop: [mysql, mssql-server]
+
+    - name: Consultar la versión de MySQL por el socket local
+      ansible.builtin.command: mysql --protocol=socket --batch --skip-column-names --execute='SELECT VERSION()'
+      changed_when: false
+      register: mysql_version
+
+    - name: Consultar la versión y edición de SQL Server por la interfaz local
+      ansible.builtin.shell: |
+        SQLCMDPASSWORD="$(cat /etc/java-restful-nube/sqlserver-sa)" /opt/mssql-tools18/bin/sqlcmd \
+          -S 127.0.0.1 -U sa -C -b -l 5 -h -1 -W \
+          -Q "SET NOCOUNT ON; SELECT CONVERT(nvarchar(32), SERVERPROPERTY('ProductVersion')), CONVERT(nvarchar(128), SERVERPROPERTY('Edition'));"
+      changed_when: false
+      register: sqlserver_version
+      until: sqlserver_version.rc == 0
+      retries: 12
+      delay: 5
+      no_log: true
+
+    - name: Mostrar las versiones verificadas
+      ansible.builtin.debug:
+        msg:
+          - 'MySQL {{ mysql_version.stdout }}'
+          - 'SQL Server {{ sqlserver_version.stdout }}'

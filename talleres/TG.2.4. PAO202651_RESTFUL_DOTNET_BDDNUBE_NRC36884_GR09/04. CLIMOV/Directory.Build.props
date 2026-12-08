@@ -1,5 +1,0 @@
-<Project>
-  <PropertyGroup>
-    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)..\..\obj\maui\</BaseIntermediateOutputPath>
-  </PropertyGroup>
-</Project>

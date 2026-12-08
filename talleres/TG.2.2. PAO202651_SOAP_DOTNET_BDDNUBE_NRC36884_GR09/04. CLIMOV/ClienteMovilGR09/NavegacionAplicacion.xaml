@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    x:Class="ClienteMovilGR09.NavegacionAplicacion"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vistas="clr-namespace:ClienteMovilGR09.Vistas"
+    Title="Conversor de Unidades SOAP (.NET MAUI)" BackgroundColor="#0F3C6E" ForegroundColor="White" TitleColor="White">
+
+    <ShellContent
+        Title="Conversor"
+        ContentTemplate="{DataTemplate vistas:PaginaPrincipal}"
+        Route="PaginaPrincipal" />
+
+</Shell>

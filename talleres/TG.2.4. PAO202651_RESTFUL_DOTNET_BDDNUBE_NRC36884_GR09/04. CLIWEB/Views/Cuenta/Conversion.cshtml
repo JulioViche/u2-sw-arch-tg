@@ -1,0 +1,88 @@
+@using EurekaBank.Cliente.Servicios
+@model ConversionViewModel
+@{
+    ViewData["Title"] = "Conversión monetaria - EurekaBank";
+}
+<div class="app-shell">
+    <partial name="_NavMashup" />
+
+    <main class="app-main" id="contenido" tabindex="-1">
+        <header class="page-heading">
+            <h1>Conversión monetaria</h1>
+            <p>Calcula un equivalente con la cotización de referencia de Frankfurter.</p>
+        </header>
+
+        <section class="card">
+            <h2>Calculadora de cambio</h2>
+            <p id="monedasAviso" class="muted" role="status"></p>
+
+            @if (!string.IsNullOrWhiteSpace(Model.Error))
+            {
+                <div class="alert alert-error" role="alert">@Model.Error</div>
+            }
+
+            @if (Model.Cuentas.Count > 0)
+            {
+                <div class="stack-form">
+                    <label for="cuentaOrigenRapida">Usar el saldo de una cuenta (opcional)</label>
+                    <select id="cuentaOrigenRapida">
+                        <option value="">Ingresar importe manualmente</option>
+                        @foreach (var c in Model.Cuentas)
+                        {
+                            <option value="@c.Numero" data-saldo="@c.Saldo.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-moneda="@MashupApiClient.MonedaIso(c.Moneda)">
+                                @c.Numero (@c.NombreMoneda @c.Saldo.ToString("N2"))
+                            </option>
+                        }
+                    </select>
+                </div>
+            }
+
+            <form method="post" asp-action="Conversion">
+                @Html.AntiForgeryToken()
+                <div class="form-grid">
+                    <div>
+                        <label for="importe">Importe:</label>
+                        <input type="number" id="importe" name="Importe" min="0" step="0.01" inputmode="decimal"
+                               value="@Model.Importe.ToString(System.Globalization.CultureInfo.InvariantCulture)" required />
+                    </div>
+                    <div>
+                        <label for="origen">Moneda de origen:</label>
+                        <select id="origen" name="Origen" data-seleccion="@Model.Origen">
+                            <option value="USD">Dólar (USD)</option>
+                            <option value="EUR">Euro (EUR)</option>
+                            <option value="GBP">Libra (GBP)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="destino">Moneda de destino:</label>
+                        <select id="destino" name="Destino" data-seleccion="@Model.Destino">
+                            <option value="EUR">Euro (EUR)</option>
+                            <option value="USD">Dólar (USD)</option>
+                            <option value="GBP">Libra (GBP)</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit">Convertir</button>
+            </form>
+        </section>
+
+        @if (Model.Resultado is not null)
+        {
+            <section class="card result-card">
+                <h2>Resultado de conversión</h2>
+                <p class="receipt-amount">@Model.Resultado.ImporteConvertido.ToString("N2") @Model.Resultado.MonedaDestino</p>
+                <p>
+                    Importe original:
+                    <strong>@Model.Resultado.MonedaOrigen @Model.Resultado.ImporteOriginal.ToString("N2")</strong>
+                </p>
+                <p>
+                    Tasa de cambio aplicada:
+                    <strong>1 @Model.Resultado.MonedaOrigen = @Model.Resultado.Tasa.ToString("N6") @Model.Resultado.MonedaDestino</strong>
+                </p>
+                <p class="muted">
+                    Fecha de referencia de la cotización: @(Model.Resultado.FechaReferencia ?? "misma moneda")
+                </p>
+            </section>
+        }
+    </main>
+</div>

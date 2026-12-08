@@ -8,11 +8,16 @@ import java.math.BigDecimal;
 import java.util.List;
 
 public final class ControladorCliente {
-    private final ClienteEurekaRest cliente = new ClienteEurekaRest();
+    private final ClienteEurekaRest cliente;
     private String usuario;
     private String token;
     private TransferenciaPendiente transferenciaPendiente;
     private List<Cuenta> cuentas = List.of();
+
+    public ControladorCliente(ClienteEurekaRest cliente) { this.cliente = cliente; }
+
+    public ClienteEurekaRest cliente() { return cliente; }
+    public String token() { exigirSesion(); return token; }
 
     public boolean iniciarSesion(String usuario, String contrasena) throws IOException {
         String token = cliente.iniciarSesion(usuario, contrasena);
@@ -69,7 +74,7 @@ public final class ControladorCliente {
     }
 
     private void exigirSesion() { if (!estaAutenticado()) throw new IllegalStateException("Inicie sesión para continuar."); }
-    private void expirarSiCorresponde(IOException error) { if (error.getMessage() != null && error.getMessage().contains("HTTP 401")) { token = null; usuario = null; cuentas = List.of(); transferenciaPendiente = null; } }
+    private void expirarSiCorresponde(IOException error) { if (error.getMessage() != null && (error.getMessage().contains("HTTP 401") || error.getMessage().contains("Inicie sesión"))) { token = null; usuario = null; cuentas = List.of(); transferenciaPendiente = null; } }
     private record TransferenciaPendiente(String origen, String destino, BigDecimal importe, String clave) {
         boolean coincide(String o, String d, BigDecimal i) { return origen.equals(o) && destino.equals(d) && importe.compareTo(i) == 0; }
     }

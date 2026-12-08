@@ -5,8 +5,9 @@ using EurekaBank.ClienteConsola.Vistas;
 
 using var httpClient = new HttpClient
 {
-    BaseAddress = EurekaBankApiConfiguration.GetBaseAddress("http://localhost:5081/")
+    BaseAddress = EurekaBankApiConfiguration.GetBaseAddress()
 };
 var servicio = new EurekaBankService(new EurekaBankApiClient(httpClient));
 var controlador = new EurekaBankController(servicio);
-await new MenuPrincipal(controlador).EjecutarAsync();
+var mashup = new MashupConsola(new MashupApiClient(httpClient), () => controlador.Token!);
+await new MenuPrincipal(controlador, mashup).EjecutarAsync();

@@ -1,5 +1,6 @@
 package ec.edu.monster.controlador;
 
+import ec.edu.monster.modelo.Cuenta;
 import ec.edu.monster.servicios.ClienteEurekaRest;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -9,6 +10,9 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 
 @WebServlet("/transferencia")
@@ -18,7 +22,7 @@ public class ServletTransferencia extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        response.sendRedirect(request.getContextPath() + "/inicio");
+        response.sendRedirect(request.getContextPath() + "/movimientos");
     }
 
     @Override
@@ -29,67 +33,64 @@ public class ServletTransferencia extends HttpServlet {
             response.sendRedirect(request.getContextPath() + "/login");
             return;
         }
+        request.setCharacterEncoding("UTF-8");
         String esperado = (String) sesion.getAttribute("csrfToken");
         String recibido = request.getParameter("csrfToken");
         if (esperado == null || recibido == null || !java.security.MessageDigest.isEqual(
-                esperado.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                recibido.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                esperado.getBytes(StandardCharsets.UTF_8), recibido.getBytes(StandardCharsets.UTF_8))) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Token CSRF inválido");
             return;
         }
 
         String origen = request.getParameter("cuentaOrigen");
         String destino = request.getParameter("cuentaDestino");
         String clave = request.getParameter("claveOperacion");
-        @SuppressWarnings("unchecked") java.util.List<ec.edu.monster.modelo.Cuenta> cuentas =
-                (java.util.List<ec.edu.monster.modelo.Cuenta>) sesion.getAttribute("cuentas");
-        request.setAttribute("usuario", sesion.getAttribute("usuario"));
-        request.setAttribute("csrfToken", esperado);
-        request.setAttribute("claveOperacion", clave);
-        request.setAttribute("cuenta", origen == null ? "" : origen);
-        request.setAttribute("cuentaOrigen", origen);
-        request.setAttribute("cuentaDestino", destino);
+        @SuppressWarnings("unchecked")
+        List<Cuenta> cuentas = (List<Cuenta>) sesion.getAttribute("cuentas");
         try {
             BigDecimal importe = new BigDecimal(request.getParameter("importe"));
             UUID.fromString(clave);
-            var cuentaOrigen = cuentas.stream().filter(c -> c.numero().equals(origen)).findFirst().orElse(null);
-            var cuentaDestino = cuentas.stream().filter(c -> c.numero().equals(destino)).findFirst().orElse(null);
+            Cuenta cuentaOrigen = cuentas == null ? null : cuentas.stream()
+                    .filter(c -> c.numero().equals(origen)).findFirst().orElse(null);
+            Cuenta cuentaDestino = cuentas == null ? null : cuentas.stream()
+                    .filter(c -> c.numero().equals(destino)).findFirst().orElse(null);
             if (cuentaOrigen == null || cuentaDestino == null || origen.equals(destino)
                     || !cuentaOrigen.moneda().equals(cuentaDestino.moneda())
                     || importe.signum() <= 0 || importe.scale() > 2 || importe.precision() > 12) {
-                request.setAttribute("mensaje", "Use cuentas distintas de ocho dígitos e importe positivo de hasta dos decimales.");
-                request.setAttribute("error", true);
-            } else if (cliente.transferir((String) sesion.getAttribute("token"), origen, destino, importe, clave)) {
-                request.setAttribute("mensaje", "Transferencia registrada: débito y crédito confirmados.");
-                request.setAttribute("claveOperacion", UUID.randomUUID().toString());
-                String token = (String) sesion.getAttribute("token");
-                request.setAttribute("movimientos", cliente.traerMovimientos(token, origen));
-                try {
-                    sesion.setAttribute("cuentas", cliente.traerCuentas(token));
-                } catch (Exception recarga) {
-                    // Conservar estado previo
-                }
-            } else {
-                request.setAttribute("mensaje", "Transferencia rechazada. Revise cuentas, moneda, saldo e importe.");
-                request.setAttribute("error", true);
+                throw new IllegalArgumentException("Use cuentas distintas de la misma moneda e importe positivo de hasta dos decimales.");
             }
-        } catch (IllegalArgumentException e) {
-            request.setAttribute("mensaje", "La solicitud de transferencia no es válida.");
-            request.setAttribute("error", true);
+            cliente.transferir((String) sesion.getAttribute("token"), origen, destino, importe, clave);
+            actualizarCuentas(sesion);
+            redirigir(request, response, origen, "exito", "Transferencia registrada: débito y crédito confirmados.");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            request.setAttribute("mensaje", "No se confirmó el resultado. Reenvíe la misma solicitud para evitar duplicados.");
-            request.setAttribute("error", true);
+            redirigir(request, response, origen, "error", "No se confirmó el resultado. Reenvíe la misma solicitud para evitar duplicados.");
         } catch (Exception e) {
             if (e.getMessage() != null && e.getMessage().contains("HTTP 401")) {
                 sesion.invalidate();
                 response.sendRedirect(request.getContextPath() + "/login?expirada=1");
                 return;
             }
-            request.setAttribute("mensaje", "No se confirmó el resultado. Reenvíe la misma solicitud para evitar duplicados.");
-            request.setAttribute("error", true);
+            redirigir(request, response, origen, "error", e instanceof IllegalArgumentException
+                    ? e.getMessage() : "No se confirmó el resultado. Reenvíe la misma solicitud para evitar duplicados.");
         }
-        request.setAttribute("cuentas", sesion.getAttribute("cuentas"));
-        request.getRequestDispatcher("/WEB-INF/vista/inicio.jsp").forward(request, response);
+    }
+
+    private static void actualizarCuentas(HttpSession sesion) {
+        try {
+            sesion.setAttribute("cuentas", new ClienteEurekaRest().traerCuentas((String) sesion.getAttribute("token")));
+        } catch (Exception recarga) {
+            // Conservar estado previo
+        }
+    }
+
+    private static void redirigir(HttpServletRequest request, HttpServletResponse response, String cuenta,
+                                   String resultado, String mensaje) throws IOException {
+        response.sendRedirect(request.getContextPath() + "/movimientos?cuenta=" + codificar(cuenta)
+                + "&resultado=" + resultado + "&mensaje=" + codificar(mensaje));
+    }
+
+    private static String codificar(String valor) {
+        return URLEncoder.encode(valor == null ? "" : valor, StandardCharsets.UTF_8);
     }
 }

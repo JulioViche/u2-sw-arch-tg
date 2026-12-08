@@ -28,14 +28,4 @@ public sealed record MovimientoDto(
     DateTimeOffset Fecha,
     string Tipo,
     string Accion,
-    decimal Importe)
-{
-    public bool EsIngreso => Accion.Contains("INGRESO", StringComparison.OrdinalIgnoreCase)
-        || Accion.Contains("CREDITO", StringComparison.OrdinalIgnoreCase)
-        || Accion.Contains("ABONO", StringComparison.OrdinalIgnoreCase)
-        || Accion.Contains("DEP", StringComparison.OrdinalIgnoreCase);
-
-    public string Signo => EsIngreso ? "+ " : "- ";
-    public string ImporteFormateado => Importe.ToString("N2");
-    public string FechaFormateada => Fecha.ToString("yyyy-MM-dd HH:mm");
-}
+    decimal Importe);

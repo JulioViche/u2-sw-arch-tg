@@ -1,4 +1,0 @@
-<Solution>
-  <Project Path="../04. COMPARTIDO/EurekaBank.Cliente.csproj" />
-  <Project Path="EurekaBank.ClienteMovil.csproj" />
-</Solution>

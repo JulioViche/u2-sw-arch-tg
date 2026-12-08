@@ -6,7 +6,7 @@
     <Project Path="04. CLIESC/EurekaBank.ClienteEscritorio.csproj" />
   </Folder>
   <Folder Name="/04. CLIMOV/">
-    <Project Path="04. CLIMOV/EurekaBank.ClienteMovil.csproj" />
+    <Project Path="../eureka-mahup-movil-dotnet-rest/EurekaBankMovil/EurekaBankMovil.csproj" />
   </Folder>
   <Folder Name="/04. CLIWEB/">
     <Project Path="04. CLIWEB/EurekaBank.ClienteWeb.csproj" />

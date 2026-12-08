@@ -207,3 +207,4 @@ body.login-body .field-validation-valid,body.login-body .validation-summary-vali
     color: #842d3c;
     border: 1px solid #f0cbd0;
 }
+.mashup-nav{display:flex;gap:6px;flex-wrap:wrap}.mashup-nav a{padding:8px 12px;border-radius:8px;color:white;text-decoration:none;font-weight:650}.mashup-nav a:hover,.mashup-nav a:focus-visible{background:#ffffff22}

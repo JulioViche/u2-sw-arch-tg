@@ -13,7 +13,7 @@
         <maven.compiler.release>21</maven.compiler.release>
         <jackson.version>2.18.4</jackson.version>
         <netbeans.hint.deploy.server>pfv5ee8</netbeans.hint.deploy.server>
-        <netbeans.hint.context_path>/eurekabank-web-java-gr09</netbeans.hint.context_path>
+        <netbeans.hint.context.path>/eurekabank-web-java-gr09</netbeans.hint.context.path>
         <netbeans.hint.deploy.clientUrlPart>/login</netbeans.hint.deploy.clientUrlPart>
     </properties>
     <dependencies>
@@ -25,6 +25,11 @@
     </dependencies>
     <build>
         <finalName>cliente-web-eurekabank-rest</finalName>
+        <resources>
+            <resource>
+                <directory>${project.basedir}/src/main/resources</directory>
+            </resource>
+        </resources>
         <plugins>
             <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version><configuration><release>21</release></configuration></plugin>
             <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-war-plugin</artifactId><version>3.4.0</version><configuration><failOnMissingWebXml>false</failOnMissingWebXml></configuration></plugin>

@@ -24,4 +24,11 @@ public class Movimiento {
     public void setAccion(String accion) { this.accion = accion; }
     public BigDecimal getImporte() { return importe; }
     public void setImporte(BigDecimal importe) { this.importe = importe; }
+
+    public String getImporteFormateado() {
+        var formato = java.text.NumberFormat.getNumberInstance(java.util.Locale.forLanguageTag("es-EC"));
+        formato.setMinimumFractionDigits(2);
+        formato.setMaximumFractionDigits(2);
+        return formato.format(importe == null ? BigDecimal.ZERO : importe);
+    }
 }

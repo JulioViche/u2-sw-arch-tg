@@ -1,7 +1,7 @@
-﻿-- Datos de prueba GR09, convertidos desde Carga_Datos.sql de Java.
+-- Datos de prueba GR09, convertidos desde Carga_Datos.sql de Java.
 -- Monster queda vinculado al cliente 00005, titular de dos cuentas activas.
--- Ejecutar una sola vez sobre EurekaBankGR09 vacía.
-USE [EurekaBankGR09];
+-- Ejecutar una sola vez sobre dotnet_restful_nube vacía.
+USE [dotnet_restful_nube];
 SET XACT_ABORT ON;
 IF EXISTS (SELECT 1 FROM dbo.[Asignado]) OR
     EXISTS (SELECT 1 FROM dbo.[CargoMantenimiento]) OR

@@ -10,14 +10,7 @@
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/eureka.css">
 </head>
 <body>
-<header>
-    <h1>EUREKABANK</h1>
-    <span>Sesión de <strong><c:out value="${usuario}"/></strong></span>
-    <form action="${pageContext.request.contextPath}/cerrar-sesion" method="post">
-        <input type="hidden" name="csrfToken" value="${csrfToken}">
-        <button type="submit">Cerrar sesión</button>
-    </form>
-</header>
+<%@ include file="encabezado.jspf" %>
 <main>
     <c:if test="${not empty mensaje}"><p class="status ${error ? 'error' : ''}" role="status"><c:out value="${mensaje}"/></p></c:if>
     <c:if test="${not empty param.resultado and param.resultado eq 'registrado'}"><p class="status" role="status">Operación registrada exitosamente.</p></c:if>
@@ -68,6 +61,18 @@
         </div>
 
         <div class="grid grid-3-cols">
+            <section aria-labelledby="conversion-titulo">
+                <h2 id="conversion-titulo">Conversión de divisas</h2>
+                <form id="form-conversion">
+                    <p class="form-hint">Se usa la moneda de la cuenta seleccionada.</p>
+                    <label for="conversion-destino">Moneda de destino</label>
+                    <input id="conversion-destino" name="destino" value="EUR" minlength="3" maxlength="3" required>
+                    <label for="conversion-importe">Importe</label>
+                    <input id="conversion-importe" name="importe" type="number" min="0.01" step="0.01" required>
+                    <button type="submit">Consultar conversión</button>
+                    <p id="resultado-conversion" role="status">Tasas de referencia de Frankfurter; no mueve dinero.</p>
+                </form>
+            </section>
             <section aria-labelledby="deposito-titulo">
                 <h2 id="deposito-titulo">Registrar depósito</h2>
                 <form action="${pageContext.request.contextPath}/deposito" method="post">
@@ -130,7 +135,7 @@
                     <p class="eyebrow">HISTORIAL EN TIEMPO REAL</p>
                     <h2 id="movimientos-titulo">Movimientos de la cuenta <span id="lbl-cuenta-movimientos"><c:out value="${cuenta}"/></span></h2>
                 </div>
-                <button type="button" id="btn-refrescar-movimientos" class="btn-refresh">↻ Actualizar movimientos</button>
+                <button type="button" id="btn-refrescar-movimientos" class="btn-refresh" title="Recargar saldos y movimientos">↻ Actualizar cuentas y movimientos</button>
             </div>
             <div class="tabla">
                 <table>
@@ -168,6 +173,7 @@
     </div>
 
     <script src="${pageContext.request.contextPath}/assets/eureka.js" defer></script>
+    <script src="${pageContext.request.contextPath}/assets/conversion.js" defer></script>
 </main>
 </body>
 </html>

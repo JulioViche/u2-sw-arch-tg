@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+.env
+.env.*
+*.p12
+*.pfx
+*.keystore
+local.properties

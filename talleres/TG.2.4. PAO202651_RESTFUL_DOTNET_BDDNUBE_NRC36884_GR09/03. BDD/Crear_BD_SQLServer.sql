@@ -1,6 +1,6 @@
-IF DB_ID(N'EurekaBankGR09') IS NULL CREATE DATABASE [EurekaBankGR09];
+IF DB_ID(N'dotnet_restful_nube') IS NULL CREATE DATABASE [dotnet_restful_nube];
 GO
-USE [EurekaBankGR09];
+USE [dotnet_restful_nube];
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
