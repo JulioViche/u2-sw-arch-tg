@@ -772,3 +772,17 @@ Las referencias técnicas utilizadas corresponden a los archivos del proyecto id
 La definición de entidades y datos iniciales corresponde a los scripts de 03. BDD. Los manifiestos pom.xml proporcionan las versiones y dependencias declaradas; los WSDL incorporados en los clientes proporcionan el contrato utilizado para generar sus adaptadores.
 
 Fecha de revisión documental: 28 de octubre de 2026. Las referencias identifican la procedencia de los requisitos; los criterios de aceptación y rendimiento deberán acompañarse de evidencia propia cuando se ejecute su evaluación.
+
+# Anexo Unidad 2: Módulos Mashup y Base de Datos en la Nube (`TG.2.1`) {.unnumbered}
+
+## Nuevos requisitos funcionales Mashup {.unnumbered}
+
+| ID | Módulo | Operación SOAP (`WSEureka`) | Descripción y criterios |
+|---|---|---|---|
+| RF-11 | Conversión monetaria | `convertirMoneda` | Consume la API REST externa **Frankfurter** (`https://api.frankfurter.dev/v2/rate/{origen}/{destino}`) mediante `FrankfurterClient` y calcula el monto convertido con tasa oficial y fecha de referencia. |
+| RF-12 | Pagos con códigos QR | `listarEstablecimientos`, `consultarQr`, `generarQrBase64`, `pagarConQr`, `listarPagosQr`, `anularPagoQr` | Genera códigos QR PNG en servidor con **ZXing** (`QrGenerator`), ejecuta pagos atómicos ACID con bloqueo `FOR UPDATE` e idempotencia (`vch_pagoidempotencia`), registra movimientos (`004` débito, `003` crédito) y permite anulación con reverso de saldos. |
+| RF-13 | Localizador de agencias y rutas | `listarAgencias` | Consulta las agencias activas de la tabla `Agencia` (`chr_agencodigo`, latitud, longitud, horario, servicios). En cliente web (`CLIWEB`) integra **Leaflet + OpenStreetMap + Geolocation API + OSRM** para visualizar marcadores y trazar rutas en auto; en escritorio (`CLIESC`) y móvil (`CLIMOV`) abre direcciones en OpenStreetMap y en consola (`CLICON`) lista sedes y coordenadas. |
+
+## Extensión de base de datos MySQL (`03. BDD/Migrar_Mashup_MySQL.sql`) {.unnumbered}
+
+Se incorporan las tablas `Agencia`, `Establecimiento`, `CodigoQR` y `PagoQR` sobre el esquema `eurekabank_gr09`, compatibles tanto con MySQL local en Docker como con **Amazon RDS for MySQL (AWS)**.
