@@ -1,0 +1,101 @@
+-- =============================================================================
+-- Extensión Mashup EurekaBank (MySQL) - Unidad 2
+-- Módulos: Agencias (Geolocalización / Rutas) y Pagos con Códigos QR
+-- =============================================================================
+
+USE eurekabank_gr09;
+
+CREATE TABLE IF NOT EXISTS Agencia (
+    int_agenid          INT AUTO_INCREMENT PRIMARY KEY,
+    chr_agencodigo      VARCHAR(15) NOT NULL UNIQUE,
+    vch_agennombre      VARCHAR(100) NOT NULL,
+    vch_agendireccion   VARCHAR(200) NOT NULL,
+    vch_agenciudad      VARCHAR(80) NOT NULL,
+    vch_agenprovincia   VARCHAR(80) NOT NULL,
+    vch_agentelefono    VARCHAR(20) NULL,
+    vch_agencorreo      VARCHAR(120) NULL,
+    dec_agenlatitud     DECIMAL(10,7) NOT NULL,
+    dec_agenlongitud    DECIMAL(10,7) NOT NULL,
+    vch_agenhorario     VARCHAR(150) NULL,
+    vch_agenservicios   VARCHAR(500) NULL,
+    vch_agenestado      VARCHAR(20) NOT NULL DEFAULT 'ACTIVA',
+    dtt_agenregistro    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_agencia_estado CHECK (vch_agenestado IN ('ACTIVA', 'INACTIVA'))
+) ENGINE = INNODB;
+
+CREATE TABLE IF NOT EXISTS Establecimiento (
+    int_estid           INT AUTO_INCREMENT PRIMARY KEY,
+    vch_estnombre       VARCHAR(120) NOT NULL,
+    vch_estruc          VARCHAR(20) NOT NULL UNIQUE,
+    vch_estdireccion    VARCHAR(200) NOT NULL,
+    vch_esttelefono     VARCHAR(20) NULL,
+    vch_estcorreo       VARCHAR(120) NULL,
+    chr_cuencodigo      CHAR(8) NOT NULL UNIQUE,
+    vch_estestado       VARCHAR(20) NOT NULL DEFAULT 'ACTIVO',
+    dtt_estcreacion     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_establecimiento_cuenta
+        FOREIGN KEY (chr_cuencodigo) REFERENCES Cuenta (chr_cuencodigo)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT chk_establecimiento_estado CHECK (vch_estestado IN ('ACTIVO', 'INACTIVO'))
+) ENGINE = INNODB;
+
+CREATE TABLE IF NOT EXISTS CodigoQR (
+    int_qrid            INT AUTO_INCREMENT PRIMARY KEY,
+    int_estid           INT NOT NULL,
+    chr_qrtoken         CHAR(36) NOT NULL UNIQUE,
+    vch_qrestado        VARCHAR(20) NOT NULL DEFAULT 'ACTIVO',
+    dtt_qrcreacion      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    dtt_qrexpiracion    DATETIME NULL,
+    CONSTRAINT fk_qr_establecimiento
+        FOREIGN KEY (int_estid) REFERENCES Establecimiento (int_estid)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT chk_qr_estado CHECK (vch_qrestado IN ('ACTIVO', 'INACTIVO', 'EXPIRADO'))
+) ENGINE = INNODB;
+
+CREATE TABLE IF NOT EXISTS PagoQR (
+    int_pagoid          INT AUTO_INCREMENT PRIMARY KEY,
+    vch_pagoreferencia  VARCHAR(50) NOT NULL UNIQUE,
+    chr_cliecodigo      CHAR(5) NOT NULL,
+    chr_cuenorigen      CHAR(8) NOT NULL,
+    int_estid           INT NOT NULL,
+    int_qrid            INT NOT NULL,
+    dec_pagoimporte     DECIMAL(12,2) NOT NULL,
+    vch_pagomoneda      VARCHAR(3) NOT NULL DEFAULT 'USD',
+    vch_pagoestado      VARCHAR(20) NOT NULL DEFAULT 'PAGADO',
+    vch_pagoidempotencia VARCHAR(64) NOT NULL UNIQUE,
+    dtt_pagofecha       TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_pago_cliente
+        FOREIGN KEY (chr_cliecodigo) REFERENCES Cliente (chr_cliecodigo)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_pago_cuenta
+        FOREIGN KEY (chr_cuenorigen) REFERENCES Cuenta (chr_cuencodigo)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_pago_establecimiento
+        FOREIGN KEY (int_estid) REFERENCES Establecimiento (int_estid)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_pago_qr
+        FOREIGN KEY (int_qrid) REFERENCES CodigoQR (int_qrid)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT chk_pago_importe CHECK (dec_pagoimporte > 0),
+    CONSTRAINT chk_pago_estado CHECK (vch_pagoestado IN ('PENDIENTE', 'PAGADO', 'ANULADO'))
+) ENGINE = INNODB;
+
+-- Datos semilla de Agencias (Ecuador)
+INSERT IGNORE INTO Agencia (chr_agencodigo, vch_agennombre, vch_agendireccion, vch_agenciudad, vch_agenprovincia, vch_agentelefono, vch_agencorreo, dec_agenlatitud, dec_agenlongitud, vch_agenhorario, vch_agenservicios, vch_agenestado)
+VALUES
+    ('AGE001', 'Agencia EurekaBank Centro', 'Av. Venezuela N5-10 y Chile, Centro de Quito', 'Quito', 'Pichincha', '022345678', 'centro@eurekabank.com', -0.2201640, -78.5123270, 'Lunes a viernes 09:00-17:00', 'Cajeros, depósitos, retiros, créditos', 'ACTIVA'),
+    ('AGE002', 'Agencia EurekaBank Norte', 'Av. Amazonas N34-451 y Atahualpa, Sector Norte', 'Quito', 'Pichincha', '022345679', 'norte@eurekabank.com', -0.1518200, -78.4841200, 'Lunes a viernes 09:00-17:00', 'Cajeros, depósitos, retiros, atención al cliente', 'ACTIVA'),
+    ('AGE003', 'Agencia EurekaBank Valle', 'Av. General Rumiñahui e Isla Genovesa, Valle de Los Chillos', 'Quito', 'Pichincha', '022345680', 'valle@eurekabank.com', -0.2920000, -78.4590000, 'Lunes a viernes 09:00-17:00', 'Cajeros, depósitos, retiros, créditos', 'ACTIVA'),
+    ('AGE004', 'Agencia EurekaBank Cumbayá', 'Av. Interoceánica Km 12 y Pampite', 'Quito', 'Pichincha', '022345681', 'cumbaya@eurekabank.com', -0.2036100, -78.4319400, 'Lunes a sábado 09:00-16:00', 'Cajeros, depósitos, retiros, inversiones', 'ACTIVA'),
+    ('AGE005', 'Agencia EurekaBank Guayaquil Centro', 'Av. 9 de Octubre 420 y Chile', 'Guayaquil', 'Guayas', '042345682', 'guayaquil@eurekabank.com', -2.1924200, -79.8837100, 'Lunes a viernes 09:00-17:00', 'Cajeros, depósitos, retiros, comercio exterior', 'ACTIVA'),
+    ('AGE006', 'Agencia EurekaBank Sur (Mantenimiento)', 'Av. Maldonado S15-20', 'Quito', 'Pichincha', '022345683', 'sur@eurekabank.com', -0.2650000, -78.5400000, 'Cerrada temporalmente', 'Sin atención temporal', 'INACTIVA');
+
+-- Cuenta receptora comercial de prueba (cliente 00001 en Soles/USD) y Establecimientos + QRs
+INSERT IGNORE INTO Cuenta (chr_cuencodigo, chr_monecodigo, chr_sucucodigo, chr_emplcreacuenta, chr_cliecodigo, dec_cuensaldo, dtt_cuenfechacreacion, vch_cuenestado, int_cuencontmov, chr_cuenclave)
+VALUES ('00900001', '02', '001', '0001', '00001', 1000.00, CURDATE(), 'ACTIVO', 0, '123456');
+
+INSERT IGNORE INTO Establecimiento (int_estid, vch_estnombre, vch_estruc, vch_estdireccion, vch_esttelefono, vch_estcorreo, chr_cuencodigo, vch_estestado)
+VALUES (1, 'Supermercado Los Andes', '1799999999001', 'Av. Principal y Calle Central', '022345678', 'pagos@losandes.example', '00900001', 'ACTIVO');
+
+INSERT IGNORE INTO CodigoQR (int_qrid, int_estid, chr_qrtoken, vch_qrestado, dtt_qrexpiracion)
+VALUES (1, 1, 'a3f15d8e-9a21-4e72-8d51-3c7f6b2a91d0', 'ACTIVO', NULL);
