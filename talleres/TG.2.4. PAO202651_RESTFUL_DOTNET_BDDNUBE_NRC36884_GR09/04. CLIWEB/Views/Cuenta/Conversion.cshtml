@@ -1,63 +1,83 @@
-@using EurekaBank.Cliente.Modelos
 @{
-    ViewData["Title"] = "Conversión monetaria | EurekaBank";
+    ViewData["Title"] = "Conversión monetaria · EurekaBank";
     var resultado = ViewBag.Resultado as TasaCambioDto;
     var monedas = new[] { "USD", "EUR", "GBP", "MXN", "COP", "PEN", "BRL", "CHF", "JPY" };
+    var iconos = Url.Content("~/img/iconos.svg");
 }
-<header>
-    <h1>EUREKABANK</h1>
-    <nav style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-        <a asp-action="Index" style="color:white;text-decoration:none;font-weight:600;padding:6px 10px;border-radius:6px;">Cuentas</a>
-        <a asp-action="Conversion" style="color:white;text-decoration:none;font-weight:700;padding:6px 10px;border-radius:6px;background:rgba(255,255,255,0.16);">Conversión</a>
-        <a asp-action="PagosQr" style="color:white;text-decoration:none;font-weight:600;padding:6px 10px;border-radius:6px;">Pagos QR</a>
-        <a asp-action="Agencias" style="color:white;text-decoration:none;font-weight:600;padding:6px 10px;border-radius:6px;">Agencias</a>
-    </nav>
-    <span>Sesión de <strong>@ViewBag.Usuario</strong></span>
-    <form asp-action="Logout" method="post">
-        @Html.AntiForgeryToken()
-        <button type="submit">Cerrar sesión</button>
-    </form>
-</header>
-<main>
-    @if (!string.IsNullOrWhiteSpace(ViewBag.Mensaje as string))
-    {
-        <p class="status @(ViewBag.Error == true ? "error" : "")" role="status">@ViewBag.Mensaje</p>
-    }
-    <section class="panel form-panel">
-        <p class="eyebrow">MASHUP REST · FRANKFURTER API</p>
-        <h2>Conversión monetaria en tiempo real</h2>
-        <form asp-action="Conversion" method="post">
-            @Html.AntiForgeryToken()
-            <label for="origen">Moneda origen</label>
-            <select id="origen" name="origen" style="min-height:45px;padding:10px;border:1px solid #b9cad7;border-radius:8px;font:inherit;">
-                @foreach (var m in monedas)
+<div class="app-shell">
+    <partial name="_NavMashup" />
+
+    <main class="app-main" id="contenido" tabindex="-1">
+        <header class="page-heading">
+            <h1>Conversión monetaria</h1>
+            <p>Calcula un equivalente con la cotización de referencia de Frankfurter.</p>
+        </header>
+
+        <partial name="_Alertas" />
+
+        <div class="content-grid">
+            <section class="card" aria-labelledby="tituloCalculadora">
+                <span class="icon-tile qr-method-icon" aria-hidden="true"><svg class="icon"><use href="@iconos#conversion" /></svg></span>
+                <h2 id="tituloCalculadora">Calculadora de cambio</h2>
+                <p id="monedasAviso" class="muted" role="status"></p>
+
+                <form asp-action="Conversion" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="form-grid">
+                        <div>
+                            <label for="origen">Moneda origen</label>
+                            <select id="origen" name="origen" data-seleccion="@(ViewBag.Origen as string)">
+                                @foreach (var moneda in monedas)
+                                {
+                                    <option value="@moneda" selected="@(ViewBag.Origen as string == moneda ? "selected" : null)">@moneda</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label for="destino">Moneda destino</label>
+                            <select id="destino" name="destino" data-seleccion="@(ViewBag.Destino as string)">
+                                @foreach (var moneda in monedas)
+                                {
+                                    <option value="@moneda" selected="@(ViewBag.Destino as string == moneda ? "selected" : null)">@moneda</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <label for="monto">Monto a convertir</label>
+                    <input id="monto" name="monto" type="number" step="0.01" min="0.01" inputmode="decimal" required value="@ViewBag.Monto" />
+                    <button type="submit">Convertir divisa <svg class="icon" aria-hidden="true"><use href="@iconos#flecha" /></svg></button>
+                </form>
+            </section>
+
+            <section class="card@(resultado is null ? string.Empty : " result-card")" aria-labelledby="tituloResultado" aria-live="polite">
+                <h2 id="tituloResultado">Resultado</h2>
+                @if (resultado is not null)
                 {
-                    <option value="@m" selected="@(ViewBag.Origen as string == m)">@m</option>
+                    <div class="currency-result">
+                        <small>@resultado.MontoOriginal.ToString("N2") @resultado.Origen equivale a</small>
+                        <strong>@resultado.MontoConvertido.ToString("N2") <small>@resultado.Destino</small></strong>
+                        <small>Cotización del @resultado.Fecha</small>
+                    </div>
+                    <dl class="details-list">
+                        <div>
+                            <dt>Tasa aplicada</dt>
+                            <dd>1 @resultado.Origen = @resultado.Tasa @resultado.Destino</dd>
+                        </div>
+                        <div>
+                            <dt>Monto original</dt>
+                            <dd>@resultado.MontoOriginal.ToString("N2") @resultado.Origen</dd>
+                        </div>
+                        <div>
+                            <dt>Monto convertido</dt>
+                            <dd>@resultado.MontoConvertido.ToString("N2") @resultado.Destino</dd>
+                        </div>
+                    </dl>
                 }
-            </select>
-            <label for="destino">Moneda destino</label>
-            <select id="destino" name="destino" style="min-height:45px;padding:10px;border:1px solid #b9cad7;border-radius:8px;font:inherit;">
-                @foreach (var m in monedas)
+                else
                 {
-                    <option value="@m" selected="@(ViewBag.Destino as string == m)">@m</option>
+                    <p class="muted">Completa la calculadora para ver el equivalente con la tasa de referencia del día.</p>
                 }
-            </select>
-            <label for="monto">Monto a convertir</label>
-            <input id="monto" name="monto" type="number" step="0.01" min="0.01" required value="@ViewBag.Monto" />
-            <button type="submit">Convertir divisa</button>
-        </form>
-    </section>
-    @if (resultado is not null)
-    {
-        <section class="balance-card" aria-live="polite">
-            <div>
-                <p class="eyebrow">RESULTADO (@resultado.Fecha)</p>
-                <p style="margin:6px 0 0;">Tasa aplicada: 1 @resultado.Origen = <strong>@resultado.Tasa</strong> @resultado.Destino</p>
-            </div>
-            <div>
-                <span>@resultado.MontoOriginal @resultado.Origen =</span>
-                <strong>@resultado.MontoConvertido @resultado.Destino</strong>
-            </div>
-        </section>
-    }
-</main>
+            </section>
+        </div>
+    </main>
+</div>

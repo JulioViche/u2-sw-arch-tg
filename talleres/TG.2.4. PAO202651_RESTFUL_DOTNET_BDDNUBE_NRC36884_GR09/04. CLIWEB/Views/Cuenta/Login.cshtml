@@ -1,30 +1,48 @@
 @model LoginViewModel
 @{
-    ViewData["BodyClass"] = "login-body";
+    ViewData["Title"] = "Iniciar sesión · EurekaBank";
+    ViewData["BodyClass"] = "login-page";
+    var iconos = Url.Content("~/img/iconos.svg");
 }
-<div class="login-card">
-    <img class="login-hero" src="~/img/login-hero.png" asp-append-version="true" alt="" />
-    <div class="login-brand">
-        <div class="login-badge" aria-hidden="true">EB</div>
-        <h1 class="login-title">EUREKABANK</h1>
-        <p class="login-subtitle">Banca personal · acceso seguro</p>
-    </div>
-    <div asp-validation-summary="ModelOnly" class="alert error"></div>
-    <form asp-action="Login" method="post" class="login-form">
-        @Html.AntiForgeryToken()
-        <div class="login-field">
-            <label class="login-label" asp-for="Usuario">Usuario</label>
-            <input asp-for="Usuario" class="login-input" autocomplete="username" autofocus />
-            <span asp-validation-for="Usuario" class="alert error"></span>
+<main class="login-layout">
+    <div class="login-art">
+        <div class="brand">
+            <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="@iconos#marca" /></svg></span>
+            EurekaBank
         </div>
-        <div class="login-field">
-            <label class="login-label" asp-for="Contrasena">Contraseña</label>
-            <input asp-for="Contrasena" class="login-input" type="password" autocomplete="current-password" />
-            <span asp-validation-for="Contrasena" class="alert error"></span>
+        <div class="login-art-copy">
+            <p class="login-display">Tu banca digital</p>
+            <p>Consulta tus cuentas, haz pagos QR y revisa tus movimientos.</p>
         </div>
-        <button type="submit" class="login-btn">Iniciar sesión</button>
-    </form>
-    <div class="login-security">
-        🔒 Conexión segura · Cifrado bancario
     </div>
-</div>
+
+    <section class="login-container" aria-labelledby="tituloAcceso">
+        <header class="page-heading">
+            <h1 id="tituloAcceso">Inicia sesión</h1>
+            <p>Ingresa tus credenciales de EurekaBank.</p>
+        </header>
+
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div asp-validation-summary="All" class="alert alert-error" role="alert"></div>
+        }
+
+        <form asp-action="Login" method="post">
+            @Html.AntiForgeryToken()
+            <div>
+                <label asp-for="Usuario">Usuario</label>
+                <input asp-for="Usuario" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus />
+            </div>
+            <div>
+                <label asp-for="Contrasena">Contraseña</label>
+                <div class="password-field">
+                    <input asp-for="Contrasena" type="password" autocomplete="current-password" />
+                    <button class="icon-button" type="button" data-password-toggle aria-controls="Contrasena" aria-label="Mostrar contraseña" hidden>
+                        <svg class="icon" aria-hidden="true"><use href="@iconos#ojo" /></svg>
+                    </button>
+                </div>
+            </div>
+            <button class="login-submit" type="submit">Iniciar sesión <svg class="icon" aria-hidden="true"><use href="@iconos#flecha" /></svg></button>
+        </form>
+    </section>
+</main>
