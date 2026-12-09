@@ -385,8 +385,8 @@ public partial class MainWindow : Window
         var cbOrig = new ComboBox { ItemsSource = monedas, SelectedIndex = 0, Margin = new Thickness(0, 4, 0, 10) };
         var cbDest = new ComboBox { ItemsSource = monedas, SelectedIndex = 1, Margin = new Thickness(0, 4, 0, 10) };
         var txtMonto = new TextBox { Text = "100.00", Margin = new Thickness(0, 4, 0, 12), Padding = new Thickness(6) };
-        var lblRes = new TextBlock { Text = "Presiona Convertir para consultar la tasa.", TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(20, 59, 96)), Margin = new Thickness(0, 10, 0, 0) };
-        var btn = new Button { Content = "Convertir divisa", Padding = new Thickness(12, 8, 12, 8), Background = new SolidColorBrush(Color.FromRgb(20, 59, 96)), Foreground = Brushes.White, FontWeight = FontWeights.Bold };
+        var lblRes = new TextBlock { Text = "Presiona Convertir para consultar la tasa.", TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(92, 53, 178)), Margin = new Thickness(0, 10, 0, 0) };
+        var btn = new Button { Content = "Convertir divisa", Padding = new Thickness(12, 8, 12, 8), Background = new SolidColorBrush(Color.FromRgb(92, 53, 178)), Foreground = Brushes.White, FontWeight = FontWeights.Bold };
         btn.Click += async (_, _) =>
         {
             try
@@ -407,7 +407,7 @@ public partial class MainWindow : Window
 
     private async void PagosQr_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new Window { Title = "Pagos con Código QR", Width = 760, Height = 520, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = this, Background = new SolidColorBrush(Color.FromRgb(243, 247, 250)) };
+        var dlg = new Window { Title = "Pagos con Código QR", Width = 760, Height = 520, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = this, Background = new SolidColorBrush(Color.FromRgb(247, 245, 251)) };
         var root = new DockPanel { Margin = new Thickness(16) };
         var top = new Grid { Margin = new Thickness(0, 0, 0, 12) };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -438,7 +438,7 @@ public partial class MainWindow : Window
         }
 
         var botones = new StackPanel { Orientation = Orientation.Horizontal };
-        var btnPagar = new Button { Content = "Pagar con QR", Padding = new Thickness(12, 7, 12, 7), Margin = new Thickness(0, 0, 8, 0), Background = new SolidColorBrush(Color.FromRgb(20, 59, 96)), Foreground = Brushes.White };
+        var btnPagar = new Button { Content = "Pagar con QR", Padding = new Thickness(12, 7, 12, 7), Margin = new Thickness(0, 0, 8, 0), Background = new SolidColorBrush(Color.FromRgb(92, 53, 178)), Foreground = Brushes.White };
         var btnAnular = new Button { Content = "Anular seleccionado", Padding = new Thickness(12, 7, 12, 7) };
         btnPagar.Click += async (_, _) =>
         {
@@ -482,10 +482,10 @@ public partial class MainWindow : Window
 
     private async void Agencias_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new Window { Title = "Localizador de Agencias y Rutas", Width = 760, Height = 440, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = this, Background = new SolidColorBrush(Color.FromRgb(243, 247, 250)) };
+        var dlg = new Window { Title = "Localizador de Agencias y Rutas", Width = 760, Height = 440, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = this, Background = new SolidColorBrush(Color.FromRgb(247, 245, 251)) };
         var root = new DockPanel { Margin = new Thickness(16) };
         var grid = new DataGrid { AutoGenerateColumns = true, IsReadOnly = true };
-        var btnMapa = new Button { Content = "Abrir ruta en OpenStreetMap", Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 10, 0, 0), Background = new SolidColorBrush(Color.FromRgb(20, 59, 96)), Foreground = Brushes.White };
+        var btnMapa = new Button { Content = "Abrir ruta en OpenStreetMap", Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 10, 0, 0), Background = new SolidColorBrush(Color.FromRgb(92, 53, 178)), Foreground = Brushes.White };
         btnMapa.Click += (_, _) =>
         {
             if (grid.SelectedItem is not EurekaBank.Cliente.Modelos.AgenciaDto a) return;

@@ -4,30 +4,57 @@
              BackgroundColor="{StaticResource Fondo}"
              Title="EurekaBank">
     <ScrollView>
-        <VerticalStackLayout Padding="20,24" Spacing="14">
+        <VerticalStackLayout Padding="20,26" Spacing="16">
             <!-- ENCABEZADO INSTITUCIONAL -->
-            <Label Text="MONSTER  ·  BANCA" TextColor="{StaticResource Teal}" FontAttributes="Bold" FontSize="12" CharacterSpacing="1" />
-            <Label Text="EurekaBank" TextColor="{StaticResource Texto}" FontSize="24" FontAttributes="Bold" Margin="0,-4,0,2" />
-            <Label x:Name="TituloSeccion" Text="Banca Móvil" TextColor="{StaticResource Texto}" FontSize="22" FontAttributes="Bold" Margin="0,-2,0,0" />
-            <Label x:Name="DetalleSeccion" Text="Inicie sesión para continuar" TextColor="#667B8E" FontSize="14" Margin="0,-4,0,8" />
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <Border WidthRequest="44" HeightRequest="44" BackgroundColor="{StaticResource Acento}"
+                        StrokeThickness="0" StrokeShape="RoundRectangle 13" VerticalOptions="Center">
+                    <Label Text="EB" TextColor="White" FontSize="16" FontAttributes="Bold"
+                           HorizontalOptions="Center" VerticalOptions="Center" />
+                </Border>
+                <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                    <Label Text="EUREKABANK" TextColor="{StaticResource Acento}" FontSize="12"
+                           FontAttributes="Bold" CharacterSpacing="2" />
+                    <Label Text="Banca digital" TextColor="{StaticResource Muted}" FontSize="12" />
+                </VerticalStackLayout>
+            </Grid>
+
+            <VerticalStackLayout Spacing="2">
+                <Label x:Name="TituloSeccion" Text="Banca Móvil" TextColor="{StaticResource Texto}"
+                       FontSize="26" FontAttributes="Bold" />
+                <Label x:Name="DetalleSeccion" Text="Inicie sesión para continuar" TextColor="{StaticResource Muted}"
+                       FontSize="14" />
+            </VerticalStackLayout>
 
             <!-- ========================================== -->
-            <!-- 1. PANEL DE LOGIN (SIN CAMPO URI)          -->
+            <!-- 1. PANEL DE LOGIN                          -->
             <!-- ========================================== -->
             <VerticalStackLayout x:Name="PanelLogin" Spacing="10">
-                <Label Text="Usuario" TextColor="{StaticResource Texto}" FontSize="13" FontAttributes="Bold" />
-                <Entry x:Name="Usuario" Placeholder="Ingrese su usuario" MaxLength="30" />
-                <Label Text="Contraseña" TextColor="{StaticResource Texto}" FontSize="13" FontAttributes="Bold" />
-                <Entry x:Name="Contrasena" Placeholder="Ingrese su contraseña" IsPassword="True" MaxLength="1024" />
-                <Button x:Name="BtnIngresar" Text="Ingresar" Clicked="IniciarSesion_Click" BackgroundColor="{StaticResource Acento}" TextColor="White" FontAttributes="Bold" CornerRadius="12" HeightRequest="52" />
+                <Border Style="{StaticResource Tarjeta}">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Acceso seguro" TextColor="{StaticResource Texto}" FontSize="17"
+                               FontAttributes="Bold" Margin="0,0,0,6" />
+                        <Label Text="Usuario" Style="{StaticResource EtiquetaCampo}" />
+                        <Entry x:Name="Usuario" Placeholder="Ingrese su usuario" MaxLength="30" />
+                        <Label Text="Contraseña" Style="{StaticResource EtiquetaCampo}" />
+                        <Entry x:Name="Contrasena" Placeholder="Ingrese su contraseña" IsPassword="True" MaxLength="1024" />
+                        <Button x:Name="BtnIngresar" Text="Ingresar" Clicked="IniciarSesion_Click"
+                                BackgroundColor="{StaticResource Acento}" CornerRadius="12" HeightRequest="52" Margin="0,6,0,0" />
+                    </VerticalStackLayout>
+                </Border>
+                <Label Text="Conexión cifrada · EurekaBank" TextColor="{StaticResource Muted}" FontSize="11"
+                       HorizontalTextAlignment="Center" />
             </VerticalStackLayout>
 
             <!-- ========================================== -->
             <!-- 2. PANEL DE DASHBOARD: MIS CUENTAS         -->
             <!-- ========================================== -->
             <VerticalStackLayout x:Name="PanelCuentas" IsVisible="False" Spacing="12">
+                <Label Text="TU DINERO, DE UN VISTAZO" TextColor="{StaticResource Acento}" FontSize="11"
+                       FontAttributes="Bold" CharacterSpacing="1" />
                 <VerticalStackLayout x:Name="ContenedorTarjetasCuentas" Spacing="10" />
-                <Button Text="Cerrar sesión" Clicked="CerrarSesion_Clicked" BackgroundColor="#EAF3F4" TextColor="{StaticResource Navy}" FontAttributes="Bold" CornerRadius="10" Margin="0,10,0,0" />
+                <Button Text="Cerrar sesión" Clicked="CerrarSesion_Clicked" Style="{StaticResource BotonSecundario}"
+                        Margin="0,8,0,0" />
             </VerticalStackLayout>
 
             <!-- ========================================== -->
@@ -35,148 +62,176 @@
             <!-- ========================================== -->
             <VerticalStackLayout x:Name="PanelOperaciones" IsVisible="False" Spacing="14">
                 <!-- BANNER CUENTA ACTIVA -->
-                <Border BackgroundColor="#0F766E" StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="16">
+                <Border BackgroundColor="{StaticResource Acento}" StrokeThickness="0" StrokeShape="RoundRectangle 18" Padding="18,16">
                     <VerticalStackLayout Spacing="4">
-                        <Label Text="CUENTA SELECCIONADA" TextColor="#CCFBF1" FontSize="11" FontAttributes="Bold" CharacterSpacing="1" />
-                        <Label x:Name="BannerCuentaNumero" Text="Cuenta -- · --" TextColor="White" FontSize="18" FontAttributes="Bold" />
+                        <Label Text="CUENTA SELECCIONADA" TextColor="#E7DBFF" FontSize="11" FontAttributes="Bold" CharacterSpacing="1" />
+                        <Label x:Name="BannerCuentaNumero" Text="Cuenta -- · --" TextColor="White" FontSize="19" FontAttributes="Bold" />
                         <Label x:Name="BannerCuentaSaldo" Text="Saldo disponible: --" TextColor="White" FontSize="16" />
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- 4 BOTONES DE ACCION PRINCIPALES -->
-                <Button Text="Consultar movimientos" Clicked="IrAMovimientos_Clicked" BackgroundColor="{StaticResource Navy}" TextColor="White" FontAttributes="Bold" FontSize="15" CornerRadius="12" HeightRequest="52" />
-                <Button Text="Registrar depósito" Clicked="IrADeposito_Clicked" BackgroundColor="{StaticResource Navy}" TextColor="White" FontAttributes="Bold" FontSize="15" CornerRadius="12" HeightRequest="52" />
-                <Button Text="Registrar retiro" Clicked="IrARetiro_Clicked" BackgroundColor="{StaticResource Navy}" TextColor="White" FontAttributes="Bold" FontSize="15" CornerRadius="12" HeightRequest="52" />
-                <Button Text="Transferir" Clicked="IrATransferencia_Clicked" BackgroundColor="{StaticResource Navy}" TextColor="White" FontAttributes="Bold" FontSize="15" CornerRadius="12" HeightRequest="52" />
-                <Button Text="Conversión monetaria" Clicked="IrAConversion_Clicked" BackgroundColor="{StaticResource Teal}" TextColor="White" FontAttributes="Bold" FontSize="15" CornerRadius="12" HeightRequest="52" />
-                <Button Text="Pagos con código QR" Clicked="IrAPagosQr_Clicked" BackgroundColor="{StaticResource Teal}" TextColor="White" FontAttributes="Bold" FontSize="15" CornerRadius="12" HeightRequest="52" />
-                <Button Text="Agencias y rutas" Clicked="IrAAgencias_Clicked" BackgroundColor="{StaticResource Teal}" TextColor="White" FontAttributes="Bold" FontSize="15" CornerRadius="12" HeightRequest="52" />
+                <Border Style="{StaticResource Tarjeta}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Operaciones de cuenta" TextColor="{StaticResource Texto}" FontSize="17" FontAttributes="Bold" />
+                        <Button Text="Consultar movimientos" Clicked="IrAMovimientos_Clicked" />
+                        <Button Text="Registrar depósito" Clicked="IrADeposito_Clicked" />
+                        <Button Text="Registrar retiro" Clicked="IrARetiro_Clicked" />
+                        <Button Text="Transferir" Clicked="IrATransferencia_Clicked" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource Tarjeta}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Servicios" TextColor="{StaticResource Texto}" FontSize="17" FontAttributes="Bold" />
+                        <Button Text="Conversión monetaria" Clicked="IrAConversion_Clicked" Style="{StaticResource BotonSecundario}" />
+                        <Button Text="Pagos con código QR" Clicked="IrAPagosQr_Clicked" Style="{StaticResource BotonSecundario}" />
+                        <Button Text="Agencias y rutas" Clicked="IrAAgencias_Clicked" Style="{StaticResource BotonSecundario}" />
+                    </VerticalStackLayout>
+                </Border>
 
                 <!-- BOTONES DE NAVEGACION -->
-                <Button Text="‹ Cambiar cuenta" Clicked="CambiarCuenta_Clicked" BackgroundColor="#EAF3F4" TextColor="{StaticResource Navy}" FontAttributes="Bold" CornerRadius="10" Margin="0,6,0,0" />
-                <Button Text="Cerrar sesión" Clicked="CerrarSesion_Clicked" BackgroundColor="Transparent" TextColor="#667B8E" />
+                <Button Text="‹ Cambiar cuenta" Clicked="CambiarCuenta_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,4,0,0" />
+                <Button Text="Cerrar sesión" Clicked="CerrarSesion_Clicked" Style="{StaticResource BotonFantasma}" />
             </VerticalStackLayout>
 
             <!-- ========================================== -->
             <!-- 4. PANEL DE CONSULTA DE MOVIMIENTOS        -->
             <!-- ========================================== -->
             <VerticalStackLayout x:Name="PanelMovimientos" IsVisible="False" Spacing="12">
-                <Border BackgroundColor="#0F766E" StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="16">
+                <Border BackgroundColor="{StaticResource Acento}" StrokeThickness="0" StrokeShape="RoundRectangle 18" Padding="18,16">
                     <VerticalStackLayout Spacing="4">
-                        <Label Text="CUENTA SELECCIONADA" TextColor="#CCFBF1" FontSize="11" FontAttributes="Bold" CharacterSpacing="1" />
-                        <Label x:Name="BannerMovimientosNumero" Text="Cuenta -- · --" TextColor="White" FontSize="18" FontAttributes="Bold" />
+                        <Label Text="CUENTA SELECCIONADA" TextColor="#E7DBFF" FontSize="11" FontAttributes="Bold" CharacterSpacing="1" />
+                        <Label x:Name="BannerMovimientosNumero" Text="Cuenta -- · --" TextColor="White" FontSize="19" FontAttributes="Bold" />
                         <Label x:Name="BannerMovimientosSaldo" Text="Saldo disponible: --" TextColor="White" FontSize="16" />
                     </VerticalStackLayout>
                 </Border>
 
-                <Button x:Name="BtnActualizarMovimientos" Text="Actualizar movimientos" Clicked="ActualizarMovimientos_Clicked" BackgroundColor="{StaticResource Navy}" TextColor="White" FontAttributes="Bold" CornerRadius="10" HeightRequest="48" />
+                <Button x:Name="BtnActualizarMovimientos" Text="Actualizar movimientos" Clicked="ActualizarMovimientos_Clicked" />
 
                 <VerticalStackLayout x:Name="ContenedorMovimientos" Spacing="8" />
 
-                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" BackgroundColor="#EAF3F4" TextColor="{StaticResource Navy}" FontAttributes="Bold" CornerRadius="10" Margin="0,10,0,0" />
+                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,10,0,0" />
             </VerticalStackLayout>
 
             <!-- ========================================== -->
             <!-- 5. PANEL DE REGISTRAR DEPÓSITO             -->
             <!-- ========================================== -->
             <VerticalStackLayout x:Name="PanelDeposito" IsVisible="False" Spacing="12">
-                <Border BackgroundColor="#0F766E" StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="16">
+                <Border BackgroundColor="{StaticResource Acento}" StrokeThickness="0" StrokeShape="RoundRectangle 18" Padding="18,16">
                     <VerticalStackLayout Spacing="4">
-                        <Label Text="CUENTA DESTINO" TextColor="#CCFBF1" FontSize="11" FontAttributes="Bold" CharacterSpacing="1" />
-                        <Label x:Name="BannerDepositoNumero" Text="Cuenta -- · --" TextColor="White" FontSize="18" FontAttributes="Bold" />
+                        <Label Text="CUENTA DESTINO" TextColor="#E7DBFF" FontSize="11" FontAttributes="Bold" CharacterSpacing="1" />
+                        <Label x:Name="BannerDepositoNumero" Text="Cuenta -- · --" TextColor="White" FontSize="19" FontAttributes="Bold" />
                         <Label x:Name="BannerDepositoSaldo" Text="Saldo disponible: --" TextColor="White" FontSize="16" />
                     </VerticalStackLayout>
                 </Border>
 
-                <Label x:Name="LabelImporteDeposito" Text="Importe a depositar" TextColor="{StaticResource Texto}" FontSize="13" FontAttributes="Bold" />
-                <Entry x:Name="ImporteDeposito" Placeholder="0.00" Keyboard="Numeric" />
+                <Border Style="{StaticResource Tarjeta}">
+                    <VerticalStackLayout Spacing="4">
+                        <Label x:Name="LabelImporteDeposito" Text="Importe a depositar" Style="{StaticResource EtiquetaCampo}" />
+                        <Entry x:Name="ImporteDeposito" Placeholder="0.00" Keyboard="Numeric" />
+                        <Button x:Name="BtnDepositar" Text="Registrar depósito" Clicked="Depositar_Clicked" Margin="0,6,0,0" />
+                        <Label x:Name="MensajeDeposito" TextColor="{StaticResource Texto}" LineBreakMode="WordWrap" FontSize="13" Margin="0,6,0,0" />
+                    </VerticalStackLayout>
+                </Border>
 
-                <Button x:Name="BtnDepositar" Text="Registrar depósito" Clicked="Depositar_Clicked" BackgroundColor="{StaticResource Teal}" TextColor="White" FontAttributes="Bold" CornerRadius="12" HeightRequest="52" />
-                <Label x:Name="MensajeDeposito" TextColor="{StaticResource Texto}" LineBreakMode="WordWrap" FontSize="13" />
-
-                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" BackgroundColor="#EAF3F4" TextColor="{StaticResource Navy}" FontAttributes="Bold" CornerRadius="10" Margin="0,10,0,0" />
+                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,10,0,0" />
             </VerticalStackLayout>
 
             <!-- ========================================== -->
             <!-- 6. PANEL DE REGISTRAR RETIRO               -->
             <!-- ========================================== -->
             <VerticalStackLayout x:Name="PanelRetiro" IsVisible="False" Spacing="12">
-                <Border BackgroundColor="#0F766E" StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="16">
+                <Border BackgroundColor="{StaticResource Acento}" StrokeThickness="0" StrokeShape="RoundRectangle 18" Padding="18,16">
                     <VerticalStackLayout Spacing="4">
-                        <Label Text="CUENTA DE DÉBITO" TextColor="#CCFBF1" FontSize="11" FontAttributes="Bold" CharacterSpacing="1" />
-                        <Label x:Name="BannerRetiroNumero" Text="Cuenta -- · --" TextColor="White" FontSize="18" FontAttributes="Bold" />
+                        <Label Text="CUENTA DE DÉBITO" TextColor="#E7DBFF" FontSize="11" FontAttributes="Bold" CharacterSpacing="1" />
+                        <Label x:Name="BannerRetiroNumero" Text="Cuenta -- · --" TextColor="White" FontSize="19" FontAttributes="Bold" />
                         <Label x:Name="BannerRetiroSaldo" Text="Saldo disponible: --" TextColor="White" FontSize="16" />
                     </VerticalStackLayout>
                 </Border>
 
-                <Label x:Name="LabelImporteRetiro" Text="Importe a retirar" TextColor="{StaticResource Texto}" FontSize="13" FontAttributes="Bold" />
-                <Entry x:Name="ImporteRetiro" Placeholder="0.00" Keyboard="Numeric" />
+                <Border Style="{StaticResource Tarjeta}">
+                    <VerticalStackLayout Spacing="4">
+                        <Label x:Name="LabelImporteRetiro" Text="Importe a retirar" Style="{StaticResource EtiquetaCampo}" />
+                        <Entry x:Name="ImporteRetiro" Placeholder="0.00" Keyboard="Numeric" />
+                        <Button x:Name="BtnRetirar" Text="Registrar retiro" Clicked="Retirar_Clicked" Margin="0,6,0,0" />
+                        <Label x:Name="MensajeRetiro" TextColor="{StaticResource Texto}" LineBreakMode="WordWrap" FontSize="13" Margin="0,6,0,0" />
+                    </VerticalStackLayout>
+                </Border>
 
-                <Button x:Name="BtnRetirar" Text="Registrar retiro" Clicked="Retirar_Clicked" BackgroundColor="{StaticResource Navy}" TextColor="White" FontAttributes="Bold" CornerRadius="12" HeightRequest="52" />
-                <Label x:Name="MensajeRetiro" TextColor="{StaticResource Texto}" LineBreakMode="WordWrap" FontSize="13" />
-
-                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" BackgroundColor="#EAF3F4" TextColor="{StaticResource Navy}" FontAttributes="Bold" CornerRadius="10" Margin="0,10,0,0" />
+                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,10,0,0" />
             </VerticalStackLayout>
 
             <!-- ========================================== -->
             <!-- 7. PANEL DE TRANSFERIR                     -->
             <!-- ========================================== -->
             <VerticalStackLayout x:Name="PanelTransferencia" IsVisible="False" Spacing="12">
-                <Border BackgroundColor="#0F766E" StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="16">
+                <Border BackgroundColor="{StaticResource Acento}" StrokeThickness="0" StrokeShape="RoundRectangle 18" Padding="18,16">
                     <VerticalStackLayout Spacing="4">
-                        <Label Text="CUENTA ORIGEN" TextColor="#CCFBF1" FontSize="11" FontAttributes="Bold" CharacterSpacing="1" />
-                        <Label x:Name="BannerTransferenciaNumero" Text="Cuenta -- · --" TextColor="White" FontSize="18" FontAttributes="Bold" />
+                        <Label Text="CUENTA ORIGEN" TextColor="#E7DBFF" FontSize="11" FontAttributes="Bold" CharacterSpacing="1" />
+                        <Label x:Name="BannerTransferenciaNumero" Text="Cuenta -- · --" TextColor="White" FontSize="19" FontAttributes="Bold" />
                         <Label x:Name="BannerTransferenciaSaldo" Text="Saldo disponible: --" TextColor="White" FontSize="16" />
                     </VerticalStackLayout>
                 </Border>
 
-                <Label x:Name="LabelDestinoCompatibilidad" Text="Cuenta destino (únicamente divisa compatible)" TextColor="{StaticResource Texto}" FontSize="13" FontAttributes="Bold" />
-                <Picker x:Name="PickerDestinoCompatible" Title="Seleccionar cuenta destino" ItemDisplayBinding="{Binding Etiqueta}" BackgroundColor="White" TextColor="{StaticResource Texto}" />
-                <Label x:Name="AvisoNoCuentasCompatibles" Text="No hay otras cuentas en la misma moneda disponibles para transferir." TextColor="#A33445" FontSize="12" IsVisible="False" />
+                <Border Style="{StaticResource Tarjeta}">
+                    <VerticalStackLayout Spacing="4">
+                        <Label x:Name="LabelDestinoCompatibilidad" Text="Cuenta destino (únicamente divisa compatible)" Style="{StaticResource EtiquetaCampo}" />
+                        <Picker x:Name="PickerDestinoCompatible" Title="Seleccionar cuenta destino" ItemDisplayBinding="{Binding Etiqueta}" />
+                        <Label x:Name="AvisoNoCuentasCompatibles" Text="No hay otras cuentas en la misma moneda disponibles para transferir." TextColor="{StaticResource Peligro}" FontSize="12" IsVisible="False" />
 
-                <Label x:Name="LabelImporteTransferencia" Text="Importe a transferir" TextColor="{StaticResource Texto}" FontSize="13" FontAttributes="Bold" />
-                <Entry x:Name="ImporteTransferencia" Placeholder="0.00" Keyboard="Numeric" />
+                        <Label x:Name="LabelImporteTransferencia" Text="Importe a transferir" Style="{StaticResource EtiquetaCampo}" Margin="0,8,0,0" />
+                        <Entry x:Name="ImporteTransferencia" Placeholder="0.00" Keyboard="Numeric" />
 
-                <Button x:Name="BtnTransferir" Text="Transferir" Clicked="Transferir_Clicked" BackgroundColor="{StaticResource Teal}" TextColor="White" FontAttributes="Bold" CornerRadius="12" HeightRequest="52" />
-                <Label x:Name="MensajeTransferencia" TextColor="{StaticResource Texto}" LineBreakMode="WordWrap" FontSize="13" />
+                        <Button x:Name="BtnTransferir" Text="Transferir" Clicked="Transferir_Clicked" Margin="0,6,0,0" />
+                        <Label x:Name="MensajeTransferencia" TextColor="{StaticResource Texto}" LineBreakMode="WordWrap" FontSize="13" Margin="0,6,0,0" />
+                    </VerticalStackLayout>
+                </Border>
 
-                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" BackgroundColor="#EAF3F4" TextColor="{StaticResource Navy}" FontAttributes="Bold" CornerRadius="10" Margin="0,10,0,0" />
+                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,10,0,0" />
             </VerticalStackLayout>
 
             <!-- 8. PANEL DE CONVERSIÓN MONETARIA -->
             <VerticalStackLayout x:Name="PanelConversion" IsVisible="False" Spacing="12">
-                <Label Text="Moneda origen" TextColor="{StaticResource Texto}" FontSize="13" FontAttributes="Bold" />
-                <Picker x:Name="PickerMonedaOrigen" />
-                <Label Text="Moneda destino" TextColor="{StaticResource Texto}" FontSize="13" FontAttributes="Bold" />
-                <Picker x:Name="PickerMonedaDestino" />
-                <Label Text="Monto a convertir" TextColor="{StaticResource Texto}" FontSize="13" FontAttributes="Bold" />
-                <Entry x:Name="MontoConversion" Placeholder="100.00" Keyboard="Numeric" Text="100.00" />
-                <Button Text="Convertir divisa" Clicked="Convertir_Clicked" BackgroundColor="{StaticResource Teal}" TextColor="White" FontAttributes="Bold" CornerRadius="12" HeightRequest="52" />
-                <Label x:Name="MensajeConversion" TextColor="{StaticResource Texto}" LineBreakMode="WordWrap" FontSize="13" />
-                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" BackgroundColor="#EAF3F4" TextColor="{StaticResource Navy}" FontAttributes="Bold" CornerRadius="10" Margin="0,8,0,0" />
+                <Border Style="{StaticResource Tarjeta}">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Moneda origen" Style="{StaticResource EtiquetaCampo}" />
+                        <Picker x:Name="PickerMonedaOrigen" />
+                        <Label Text="Moneda destino" Style="{StaticResource EtiquetaCampo}" />
+                        <Picker x:Name="PickerMonedaDestino" />
+                        <Label Text="Monto a convertir" Style="{StaticResource EtiquetaCampo}" />
+                        <Entry x:Name="MontoConversion" Placeholder="100.00" Keyboard="Numeric" Text="100.00" />
+                        <Button Text="Convertir divisa" Clicked="Convertir_Clicked" Margin="0,6,0,0" />
+                        <Label x:Name="MensajeConversion" TextColor="{StaticResource Texto}" LineBreakMode="WordWrap" FontSize="13" Margin="0,6,0,0" />
+                    </VerticalStackLayout>
+                </Border>
+                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,8,0,0" />
             </VerticalStackLayout>
 
             <!-- 9. PANEL DE PAGOS QR -->
             <VerticalStackLayout x:Name="PanelPagosQr" IsVisible="False" Spacing="12">
-                <Image x:Name="ImagenQrComercio" WidthRequest="180" HeightRequest="180" HorizontalOptions="Center" />
-                <Label Text="Token QR del comercio" TextColor="{StaticResource Texto}" FontSize="13" FontAttributes="Bold" />
-                <Entry x:Name="TokenQrEntry" Placeholder="Token QR" />
-                <Label Text="Importe a pagar" TextColor="{StaticResource Texto}" FontSize="13" FontAttributes="Bold" />
-                <Entry x:Name="ImporteQrEntry" Placeholder="25.00" Keyboard="Numeric" Text="25.00" />
-                <Button Text="Confirmar pago QR" Clicked="PagarQr_Clicked" BackgroundColor="{StaticResource Teal}" TextColor="White" FontAttributes="Bold" CornerRadius="12" HeightRequest="52" />
-                <Label x:Name="MensajePagosQr" TextColor="{StaticResource Texto}" LineBreakMode="WordWrap" FontSize="13" />
-                <VerticalStackLayout x:Name="ContenedorPagosQr" Spacing="6" />
-                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" BackgroundColor="#EAF3F4" TextColor="{StaticResource Navy}" FontAttributes="Bold" CornerRadius="10" Margin="0,8,0,0" />
+                <Border Style="{StaticResource Tarjeta}">
+                    <VerticalStackLayout Spacing="4">
+                        <Image x:Name="ImagenQrComercio" WidthRequest="180" HeightRequest="180" HorizontalOptions="Center" />
+                        <Label Text="Token QR del comercio" Style="{StaticResource EtiquetaCampo}" />
+                        <Entry x:Name="TokenQrEntry" Placeholder="Token QR" />
+                        <Label Text="Importe a pagar" Style="{StaticResource EtiquetaCampo}" />
+                        <Entry x:Name="ImporteQrEntry" Placeholder="25.00" Keyboard="Numeric" Text="25.00" />
+                        <Button Text="Confirmar pago QR" Clicked="PagarQr_Clicked" Margin="0,6,0,0" />
+                        <Label x:Name="MensajePagosQr" TextColor="{StaticResource Texto}" LineBreakMode="WordWrap" FontSize="13" Margin="0,6,0,0" />
+                        <VerticalStackLayout x:Name="ContenedorPagosQr" Spacing="6" />
+                    </VerticalStackLayout>
+                </Border>
+                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,8,0,0" />
             </VerticalStackLayout>
 
             <!-- 10. PANEL DE AGENCIAS Y RUTAS -->
             <VerticalStackLayout x:Name="PanelAgencias" IsVisible="False" Spacing="10">
                 <VerticalStackLayout x:Name="ContenedorAgencias" Spacing="8" />
-                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" BackgroundColor="#EAF3F4" TextColor="{StaticResource Navy}" FontAttributes="Bold" CornerRadius="10" Margin="0,8,0,0" />
+                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,8,0,0" />
             </VerticalStackLayout>
 
             <!-- MENSAJE GLOBAL DE ERROR O ESTADO -->
-            <Label x:Name="MensajeGlobal" TextColor="#A33445" LineBreakMode="WordWrap" FontSize="13" HorizontalTextAlignment="Center" Margin="0,4,0,0" />
+            <Label x:Name="MensajeGlobal" TextColor="{StaticResource Peligro}" LineBreakMode="WordWrap" FontSize="13" HorizontalTextAlignment="Center" Margin="0,4,0,0" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

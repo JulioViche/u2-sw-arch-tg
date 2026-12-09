@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using EurekaBank.Cliente.Controladores;
 using EurekaBank.Cliente.Modelos;
 
@@ -6,9 +7,30 @@ namespace EurekaBank.ClienteConsola.Vistas;
 
 public sealed class MenuPrincipal(EurekaBankController controlador)
 {
+    private const string Reset = "\u001b[0m";
+    private const string Morado = "\u001b[38;5;99m";
+    private const string MoradoClaro = "\u001b[38;5;141m";
+    private const string Tenue = "\u001b[38;5;245m";
+    private const string Blanco = "\u001b[97m";
+    private const string Verde = "\u001b[38;5;71m";
+    private const string Rojo = "\u001b[38;5;167m";
+    private const string Amarillo = "\u001b[38;5;179m";
+    private const int AnchoCaja = 50;
+    private static readonly Regex CodigosAnsi = new("\u001b\\[[0-9;]*m", RegexOptions.Compiled);
+
+    private static string Borde(string extremoIzquierdo, string extremoDerecho, char relleno) =>
+        $"  {Morado}{extremoIzquierdo}{new string(relleno, AnchoCaja)}{extremoDerecho}{Reset}";
+
+    private static string Fila(string contenido)
+    {
+        var visible = CodigosAnsi.Replace(contenido, string.Empty);
+        var relleno = Math.Max(0, AnchoCaja - visible.Length);
+        return $"  {Morado}│{Reset}{contenido}{new string(' ', relleno)}{Morado}│{Reset}";
+    }
+
     public async Task EjecutarAsync()
     {
-        Console.WriteLine("EurekaBank | Cliente de consola");
+        Banner();
         while (true)
         {
             if (!controlador.SesionActiva && !await IniciarSesionAsync())
@@ -18,25 +40,25 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
 
             if (controlador.Cuentas.Count == 0)
             {
-                Console.WriteLine("No tiene cuentas activas asignadas.");
+                Console.WriteLine($"{Amarillo}No tiene cuentas activas asignadas.{Reset}");
                 await controlador.CerrarSesionAsync();
                 continue;
             }
 
-            Console.WriteLine("\n==================================================");
-            Console.WriteLine($"  EUREKABANK  |  Sesión: {controlador.UsuarioActivo}");
-            Console.WriteLine("  SELECCIÓN DE CUENTA PARA OPERAR");
-            Console.WriteLine("==================================================");
+            Console.WriteLine();
+            Console.WriteLine(Borde("╭", "╮", '─'));
+            Console.WriteLine(Fila($" {Blanco}EUREKABANK{Reset} {Tenue}·{Reset} {MoradoClaro}Selección de cuenta{Reset}"));
+            Console.WriteLine(Fila($" {Tenue}Sesión:{Reset} {Blanco}{controlador.UsuarioActivo}{Reset}"));
+            Console.WriteLine(Borde("╰", "╯", '─'));
             for (var i = 0; i < controlador.Cuentas.Count; i++)
             {
                 var c = controlador.Cuentas[i];
-                Console.WriteLine($"  [{i + 1}] {c.Etiqueta}");
+                Console.WriteLine($"  {MoradoClaro}[{i + 1}]{Reset} {c.Etiqueta}");
             }
-            Console.WriteLine("──────────────────────────────────────────────────");
-            Console.WriteLine($"  [1-{controlador.Cuentas.Count}] Seleccionar cuenta activa");
-            Console.WriteLine("  [C]   Cerrar sesión");
-            Console.WriteLine("  [0]   Salir");
-            Console.Write("Opción: ");
+            Console.WriteLine($"{Tenue}  ──────────────────────────────────────────────────{Reset}");
+            Console.WriteLine($"  {MoradoClaro}[C]{Reset}   Cerrar sesión");
+            Console.WriteLine($"  {MoradoClaro}[0]{Reset}   Salir");
+            Console.Write($"{Morado}Opción:{Reset} ");
 
             var entrada = Console.ReadLine()?.Trim();
             if (string.IsNullOrEmpty(entrada) || entrada == "0")
@@ -47,13 +69,13 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
             if (entrada.Equals("c", StringComparison.OrdinalIgnoreCase))
             {
                 await controlador.CerrarSesionAsync();
-                Console.WriteLine("Sesión cerrada.");
+                Console.WriteLine($"{Tenue}Sesión cerrada.{Reset}");
                 continue;
             }
 
             if (!int.TryParse(entrada, out var indice) || indice < 1 || indice > controlador.Cuentas.Count)
             {
-                Console.WriteLine("Seleccione una opción válida.");
+                Console.WriteLine($"{Amarillo}Seleccione una opción válida.{Reset}");
                 continue;
             }
 
@@ -69,24 +91,27 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
             var cuentaActiva = controlador.Cuentas.FirstOrDefault(c => c.Numero == numeroCuenta);
             if (cuentaActiva is null)
             {
-                Console.WriteLine("La cuenta seleccionada ya no se encuentra disponible.");
+                Console.WriteLine($"{Amarillo}La cuenta seleccionada ya no se encuentra disponible.{Reset}");
                 break;
             }
 
-            Console.WriteLine("\n==================================================");
-            Console.WriteLine($"  CUENTA ACTIVA: {cuentaActiva.Numero} ({cuentaActiva.NombreMoneda} - Saldo: {cuentaActiva.Simbolo} {cuentaActiva.SaldoFormateado})");
-            Console.WriteLine("==================================================");
-            Console.WriteLine("  1. Consultar movimientos");
-            Console.WriteLine("  2. Registrar depósito");
-            Console.WriteLine("  3. Registrar retiro");
-            Console.WriteLine("  4. Transferir entre cuentas");
-            Console.WriteLine("  5. Cambiar cuenta");
-            Console.WriteLine("  6. Conversión monetaria (Frankfurter API)");
-            Console.WriteLine("  7. Pagos con código QR");
-            Console.WriteLine("  8. Localizador de agencias");
-            Console.WriteLine("  9. Cerrar sesión");
-            Console.WriteLine("  0. Salir");
-            Console.Write("Opción: ");
+            Console.WriteLine();
+            Console.WriteLine(Borde("╭", "╮", '─'));
+            Console.WriteLine(Fila($" {Blanco}CUENTA ACTIVA{Reset}"));
+            Console.WriteLine(Fila($" {Blanco}{cuentaActiva.Numero}{Reset} {Tenue}·{Reset} {cuentaActiva.NombreMoneda}"));
+            Console.WriteLine(Fila($" {Tenue}Saldo disponible:{Reset} {Verde}{cuentaActiva.Simbolo} {cuentaActiva.SaldoFormateado}{Reset}"));
+            Console.WriteLine(Borde("╰", "╯", '─'));
+            Console.WriteLine($"  {MoradoClaro}1.{Reset} Consultar movimientos");
+            Console.WriteLine($"  {MoradoClaro}2.{Reset} Registrar depósito");
+            Console.WriteLine($"  {MoradoClaro}3.{Reset} Registrar retiro");
+            Console.WriteLine($"  {MoradoClaro}4.{Reset} Transferir entre cuentas");
+            Console.WriteLine($"  {MoradoClaro}5.{Reset} Cambiar cuenta");
+            Console.WriteLine($"  {MoradoClaro}6.{Reset} Conversión monetaria (Frankfurter API)");
+            Console.WriteLine($"  {MoradoClaro}7.{Reset} Pagos con código QR");
+            Console.WriteLine($"  {MoradoClaro}8.{Reset} Localizador de agencias");
+            Console.WriteLine($"  {MoradoClaro}9.{Reset} Cerrar sesión");
+            Console.WriteLine($"  {MoradoClaro}0.{Reset} Salir");
+            Console.Write($"{Morado}Opción:{Reset} ");
 
             var opcion = Console.ReadLine()?.Trim();
             if (opcion == "0")
@@ -105,7 +130,7 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
             if (opcion == "9")
             {
                 await controlador.CerrarSesionAsync();
-                Console.WriteLine("Sesión cerrada.");
+                Console.WriteLine($"{Tenue}Sesión cerrada.{Reset}");
                 break;
             }
 
@@ -133,7 +158,7 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
                     await ListarAgenciasAsync();
                     break;
                 default:
-                    Console.WriteLine("Seleccione una opción válida.");
+                    Console.WriteLine($"{Amarillo}Seleccione una opción válida.{Reset}");
                     break;
             }
         }
@@ -143,24 +168,28 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
     {
         while (true)
         {
-            Console.Write("Usuario (0 para salir): ");
+            Console.WriteLine();
+            Console.WriteLine(Borde("╭", "╮", '─'));
+            Console.WriteLine(Fila($" {Blanco}INICIAR SESIÓN{Reset} {Tenue}· Banca digital EurekaBank{Reset}"));
+            Console.WriteLine(Borde("╰", "╯", '─'));
+            Console.Write($"{Morado}Usuario{Reset} (0 para salir): ");
             var usuario = Console.ReadLine()?.Trim() ?? string.Empty;
             if (usuario == "0") return false;
 
-            Console.Write("Contraseña: ");
+            Console.Write($"{Morado}Contraseña:{Reset} ");
             var contrasena = LeerContrasena();
             try
             {
                 if (await controlador.IniciarSesionAsync(usuario, contrasena))
                 {
-                    Console.WriteLine("Sesión iniciada con éxito.");
+                    Console.WriteLine($"{Verde}Sesión iniciada con éxito.{Reset}");
                     return true;
                 }
-                Console.WriteLine("Credenciales incorrectas o cuenta sin asociación habilitada.");
+                Console.WriteLine($"{Rojo}Credenciales incorrectas o cuenta sin asociación habilitada.{Reset}");
             }
             catch (HttpRequestException)
             {
-                Console.WriteLine("No se pudo contactar la API. Revise EUREKABANK_REST_DOTNET_URL.");
+                Console.WriteLine($"{Rojo}No se pudo contactar la API. Revise EUREKABANK_REST_DOTNET_URL.{Reset}");
             }
         }
     }
@@ -172,11 +201,13 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
             var movimientos = await controlador.ConsultarMovimientosAsync(cuenta.Numero);
             if (movimientos.Count == 0)
             {
-                Console.WriteLine("No hay movimientos registrados para esa cuenta.");
+                Console.WriteLine($"{Tenue}No hay movimientos registrados para esa cuenta.{Reset}");
                 return;
             }
 
-            Console.WriteLine("\n  NÚMERO  FECHA                 TIPO                 ACCIÓN     IMPORTE");
+            Console.WriteLine();
+            Console.WriteLine($"{MoradoClaro}  Movimientos de la cuenta {cuenta.Numero}{Reset}");
+            Console.WriteLine($"  {Tenue}NÚMERO  FECHA                 TIPO                 ACCIÓN     IMPORTE{Reset}");
             foreach (var m in movimientos)
             {
                 Console.WriteLine(
@@ -185,19 +216,19 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
         }
         catch (HttpRequestException)
         {
-            Console.WriteLine("No se pudo consultar la API. Revise la conexión.");
+            Console.WriteLine($"{Rojo}No se pudo consultar la API. Revise la conexión.{Reset}");
         }
-        catch (UnauthorizedAccessException error) { Console.WriteLine(error.Message); }
+        catch (UnauthorizedAccessException error) { Console.WriteLine($"{Rojo}{error.Message}{Reset}"); }
     }
 
     private async Task RegistrarDepositoAsync(CuentaDto cuenta)
     {
-        Console.Write("Importe a depositar: ");
+        Console.Write($"{Morado}Importe a depositar:{Reset} ");
         var texto = Console.ReadLine();
         if (!decimal.TryParse(texto, NumberStyles.Number, CultureInfo.CurrentCulture, out var importe)
             || importe <= 0m || decimal.Round(importe, 2) != importe)
         {
-            Console.WriteLine("Ingrese un importe positivo con hasta dos decimales.");
+            Console.WriteLine($"{Amarillo}Ingrese un importe positivo con hasta dos decimales.{Reset}");
             return;
         }
 
@@ -206,29 +237,29 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
             var exito = await controlador.RegistrarDepositoAsync(cuenta.Numero, importe);
             if (exito)
             {
-                Console.WriteLine("Depósito registrado con éxito.");
+                Console.WriteLine($"{Verde}Depósito registrado con éxito.{Reset}");
                 await RecargarCuentasSeguroAsync();
             }
             else
             {
-                Console.WriteLine("Depósito rechazado. Revise cuenta e importe.");
+                Console.WriteLine($"{Amarillo}Depósito rechazado. Revise cuenta e importe.{Reset}");
             }
         }
         catch (HttpRequestException)
         {
-            Console.WriteLine("No se pudo registrar el depósito. Revise la conexión.");
+            Console.WriteLine($"{Rojo}No se pudo registrar el depósito. Revise la conexión.{Reset}");
         }
-        catch (UnauthorizedAccessException error) { Console.WriteLine(error.Message); }
+        catch (UnauthorizedAccessException error) { Console.WriteLine($"{Rojo}{error.Message}{Reset}"); }
     }
 
     private async Task RegistrarRetiroAsync(CuentaDto cuenta)
     {
-        Console.Write("Importe a retirar: ");
+        Console.Write($"{Morado}Importe a retirar:{Reset} ");
         var texto = Console.ReadLine();
         if (!decimal.TryParse(texto, NumberStyles.Number, CultureInfo.CurrentCulture, out var importe)
             || importe <= 0m || decimal.Round(importe, 2) != importe)
         {
-            Console.WriteLine("Importe inválido. Use formato decimal positivo con hasta 2 decimales.");
+            Console.WriteLine($"{Amarillo}Importe inválido. Use formato decimal positivo con hasta 2 decimales.{Reset}");
             return;
         }
 
@@ -237,19 +268,19 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
             var registrado = await controlador.RegistrarRetiroAsync(cuenta.Numero, importe);
             if (registrado)
             {
-                Console.WriteLine("Retiro registrado exitosamente.");
+                Console.WriteLine($"{Verde}Retiro registrado exitosamente.{Reset}");
                 await RecargarCuentasSeguroAsync();
             }
             else
             {
-                Console.WriteLine("No se pudo registrar el retiro. Verifique saldo suficiente.");
+                Console.WriteLine($"{Amarillo}No se pudo registrar el retiro. Verifique saldo suficiente.{Reset}");
             }
         }
         catch (HttpRequestException)
         {
-            Console.WriteLine("No se pudo contactar la API. Revise la conexión.");
+            Console.WriteLine($"{Rojo}No se pudo contactar la API. Revise la conexión.{Reset}");
         }
-        catch (UnauthorizedAccessException error) { Console.WriteLine(error.Message); }
+        catch (UnauthorizedAccessException error) { Console.WriteLine($"{Rojo}{error.Message}{Reset}"); }
     }
 
     private async Task TransferirAsync(CuentaDto cuentaOrigen)
@@ -260,33 +291,34 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
 
         if (destinosElegibles.Count == 0)
         {
-            Console.WriteLine($"No existen otras cuentas en la misma moneda ({cuentaOrigen.NombreMoneda}) para transferir.");
+            Console.WriteLine($"{Amarillo}No existen otras cuentas en la misma moneda ({cuentaOrigen.NombreMoneda}) para transferir.{Reset}");
             return;
         }
 
-        Console.WriteLine($"\nCuentas de destino disponibles (Misma moneda: {cuentaOrigen.NombreMoneda}):");
+        Console.WriteLine();
+        Console.WriteLine($"{MoradoClaro}  Cuentas de destino disponibles (misma moneda: {cuentaOrigen.NombreMoneda}){Reset}");
         for (var i = 0; i < destinosElegibles.Count; i++)
         {
-            Console.WriteLine($"  [{i + 1}] {destinosElegibles[i].Etiqueta}");
+            Console.WriteLine($"  {MoradoClaro}[{i + 1}]{Reset} {destinosElegibles[i].Etiqueta}");
         }
 
-        Console.Write($"Seleccione cuenta de destino [1-{destinosElegibles.Count}] (o Enter para cancelar): ");
+        Console.Write($"{Morado}Seleccione cuenta de destino [1-{destinosElegibles.Count}]{Reset} (o Enter para cancelar): ");
         var selDestinoTexto = Console.ReadLine()?.Trim();
         if (string.IsNullOrEmpty(selDestinoTexto)) return;
 
         if (!int.TryParse(selDestinoTexto, out var selDestino) || selDestino < 1 || selDestino > destinosElegibles.Count)
         {
-            Console.WriteLine("Selección de destino inválida.");
+            Console.WriteLine($"{Amarillo}Selección de destino inválida.{Reset}");
             return;
         }
 
         var destinoSeleccionado = destinosElegibles[selDestino - 1].Numero;
 
-        Console.Write("Importe a transferir: ");
+        Console.Write($"{Morado}Importe a transferir:{Reset} ");
         if (!decimal.TryParse(Console.ReadLine(), NumberStyles.Number, CultureInfo.CurrentCulture, out var importe)
             || importe <= 0m || decimal.Round(importe, 2) != importe)
         {
-            Console.WriteLine("Ingrese un importe positivo con hasta dos decimales.");
+            Console.WriteLine($"{Amarillo}Ingrese un importe positivo con hasta dos decimales.{Reset}");
             return;
         }
 
@@ -295,40 +327,40 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
             var resultado = await controlador.TransferirAsync(cuentaOrigen.Numero, destinoSeleccionado, importe, Guid.NewGuid());
             if (resultado)
             {
-                Console.WriteLine("Transferencia registrada: débito y crédito confirmados.");
+                Console.WriteLine($"{Verde}Transferencia registrada: débito y crédito confirmados.{Reset}");
                 await RecargarCuentasSeguroAsync();
             }
             else
             {
-                Console.WriteLine("Transferencia rechazada. Revise cuentas, moneda, saldo e importe.");
+                Console.WriteLine($"{Amarillo}Transferencia rechazada. Revise cuentas, moneda, saldo e importe.{Reset}");
             }
         }
         catch (HttpRequestException)
         {
-            Console.WriteLine("No se confirmó el resultado. Reintente con la misma clave de operación.");
+            Console.WriteLine($"{Rojo}No se confirmó el resultado. Reintente con la misma clave de operación.{Reset}");
         }
-        catch (UnauthorizedAccessException error) { Console.WriteLine(error.Message); }
+        catch (UnauthorizedAccessException error) { Console.WriteLine($"{Rojo}{error.Message}{Reset}"); }
     }
 
     private async Task ConvertirMonedaAsync()
     {
         try
         {
-            Console.Write("Moneda origen (ej. USD): ");
+            Console.Write($"{Morado}Moneda origen{Reset} (ej. USD): ");
             var orig = Console.ReadLine()?.Trim() ?? "USD";
-            Console.Write("Moneda destino (ej. EUR): ");
+            Console.Write($"{Morado}Moneda destino{Reset} (ej. EUR): ");
             var dest = Console.ReadLine()?.Trim() ?? "EUR";
-            Console.Write("Monto: ");
+            Console.Write($"{Morado}Monto:{Reset} ");
             if (!decimal.TryParse(Console.ReadLine(), NumberStyles.Number, CultureInfo.InvariantCulture, out var monto))
             {
-                Console.WriteLine("Monto inválido.");
+                Console.WriteLine($"{Amarillo}Monto inválido.{Reset}");
                 return;
             }
             var tc = await controlador.ConvertirMonedaAsync(orig, dest, monto);
-            Console.WriteLine($"  Tasa ({tc.Fecha}): 1 {tc.Origen} = {tc.Tasa} {tc.Destino}");
-            Console.WriteLine($"  Resultado: {tc.MontoOriginal:N2} {tc.Origen} = {tc.MontoConvertido:N2} {tc.Destino}");
+            Console.WriteLine($"  {Tenue}Tasa ({tc.Fecha}): 1 {tc.Origen} = {tc.Tasa} {tc.Destino}{Reset}");
+            Console.WriteLine($"  {Verde}Resultado: {tc.MontoOriginal:N2} {tc.Origen} = {tc.MontoConvertido:N2} {tc.Destino}{Reset}");
         }
-        catch (Exception ex) { Console.WriteLine($"Error en conversión: {ex.Message}"); }
+        catch (Exception ex) { Console.WriteLine($"{Rojo}Error en conversión: {ex.Message}{Reset}"); }
     }
 
     private async Task MenuPagosQrAsync(CuentaDto cuenta)
@@ -336,46 +368,47 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
         try
         {
             var comercios = await controlador.ListarEstablecimientosAsync();
-            Console.WriteLine("\n  --- Establecimientos afiliados QR ---");
+            Console.WriteLine();
+            Console.WriteLine($"{MoradoClaro}  Establecimientos afiliados QR{Reset}");
             foreach (var c in comercios)
-                Console.WriteLine($"  [{c.IdEstablecimiento}] {c.Nombre} | Token QR: {c.TokenQr}");
-            Console.WriteLine("  1) Pagar con QR   2) Historial QR   3) Anular pago QR   0) Volver");
-            Console.Write("Opción QR: ");
+                Console.WriteLine($"  {Tenue}[{c.IdEstablecimiento}]{Reset} {c.Nombre} {Tenue}| Token QR:{Reset} {c.TokenQr}");
+            Console.WriteLine($"  {MoradoClaro}1){Reset} Pagar con QR   {MoradoClaro}2){Reset} Historial QR   {MoradoClaro}3){Reset} Anular pago QR   {MoradoClaro}0){Reset} Volver");
+            Console.Write($"{Morado}Opción QR:{Reset} ");
             var op = Console.ReadLine()?.Trim();
             if (op == "1")
             {
-                Console.Write("Token QR: ");
+                Console.Write($"{Morado}Token QR:{Reset} ");
                 var tok = Console.ReadLine()?.Trim() ?? "";
-                Console.Write("Importe: ");
+                Console.Write($"{Morado}Importe:{Reset} ");
                 if (!decimal.TryParse(Console.ReadLine(), NumberStyles.Number, CultureInfo.InvariantCulture, out var imp))
                 {
-                    Console.WriteLine("Importe inválido.");
+                    Console.WriteLine($"{Amarillo}Importe inválido.{Reset}");
                     return;
                 }
                 var pago = await controlador.PagarConQrAsync(cuenta.Numero, tok, imp);
-                Console.WriteLine($"  Pago QR confirmado [{pago.Referencia}] a {pago.Establecimiento} por {pago.Importe:N2} {pago.Moneda}");
+                Console.WriteLine($"  {Verde}Pago QR confirmado [{pago.Referencia}] a {pago.Establecimiento} por {pago.Importe:N2} {pago.Moneda}{Reset}");
                 await RecargarCuentasSeguroAsync();
             }
             else if (op == "2")
             {
                 var pagos = await controlador.ListarPagosQrAsync();
                 foreach (var p in pagos)
-                    Console.WriteLine($"  {p.Referencia} | {p.Establecimiento} | {p.Importe:N2} {p.Moneda} | {p.Estado} | {p.Fecha}");
-                if (pagos.Count == 0) Console.WriteLine("  Sin pagos QR registrados.");
+                    Console.WriteLine($"  {p.Referencia} {Tenue}|{Reset} {p.Establecimiento} {Tenue}|{Reset} {p.Importe:N2} {p.Moneda} {Tenue}|{Reset} {p.Estado} {Tenue}|{Reset} {p.Fecha}");
+                if (pagos.Count == 0) Console.WriteLine($"  {Tenue}Sin pagos QR registrados.{Reset}");
             }
             else if (op == "3")
             {
-                Console.Write("Referencia a anular: ");
+                Console.Write($"{Morado}Referencia a anular:{Reset} ");
                 var refQr = Console.ReadLine()?.Trim() ?? "";
                 if (await controlador.AnularPagoQrAsync(refQr))
                 {
-                    Console.WriteLine("  Pago QR anulado.");
+                    Console.WriteLine($"  {Verde}Pago QR anulado.{Reset}");
                     await RecargarCuentasSeguroAsync();
                 }
-                else Console.WriteLine("  No se pudo anular el pago QR.");
+                else Console.WriteLine($"  {Amarillo}No se pudo anular el pago QR.{Reset}");
             }
         }
-        catch (Exception ex) { Console.WriteLine($"Error en módulo QR: {ex.Message}"); }
+        catch (Exception ex) { Console.WriteLine($"{Rojo}Error en módulo QR: {ex.Message}{Reset}"); }
     }
 
     private async Task ListarAgenciasAsync()
@@ -383,11 +416,12 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
         try
         {
             var agencias = await controlador.ListarAgenciasAsync();
-            Console.WriteLine("\n  --- Agencias EurekaBank Activas ---");
+            Console.WriteLine();
+            Console.WriteLine($"{MoradoClaro}  Agencias EurekaBank activas{Reset}");
             foreach (var a in agencias)
-                Console.WriteLine($"  [{a.Codigo}] {a.Nombre} ({a.Ciudad}) - {a.Direccion} | Horario: {a.Horario} | Coords: {a.Latitud}, {a.Longitud}");
+                Console.WriteLine($"  {MoradoClaro}[{a.Codigo}]{Reset} {a.Nombre} {Tenue}({a.Ciudad}){Reset} - {a.Direccion} {Tenue}| Horario:{Reset} {a.Horario} {Tenue}| Coords:{Reset} {a.Latitud}, {a.Longitud}");
         }
-        catch (Exception ex) { Console.WriteLine($"Error al consultar agencias: {ex.Message}"); }
+        catch (Exception ex) { Console.WriteLine($"{Rojo}Error al consultar agencias: {ex.Message}{Reset}"); }
     }
 
     private async Task RecargarCuentasSeguroAsync()
@@ -413,5 +447,14 @@ public sealed class MenuPrincipal(EurekaBankController controlador)
         }
         Console.WriteLine();
         return new string(caracteres.ToArray());
+    }
+
+    private static void Banner()
+    {
+        Console.WriteLine();
+        Console.WriteLine(Borde("╭", "╮", '─'));
+        Console.WriteLine(Fila($" {Blanco}EUREKABANK{Reset} {Tenue}· Banca digital{Reset}"));
+        Console.WriteLine(Fila($" {Tenue}Cliente de consola · REST · .NET{Reset}"));
+        Console.WriteLine(Borde("╰", "╯", '─'));
     }
 }

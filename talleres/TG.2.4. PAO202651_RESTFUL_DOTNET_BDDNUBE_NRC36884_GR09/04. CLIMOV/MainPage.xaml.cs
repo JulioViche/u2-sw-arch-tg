@@ -111,7 +111,7 @@ public partial class MainPage : ContentPage
             var border = new Border
             {
                 BackgroundColor = Color.FromArgb("#FFFFFF"),
-                Stroke = Color.FromArgb("#D9E4EC"),
+                Stroke = Color.FromArgb("#E7E0EF"),
                 StrokeThickness = 1,
                 StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(14) },
                 Padding = new Thickness(16, 14),
@@ -133,7 +133,7 @@ public partial class MainPage : ContentPage
             var lblNum = new Label
             {
                 Text = $"Cuenta {cuentaCapturada.Numero}",
-                TextColor = Color.FromArgb("#17324D"),
+                TextColor = Color.FromArgb("#211933"),
                 FontAttributes = FontAttributes.Bold,
                 FontSize = 16,
                 VerticalOptions = LayoutOptions.Center
@@ -143,8 +143,8 @@ public partial class MainPage : ContentPage
 
             var badgeBorder = new Border
             {
-                BackgroundColor = Color.FromArgb("#F0FDFA"),
-                Stroke = Color.FromArgb("#99F6E4"),
+                BackgroundColor = Color.FromArgb("#F0E9FF"),
+                Stroke = Color.FromArgb("#DCCDF7"),
                 StrokeThickness = 1,
                 StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(8) },
                 Padding = new Thickness(8, 2),
@@ -153,7 +153,7 @@ public partial class MainPage : ContentPage
             badgeBorder.Content = new Label
             {
                 Text = cuentaCapturada.NombreMoneda.ToUpperInvariant(),
-                TextColor = Color.FromArgb("#0F766E"),
+                TextColor = Color.FromArgb("#5C35B2"),
                 FontSize = 11,
                 FontAttributes = FontAttributes.Bold
             };
@@ -165,7 +165,7 @@ public partial class MainPage : ContentPage
             var lblSaldo = new Label
             {
                 Text = $"Saldo: {cuentaCapturada.Simbolo} {cuentaCapturada.SaldoFormateado}",
-                TextColor = Color.FromArgb("#143B60"),
+                TextColor = Color.FromArgb("#5C35B2"),
                 FontSize = 18,
                 FontAttributes = FontAttributes.Bold,
                 Margin = new Thickness(0, 4, 0, 2)
@@ -176,7 +176,7 @@ public partial class MainPage : ContentPage
             var lblLink = new Label
             {
                 Text = "Toca para operar  ›",
-                TextColor = Color.FromArgb("#087F7B"),
+                TextColor = Color.FromArgb("#5C35B2"),
                 FontSize = 13
             };
             stack.Children.Add(lblLink);
@@ -273,7 +273,7 @@ public partial class MainPage : ContentPage
                 ContenedorMovimientos.Children.Add(new Label
                 {
                     Text = "No hay movimientos registrados para esta cuenta.",
-                    TextColor = Color.FromArgb("#667B8E"),
+                    TextColor = Color.FromArgb("#655D74"),
                     FontSize = 14,
                     Margin = new Thickness(4, 8)
                 });
@@ -286,7 +286,7 @@ public partial class MainPage : ContentPage
                     var card = new Border
                     {
                         BackgroundColor = Color.FromArgb("#FFFFFF"),
-                        Stroke = Color.FromArgb("#D9E4EC"),
+                        Stroke = Color.FromArgb("#E7E0EF"),
                         StrokeThickness = 1,
                         StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(12) },
                         Padding = new Thickness(16, 12),
@@ -308,7 +308,7 @@ public partial class MainPage : ContentPage
                     var lblTipo = new Label
                     {
                         Text = string.IsNullOrWhiteSpace(m.Tipo) ? "MOVIMIENTO" : m.Tipo.ToUpperInvariant(),
-                        TextColor = Color.FromArgb("#17324D"),
+                        TextColor = Color.FromArgb("#211933"),
                         FontSize = 14,
                         FontAttributes = FontAttributes.Bold,
                         VerticalOptions = LayoutOptions.Center
@@ -316,7 +316,7 @@ public partial class MainPage : ContentPage
                     Grid.SetColumn(lblTipo, 0);
                     f1.Children.Add(lblTipo);
 
-                    var colorMonto = m.EsIngreso ? Color.FromArgb("#0F766E") : Color.FromArgb("#DC2626");
+                    var colorMonto = m.EsIngreso ? Color.FromArgb("#5C35B2") : Color.FromArgb("#DC2626");
                     var lblMonto = new Label
                     {
                         Text = $"{m.Signo}{simbolo} {m.ImporteFormateado}",
@@ -342,7 +342,7 @@ public partial class MainPage : ContentPage
                     var lblDetalle = new Label
                     {
                         Text = $"{m.FechaFormateada}  ·  Mov. #{m.Numero}",
-                        TextColor = Color.FromArgb("#667B8E"),
+                        TextColor = Color.FromArgb("#655D74"),
                         FontSize = 12,
                         VerticalOptions = LayoutOptions.Center
                     };
@@ -351,8 +351,8 @@ public partial class MainPage : ContentPage
 
                     var badgeAccion = new Border
                     {
-                        BackgroundColor = m.EsIngreso ? Color.FromArgb("#F0FDFA") : Color.FromArgb("#FEF2F2"),
-                        Stroke = m.EsIngreso ? Color.FromArgb("#99F6E4") : Color.FromArgb("#FECACA"),
+                        BackgroundColor = m.EsIngreso ? Color.FromArgb("#F0E9FF") : Color.FromArgb("#FEF2F2"),
+                        Stroke = m.EsIngreso ? Color.FromArgb("#DCCDF7") : Color.FromArgb("#FECACA"),
                         StrokeThickness = 1,
                         StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(6) },
                         Padding = new Thickness(8, 2),
@@ -361,7 +361,7 @@ public partial class MainPage : ContentPage
                     badgeAccion.Content = new Label
                     {
                         Text = (m.Accion ?? "").ToUpperInvariant(),
-                        TextColor = m.EsIngreso ? Color.FromArgb("#0F766E") : Color.FromArgb("#B91C1C"),
+                        TextColor = m.EsIngreso ? Color.FromArgb("#5C35B2") : Color.FromArgb("#B91C1C"),
                         FontSize = 11,
                         FontAttributes = FontAttributes.Bold
                     };
@@ -421,7 +421,7 @@ public partial class MainPage : ContentPage
             if (await _controlador.RegistrarDepositoAsync(_cuentaActiva.Numero, monto))
             {
                 await RefrescarSaldosDesdeServidorAsync();
-                MensajeDeposito.TextColor = Color.FromArgb("#0F766E");
+                MensajeDeposito.TextColor = Color.FromArgb("#5C35B2");
                 MensajeDeposito.Text = $"¡Depósito exitoso!\nNuevo saldo disponible: {_cuentaActiva.Simbolo} {_cuentaActiva.SaldoFormateado}";
                 ImporteDeposito.Text = "";
             }
@@ -474,7 +474,7 @@ public partial class MainPage : ContentPage
             if (await _controlador.RegistrarRetiroAsync(_cuentaActiva.Numero, monto))
             {
                 await RefrescarSaldosDesdeServidorAsync();
-                MensajeRetiro.TextColor = Color.FromArgb("#0F766E");
+                MensajeRetiro.TextColor = Color.FromArgb("#5C35B2");
                 MensajeRetiro.Text = $"¡Retiro exitoso!\nNuevo saldo disponible: {_cuentaActiva.Simbolo} {_cuentaActiva.SaldoFormateado}";
                 ImporteRetiro.Text = "";
             }
@@ -557,7 +557,7 @@ public partial class MainPage : ContentPage
             if (await _controlador.TransferirAsync(_cuentaActiva.Numero, destino.Numero, monto))
             {
                 await RefrescarSaldosDesdeServidorAsync();
-                MensajeTransferencia.TextColor = Color.FromArgb("#0F766E");
+                MensajeTransferencia.TextColor = Color.FromArgb("#5C35B2");
                 MensajeTransferencia.Text = $"¡Transferencia exitosa!\nNuevo saldo disponible: {_cuentaActiva.Simbolo} {_cuentaActiva.SaldoFormateado}";
                 ImporteTransferencia.Text = "";
             }
@@ -658,7 +658,7 @@ public partial class MainPage : ContentPage
                 {
                     Text = $"• {p.Referencia} | {p.Establecimiento} | {p.Importe:N2} {p.Moneda} ({p.Estado})",
                     FontSize = 12,
-                    TextColor = Color.FromArgb("#17324D")
+                    TextColor = Color.FromArgb("#211933")
                 });
             }
         }
@@ -694,7 +694,7 @@ public partial class MainPage : ContentPage
                 var btn = new Button
                 {
                     Text = $"{a.Nombre} ({a.Ciudad})\n{a.Direccion} · {a.Horario}",
-                    BackgroundColor = Color.FromArgb("#143B60"),
+                    BackgroundColor = Color.FromArgb("#5C35B2"),
                     TextColor = Colors.White,
                     CornerRadius = 10
                 };
