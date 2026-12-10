@@ -20,6 +20,7 @@ This repository serves as the Unidad 2 workspace and knowledge base based on the
 * 🧠 [**Knowledge Vault (`vault/index.md`)**](./vault/index.md): Interconnected Obsidian-compatible knowledge base containing domain models, stack guides, and architectural decision records.
 * 🤖 [**Agent Guidelines (`AGENTS.md`)**](./AGENTS.md): Operational instructions and behavioral constraints for AI coding assistants.
 * 💻 [**Reference Implementations (`examples/`)**](./examples/): Sanitized, multi-tier reference projects covering both Java and .NET ecosystems.
+* [**Verificación REST en AWS**](./workspace/docs/workflows/eurekabank-rest-bddnube.md): Estado de TG.2.3 y TG.2.4, requisitos de conexión y prueba de lectura.
 
 ---
 
