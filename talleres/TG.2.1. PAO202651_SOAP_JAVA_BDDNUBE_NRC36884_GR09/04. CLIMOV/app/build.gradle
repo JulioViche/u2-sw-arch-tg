@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 
 def endpoint = providers.gradleProperty('eurekabankSoapUrl')
-        .orElse('http://10.0.2.2:8080/WS_EurekaBank_SOAP_JAVA_GR09/WSEureka').get()
+        .orElse('http://10.0.2.2:8080/eurekabank-soap-java-servidor/WSEureka').get()
 
 android {
     namespace 'ec.edu.monster'

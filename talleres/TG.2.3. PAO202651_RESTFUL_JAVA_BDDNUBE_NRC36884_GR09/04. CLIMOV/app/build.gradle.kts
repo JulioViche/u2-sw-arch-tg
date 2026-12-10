@@ -4,7 +4,7 @@ plugins { id("com.android.application") }
 
 val apiBase = providers.gradleProperty("EUREKABANK_REST_URL")
     .orElse(providers.environmentVariable("EUREKABANK_REST_URL"))
-    .orElse("http://10.0.2.2:8080/WS_EurekaBank_REST_JAVA/api/eureka")
+    .orElse("http://10.0.2.2:8080/eurekabank-rest-java-servidor/api/eureka")
     .get().replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
