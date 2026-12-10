@@ -29,7 +29,7 @@ function Invoke-Aws { & aws --profile $perfil --region $region @args; if ($LASTE
 function Stop-Tuneles {
     if (Test-Path $estadoTuneles) {
         # /T cierra también el session-manager-plugin hijo, que es quien ocupa el puerto local.
-        foreach ($id in (Get-Content $estadoTuneles | ConvertFrom-Json)) { taskkill /PID $id /T /F 2>&1 | Out-Null }
+        foreach ($id in (Get-Content $estadoTuneles | ConvertFrom-Json)) { cmd /c "taskkill /PID $id /T /F >nul 2>&1" }  # via cmd: en PowerShell 5.1 el stderr de taskkill aborta con Stop
         Remove-Item $estadoTuneles
     }
     Get-NetTCPConnection -LocalPort 13306, 11433 -State Listen -ErrorAction SilentlyContinue |
@@ -46,6 +46,11 @@ if ($Detener -or $ApagarEc2) {
 }
 
 & aws sts get-caller-identity --profile $perfil *> $null
+if ($LASTEXITCODE -ne 0) {
+    # Sesión vencida del dueño: abre el inicio de sesión en el navegador y reintenta una vez.
+    & aws login --profile $perfil
+    & aws sts get-caller-identity --profile $perfil *> $null
+}
 if ($LASTEXITCODE -ne 0) {
     throw "El perfil '$perfil' no tiene credenciales válidas. Dueño: aws login --profile $perfil. Compañero: aws configure --profile $perfil con la clave recibida."
 }

@@ -69,7 +69,10 @@ Las bases son compartidas: lo que haga un integrante (depósitos, transferencias
 | --- | --- | --- |
 | `jperez`, `mlopez`, `candrade`, `atorres` | `Eureka123!` | Cliente |
 | `admin` | `Admin123!` | Administrador (emite QR en TG.2.3 y TG.2.4) |
-| `MONSTER` | `Monster9` en TG.2.1, `MONSTER` en TG.2.3 | Cliente |
+| `MONSTER` | `MONSTER` | Administrador |
+
+Los cuatro talleres tienen los mismos usuarios, contraseñas, roles y códigos de cliente; el resto de datos
+(saldos, movimientos, pagos QR) puede diferir entre bases.
 
 ## Problemas frecuentes
 
