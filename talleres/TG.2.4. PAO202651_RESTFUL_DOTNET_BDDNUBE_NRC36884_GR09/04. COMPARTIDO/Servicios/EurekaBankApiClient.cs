@@ -35,11 +35,17 @@ public sealed class EurekaBankApiClient(HttpClient httpClient) : IEurekaBankApiC
         for (int i = 0; i < candidatos.Count; i++)
         {
             var cand = candidatos[i];
+            // Solo se pasa al siguiente candidato si no hay servidor escuchando; si responde, su respuesta vale (aunque tarde).
+            if (!await PuertoAbiertoAsync(cand, cancellationToken))
+            {
+                ultimoError = new HttpRequestException($"No se pudo conectar a {cand}.");
+                continue;
+            }
             try
             {
                 var urlCompleta = new Uri(cand, "api/eureka/login");
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                cts.CancelAfter(TimeSpan.FromSeconds(3));
+                cts.CancelAfter(TimeSpan.FromSeconds(30));
                 using var response = await httpClient.PostAsJsonAsync(urlCompleta, request, cts.Token);
                 await AsegurarExitoAsync(response, cancellationToken);
                 var loginResponse = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken)
@@ -47,18 +53,31 @@ public sealed class EurekaBankApiClient(HttpClient httpClient) : IEurekaBankApiC
                 _activeBaseUri = cand;
                 return loginResponse;
             }
-            catch (HttpRequestException ex)
-            {
-                ultimoError = ex;
-            }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                ultimoError = new HttpRequestException($"Tiempo de espera agotado al conectar a {cand}.");
+                throw new HttpRequestException($"Tiempo de espera agotado esperando respuesta de {cand}.");
             }
         }
 
         if (ultimoError is not null) throw ultimoError;
         throw new HttpRequestException("No se pudo conectar a ningún servidor EurekaBank.");
+    }
+
+    private static async Task<bool> PuertoAbiertoAsync(Uri baseUri, CancellationToken cancellationToken)
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(3));
+        try
+        {
+            using var tcp = new System.Net.Sockets.TcpClient();
+            await tcp.ConnectAsync(baseUri.Host, baseUri.Port, cts.Token);
+            return true;
+        }
+        catch (Exception ex) when (ex is System.Net.Sockets.SocketException
+            || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            return false;
+        }
     }
 
     public async Task<IReadOnlyList<CuentaDto>> ConsultarCuentasAsync(string token, CancellationToken cancellationToken = default)

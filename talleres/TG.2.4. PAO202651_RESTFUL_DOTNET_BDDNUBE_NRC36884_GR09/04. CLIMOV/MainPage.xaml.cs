@@ -68,12 +68,12 @@ public partial class MainPage : ContentPage
             }
             else
             {
-                MensajeGlobal.Text = "Credenciales inválidas o cuenta sin asociación habilitada.";
+                MensajeGlobal.Text = "Usuario o contraseña incorrectos.";
             }
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
-            MensajeGlobal.Text = $"No se pudo contactar la API REST: {ex.Message}";
+            MensajeGlobal.Text = "No se pudo conectar con el servidor. Verifique que esté en ejecución.";
         }
         catch (Exception ex)
         {

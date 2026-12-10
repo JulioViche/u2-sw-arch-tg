@@ -109,34 +109,36 @@ public partial class MainPage : ContentPage
             }
 
             bool autenticado = false;
-            Exception? ultimoError = null;
+            bool respondio = false;
 
             foreach (var cand in candidatos)
             {
+                var servicioTemp = new EurekaSoapClient(cand);
+                var controladorTemp = new EurekaBankController(servicioTemp);
                 try
                 {
-                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2.5));
-                    var servicioTemp = new EurekaSoapClient(cand);
-                    var controladorTemp = new EurekaBankController(servicioTemp);
-
-                    if (await controladorTemp.IniciarSesionAsync(user, pass))
-                    {
-                        autenticado = true;
-                        _endpointExitoso = cand;
-                        _servicio?.Dispose();
-                        _servicio = servicioTemp;
-                        _controlador = controladorTemp;
-                        break;
-                    }
-                    else
-                    {
-                        servicioTemp.Dispose();
-                    }
+                    autenticado = await controladorTemp.IniciarSesionAsync(user, pass);
+                    respondio = true;
                 }
-                catch (Exception ex)
+                // Solo sin respuesta (no conecta o se agota el tiempo) se prueba el siguiente candidato.
+                catch (Exception ex) when (ex is HttpRequestException { HttpRequestError: HttpRequestError.ConnectionError or HttpRequestError.NameResolutionError }
+                    or TaskCanceledException { InnerException: TimeoutException })
                 {
-                    ultimoError = ex;
                 }
+                finally
+                {
+                    if (!autenticado) servicioTemp.Dispose();
+                }
+
+                if (!respondio) continue;
+                if (autenticado)
+                {
+                    _endpointExitoso = cand;
+                    _servicio?.Dispose();
+                    _servicio = servicioTemp;
+                    _controlador = controladorTemp;
+                }
+                break;
             }
 
             if (autenticado)
@@ -147,10 +149,14 @@ public partial class MainPage : ContentPage
             }
             else
             {
-                MensajeGlobal.Text = ultimoError != null
-                    ? $"No se pudo conectar: {ultimoError.Message}"
-                    : "Credenciales inválidas o sin acceso.";
+                MensajeGlobal.Text = respondio
+                    ? "Usuario o contraseña incorrectos."
+                    : "No se pudo conectar con el servidor. Verifique que esté en ejecución.";
             }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            MensajeGlobal.Text = "No se pudo conectar con el servidor. Verifique que esté en ejecución.";
         }
         catch (Exception ex)
         {

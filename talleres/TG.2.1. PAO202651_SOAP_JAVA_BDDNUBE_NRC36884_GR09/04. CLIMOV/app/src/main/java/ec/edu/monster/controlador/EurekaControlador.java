@@ -42,12 +42,11 @@ public final class EurekaControlador {
                 if (token != null && !token.isBlank()) {
                     UI.post(() -> respuesta.accept(token));
                 } else {
-                    if (error != null) UI.post(() -> error.accept("Credenciales incorrectas para el usuario " + usuario.strip() + "."));
+                    if (error != null) UI.post(() -> error.accept("Usuario o contraseña incorrectos."));
                     else UI.post(() -> respuesta.accept(null));
                 }
             } catch (IOException e) {
-                String detalle = e.getMessage() != null ? e.getMessage() : "Tiempo de espera agotado";
-                if (error != null) UI.post(() -> error.accept("Error de conexion (" + servicio.getEndpoint() + "): " + detalle));
+                if (error != null) UI.post(() -> error.accept("No se pudo conectar con el servidor. Verifique que esté en ejecución."));
                 else UI.post(() -> respuesta.accept(null));
             }
         });

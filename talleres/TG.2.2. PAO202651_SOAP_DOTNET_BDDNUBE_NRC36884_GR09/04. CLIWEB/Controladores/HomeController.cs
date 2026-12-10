@@ -86,6 +86,12 @@ public sealed class HomeController(IEurekaSoapClient servicio) : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Login(string usuario, string contrasena)
     {
+        if (string.IsNullOrWhiteSpace(usuario) || string.IsNullOrEmpty(contrasena))
+        {
+            TempData["Mensaje"] = "Ingrese usuario y contraseña.";
+            TempData["EsError"] = true;
+            return RedirectToAction(nameof(Index));
+        }
         try
         {
             var token = await _servicio.CrearSesionAsync(usuario, contrasena);
@@ -99,8 +105,9 @@ public sealed class HomeController(IEurekaSoapClient servicio) : Controller
                 TempData["Mensaje"] = "Sesión iniciada.";
                 return RedirectToAction(nameof(Index));
             }
-            TempData["Mensaje"] = "Credenciales inválidas.";
+            TempData["Mensaje"] = "Usuario o contraseña incorrectos.";
         }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException) { TempData["Mensaje"] = "No se pudo conectar con el servidor. Verifique que esté en ejecución."; }
         catch (Exception error) { TempData["Mensaje"] = $"No se pudo iniciar sesión: {error.Message}"; }
         TempData["EsError"] = true;
         return RedirectToAction(nameof(Index));

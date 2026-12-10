@@ -48,7 +48,7 @@ public final class InicioSesionServlet extends ControladorProtegido {
             }
             token = servicio.crearSesion(usuario.strip(), contrasena);
             if (token == null || token.isBlank()) {
-                request.setAttribute("error", "Credenciales incorrectas.");
+                request.setAttribute("error", "Usuario o contraseña incorrectos.");
                 doGet(request, response);
                 return;
             }
@@ -65,7 +65,7 @@ public final class InicioSesionServlet extends ControladorProtegido {
             if (token != null && !token.isBlank()) {
                 try { servicio.cerrarSesion(token); } catch (IOException cierre) { e.addSuppressed(cierre); }
             }
-            request.setAttribute("error", "No se pudo conectar con EurekaBank. Intente más tarde.");
+            request.setAttribute("error", "No se pudo conectar con el servidor. Verifique que esté en ejecución.");
             doGet(request, response);
         }
     }

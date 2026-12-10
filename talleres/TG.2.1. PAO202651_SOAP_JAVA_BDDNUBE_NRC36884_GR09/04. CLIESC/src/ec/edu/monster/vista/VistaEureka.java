@@ -438,13 +438,16 @@ public final class VistaEureka {
             aviso("Ingrese usuario y contraseña.");
             return;
         }
-        ejecutar(() -> controlador.iniciarSesion(u, c), (Boolean ok) -> {
-            if (Boolean.TRUE.equals(ok)) {
+        ejecutar(() -> {
+            try { return controlador.iniciarSesion(u, c) ? null : "Usuario o contraseña incorrectos."; }
+            catch (IllegalStateException e) { return e.getMessage(); }
+        }, (String error) -> {
+            if (error == null) {
                 lblUsuarioSesion.setText("Sesión de " + u);
                 refrescarCuentasYSaldos(null);
                 tarjetas.show(contenido, "principal");
             } else {
-                aviso("Credenciales incorrectas o error en el servicio.");
+                aviso(error);
             }
         });
     }

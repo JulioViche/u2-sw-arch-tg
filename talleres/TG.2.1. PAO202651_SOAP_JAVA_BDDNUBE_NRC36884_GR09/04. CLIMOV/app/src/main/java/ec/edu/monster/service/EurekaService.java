@@ -106,17 +106,20 @@ public final class EurekaService {
         IOException lastError = null;
 
         for (String candidate : candidates) {
+            Document respuesta;
             try {
-                this.endpoint = candidate;
-                Document respuesta = invocarEn(candidate, "crearSesion", "<usuario>" + xml(usuario) + "</usuario><contrasena>"
+                respuesta = invocarEn(candidate, "crearSesion", "<usuario>" + xml(usuario) + "</usuario><contrasena>"
                         + xml(contrasena) + "</contrasena>", 6000);
-                String token = texto(respuesta, "token");
-                if (token != null && !token.isBlank()) {
-                    return token;
-                }
-            } catch (IOException e) {
+            } catch (java.net.SocketException | java.net.SocketTimeoutException | java.net.UnknownHostException e) {
+                // Solo se prueba el siguiente candidato si este no es alcanzable.
                 lastError = e;
+                continue;
             }
+            this.endpoint = candidate;
+            // El servidor respondió: sin <token> significa credenciales inválidas.
+            NodeList token = respuesta.getElementsByTagNameNS("*", "token");
+            return token.getLength() == 0 || token.item(0).getTextContent().isBlank()
+                    ? null : token.item(0).getTextContent();
         }
         if (lastError != null) throw lastError;
         return null;

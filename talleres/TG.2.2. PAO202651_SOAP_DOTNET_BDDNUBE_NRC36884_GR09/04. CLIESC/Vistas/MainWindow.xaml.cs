@@ -54,6 +54,11 @@ public partial class MainWindow : Window
 
     private async void IniciarSesion_Click(object sender, RoutedEventArgs e)
     {
+        if (string.IsNullOrWhiteSpace(Usuario.Text) || string.IsNullOrEmpty(Contrasena.Password))
+        {
+            MensajeLogin.Text = "Ingrese usuario y contraseña.";
+            return;
+        }
         try
         {
             var u = Usuario.Text.Trim();
@@ -72,8 +77,12 @@ public partial class MainWindow : Window
             }
             else
             {
-                MensajeLogin.Text = "Credenciales inválidas.";
+                MensajeLogin.Text = "Usuario o contraseña incorrectos.";
             }
+        }
+        catch (Exception error) when (error is System.Net.Http.HttpRequestException or OperationCanceledException)
+        {
+            MensajeLogin.Text = "No se pudo conectar con el servidor. Verifique que esté en ejecución.";
         }
         catch (Exception error)
         {

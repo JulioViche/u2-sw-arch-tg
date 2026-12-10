@@ -42,18 +42,23 @@ public final class ConsolaVista {
     }
 
     private boolean autenticar(Scanner entrada, Console consola) {
-        String usuario = leer(entrada, consola, "Usuario: ").strip();
-        char[] clave = consola == null ? leer(entrada, null, "Contraseña: ").toCharArray() : consola.readPassword("Contraseña: ");
-        if (clave == null) return false;
-        try {
-            if (controlador.iniciarSesion(usuario, new String(clave))) return true;
-            System.out.println("Credenciales incorrectas o cuenta sin asociación habilitada.");
-            return false;
-        } catch (IOException | InterruptedException e) {
-            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-            System.out.println("No se pudo comunicar con EurekaBank: " + e.getMessage());
-            return false;
-        } finally { Arrays.fill(clave, '\0'); }
+        while (consola != null || entrada.hasNextLine()) {
+            String usuario = leer(entrada, consola, "Usuario: ").strip();
+            char[] clave = consola == null ? leer(entrada, null, "Contraseña: ").toCharArray() : consola.readPassword("Contraseña: ");
+            if (clave == null) return false;
+            try {
+                if (usuario.isEmpty() || clave.length == 0) {
+                    System.out.println("Ingrese usuario y contraseña.");
+                    continue;
+                }
+                if (controlador.iniciarSesion(usuario, new String(clave))) return true;
+                System.out.println("Usuario o contraseña incorrectos.");
+            } catch (IOException | InterruptedException e) {
+                if (e instanceof InterruptedException) { Thread.currentThread().interrupt(); return false; }
+                System.out.println("No se pudo conectar con el servidor. Verifique que esté en ejecución.");
+            } finally { Arrays.fill(clave, '\0'); }
+        }
+        return false;
     }
 
     private void buclePrincipal(Scanner entrada, Console consola) {

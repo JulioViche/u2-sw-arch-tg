@@ -41,40 +41,43 @@ public final class MenuPrincipal {
     }
 
     private boolean autenticar(Scanner entrada, Console consola) {
-        String usuario = leerLinea(entrada, consola, "Usuario: ");
-        if (usuario == null || usuario.isBlank()) {
-            System.out.println("Usuario vacío.");
-            return false;
-        }
-
-        char[] contrasena;
-        if (consola == null) {
-            String linea = leerLinea(entrada, null, "Contraseña: ");
-            if (linea == null) {
+        while (true) {
+            String usuario = leerLinea(entrada, consola, "Usuario: ");
+            if (usuario == null) {
                 return false;
             }
-            contrasena = linea.toCharArray();
-        } else {
-            contrasena = consola.readPassword("Contraseña: ");
-            if (contrasena == null) {
-                return false;
-            }
-        }
 
-        try {
-            String token = login.iniciarSesion(usuario.strip(), new String(contrasena));
-            if (token != null && !token.isBlank()) {
-                controlador.iniciarSesion(token);
-                System.out.println(estilo("  Sesión iniciada con éxito.", "32"));
-                return true;
+            char[] contrasena;
+            if (consola == null) {
+                String linea = leerLinea(entrada, null, "Contraseña: ");
+                if (linea == null) {
+                    return false;
+                }
+                contrasena = linea.toCharArray();
+            } else {
+                contrasena = consola.readPassword("Contraseña: ");
+                if (contrasena == null) {
+                    return false;
+                }
             }
-            System.out.println(estilo("  Usuario o contraseña incorrectos.", "31"));
-            return false;
-        } catch (java.io.IOException e) {
-            System.out.println("No se pudo comunicar con EurekaBank: " + e.getMessage());
-            return false;
-        } finally {
-            Arrays.fill(contrasena, '\0');
+
+            try {
+                if (usuario.isBlank() || contrasena.length == 0) {
+                    System.out.println(estilo("  Ingrese usuario y contraseña.", "33"));
+                    continue;
+                }
+                String token = login.iniciarSesion(usuario.strip(), new String(contrasena));
+                if (token != null && !token.isBlank()) {
+                    controlador.iniciarSesion(token);
+                    System.out.println(estilo("  Sesión iniciada con éxito.", "32"));
+                    return true;
+                }
+                System.out.println(estilo("  Usuario o contraseña incorrectos.", "31"));
+            } catch (java.io.IOException e) {
+                System.out.println(estilo("  No se pudo conectar con el servidor. Verifique que esté en ejecución.", "31"));
+            } finally {
+                Arrays.fill(contrasena, '\0');
+            }
         }
     }
 

@@ -161,11 +161,16 @@ public sealed partial class MenuPrincipal(EurekaBankController controlador)
             Console.WriteLine(Fila($" {Blanco}INICIAR SESIÓN{Reset} {Tenue}· Banca digital EurekaBank{Reset}"));
             Console.WriteLine(Borde("╰", "╯", '─'));
             Console.Write($"{Morado}Usuario{Reset} (0 para salir): ");
-            var usuario = Console.ReadLine()?.Trim() ?? string.Empty;
-            if (usuario == "0") return false;
+            var usuario = Console.ReadLine()?.Trim();
+            if (usuario is null or "0") return false;
 
             Console.Write($"{Morado}Contraseña:{Reset} ");
             var contrasena = LeerContrasena();
+            if (usuario.Length == 0 || contrasena.Length == 0)
+            {
+                Console.WriteLine($"{Rojo}Ingrese usuario y contraseña.{Reset}");
+                continue;
+            }
             try
             {
                 if (await controlador.IniciarSesionAsync(usuario, contrasena))
@@ -173,11 +178,11 @@ public sealed partial class MenuPrincipal(EurekaBankController controlador)
                     Console.WriteLine($"{Verde}Sesión iniciada con éxito.{Reset}");
                     return true;
                 }
-                Console.WriteLine($"{Rojo}Credenciales incorrectas o cuenta sin asociación habilitada.{Reset}");
+                Console.WriteLine($"{Rojo}Usuario o contraseña incorrectos.{Reset}");
             }
-            catch (HttpRequestException)
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
             {
-                Console.WriteLine($"{Rojo}No se pudo contactar la API. Revise EUREKABANK_REST_DOTNET_URL.{Reset}");
+                Console.WriteLine($"{Rojo}No se pudo conectar con el servidor. Verifique que esté en ejecución.{Reset}");
             }
         }
     }

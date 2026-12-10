@@ -34,7 +34,8 @@ final class SoapOperacionesSeguras {
     SoapOperacionesSeguras(String endpoint) { this.endpoint = URI.create(endpoint); }
 
     String crearSesion(String usuario, String contrasena) throws IOException {
-        String token = texto(invocar("crearSesion", Map.of("usuario", usuario, "contrasena", contrasena)), "token");
+        // Credenciales inválidas: el servidor responde sin <token>.
+        String token = textoOpcional(invocar("crearSesion", Map.of("usuario", usuario, "contrasena", contrasena)), "token");
         return token.isBlank() ? null : token;
     }
 

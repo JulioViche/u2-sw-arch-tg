@@ -95,11 +95,18 @@ public final class ActividadPrincipal extends Activity {
     private void autenticar() {
         String nombre = usuario.getText().toString().trim();
         String clave = contrasena.getText().toString();
-        ejecutar(() -> controlador.iniciarSesion(nombre, clave), resultado -> {
-            if (Boolean.TRUE.equals(resultado)) {
+        if (nombre.isEmpty() || clave.isEmpty()) {
+            estado.setText("Ingrese usuario y contraseña.");
+            return;
+        }
+        ejecutar(() -> {
+            try { return controlador.iniciarSesion(nombre, clave) ? null : "Usuario o contraseña incorrectos."; }
+            catch (java.io.IOException e) { return "No se pudo conectar con el servidor. Verifique que esté en ejecución."; }
+        }, error -> {
+            if (error == null) {
                 mostrarDashboardCuentas();
             } else {
-                estado.setText("Credenciales incorrectas o cuenta sin acceso habilitado.");
+                estado.setText((String) error);
             }
             contrasena.setText("");
         });

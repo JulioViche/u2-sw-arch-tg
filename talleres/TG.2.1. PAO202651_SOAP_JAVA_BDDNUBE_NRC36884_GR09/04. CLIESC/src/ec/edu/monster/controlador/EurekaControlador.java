@@ -56,7 +56,7 @@ public final class EurekaControlador {
                     }
                 }
             } catch (IOException e) {
-                throw new IllegalStateException("No se pudo conectar con EurekaBank.", e);
+                throw new IllegalStateException("No se pudo conectar con el servidor. Verifique que esté en ejecución.", e);
             }
             autenticado = token != null && !token.isBlank();
             return autenticado;

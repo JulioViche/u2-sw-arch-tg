@@ -51,11 +51,16 @@ public partial class MainWindow : Window
 
     private async void IniciarSesion_Click(object sender, RoutedEventArgs e)
     {
+        if (string.IsNullOrWhiteSpace(UsuarioBox.Text) || string.IsNullOrEmpty(ContrasenaBox.Password))
+        {
+            MensajeLogin.Text = "Ingrese usuario y contraseña.";
+            return;
+        }
         try
         {
             if (!await controlador.IniciarSesionAsync(UsuarioBox.Text.Trim(), ContrasenaBox.Password))
             {
-                MensajeLogin.Text = "Credenciales incorrectas o cuenta sin asociación habilitada.";
+                MensajeLogin.Text = "Usuario o contraseña incorrectos.";
                 return;
             }
 
@@ -71,9 +76,9 @@ public partial class MainWindow : Window
                 MostrarMensaje("No tiene cuentas activas asignadas.", true);
             }
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
-            MensajeLogin.Text = "No se pudo contactar la API. Revise el servicio EurekaBank.";
+            MensajeLogin.Text = "No se pudo conectar con el servidor. Verifique que esté en ejecución.";
         }
     }
 

@@ -22,14 +22,24 @@ while (true)
         if (string.IsNullOrWhiteSpace(usuario)) break;
         Console.Write($"{MoradoClaro}Contraseña:{Reset} ");
         var contrasena = LeerContrasena();
+        if (string.IsNullOrEmpty(contrasena))
+        {
+            Console.WriteLine($"{Rojo}Ingrese usuario y contraseña.{Reset}");
+            continue;
+        }
         try
         {
             if (!await controlador.IniciarSesionAsync(usuario, contrasena))
             {
-                Console.WriteLine($"{Rojo}Credenciales inválidas.{Reset}");
+                Console.WriteLine($"{Rojo}Usuario o contraseña incorrectos.{Reset}");
                 continue;
             }
             Console.WriteLine($"{Verde}Sesión iniciada con éxito.{Reset}");
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
+        {
+            Console.WriteLine($"{Rojo}No se pudo conectar con el servidor. Verifique que esté en ejecución.{Reset}");
+            continue;
         }
         catch (Exception error)
         {

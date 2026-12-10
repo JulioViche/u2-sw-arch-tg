@@ -14,11 +14,12 @@ public sealed class EurekaSoapClient : IEurekaSoapClient, IDisposable
     private readonly bool _disposeHttp;
     private readonly Uri _endpoint;
 
-    public EurekaSoapClient() : this(new HttpClient(), ResolverEndpoint(), disposeHttp: true) { }
+    public EurekaSoapClient() : this(new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, ResolverEndpoint(), disposeHttp: true) { }
 
     public EurekaSoapClient(HttpClient http) : this(http, ResolverEndpoint(), disposeHttp: false) { }
 
-    public EurekaSoapClient(string endpoint) : this(new HttpClient { Timeout = TimeSpan.FromSeconds(15) }, new Uri(endpoint), disposeHttp: true) { }
+    // Conexión corta (para descartar candidatos sin servidor) y respuesta larga (el login vía AWS tarda varios segundos).
+    public EurekaSoapClient(string endpoint) : this(new HttpClient(new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(3) }) { Timeout = TimeSpan.FromSeconds(30) }, new Uri(endpoint), disposeHttp: true) { }
 
     private EurekaSoapClient(HttpClient http, Uri endpoint, bool disposeHttp)
     {

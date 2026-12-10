@@ -22,7 +22,7 @@ public sealed class CuentaController(IEurekaBankService servicio) : Controller
             var respuesta = await servicio.IniciarSesionAsync(modelo.Usuario, modelo.Contrasena);
             if (!respuesta.Autenticado || string.IsNullOrWhiteSpace(respuesta.Token))
             {
-                ModelState.AddModelError(string.Empty, "Credenciales incorrectas o cuenta sin asociación habilitada.");
+                ModelState.AddModelError(string.Empty, "Usuario o contraseña incorrectos.");
                 return View(modelo);
             }
 
@@ -33,9 +33,9 @@ public sealed class CuentaController(IEurekaBankService servicio) : Controller
             catch (HttpRequestException) { HttpContext.Session.SetString("rol", "CLIENTE"); }
             return RedirectToAction(nameof(Index));
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
-            ModelState.AddModelError(string.Empty, "No se pudo contactar la API.");
+            ModelState.AddModelError(string.Empty, "No se pudo conectar con el servidor. Verifique que esté en ejecución.");
             return View(modelo);
         }
     }

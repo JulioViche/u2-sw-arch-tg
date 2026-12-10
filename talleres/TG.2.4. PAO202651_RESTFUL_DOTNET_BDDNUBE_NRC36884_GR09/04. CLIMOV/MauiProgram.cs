@@ -15,7 +15,7 @@ public static class MauiProgram
         builder.Services.AddSingleton(new HttpClient
         {
             BaseAddress = EurekaBankApiConfiguration.GetBaseAddress(defaultUrl),
-            Timeout = TimeSpan.FromSeconds(10)
+            Timeout = TimeSpan.FromSeconds(30)
         });
         builder.Services.AddSingleton<IEurekaBankApiClient, EurekaBankApiClient>();
         builder.Services.AddSingleton<IEurekaBankService, EurekaBankService>();

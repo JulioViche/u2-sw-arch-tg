@@ -25,8 +25,13 @@ public class ServletInicioSesion extends HttpServlet {
         request.setCharacterEncoding("UTF-8");
         String usuario = request.getParameter("usuario");
         String contrasena = request.getParameter("contrasena");
+        if (usuario == null || usuario.isBlank() || contrasena == null || contrasena.isEmpty()) {
+            request.setAttribute("error", "Ingrese usuario y contraseña.");
+            doGet(request, response);
+            return;
+        }
         try {
-            String token = cliente.iniciarSesion(usuario, contrasena);
+            String token = cliente.iniciarSesion(usuario.strip(), contrasena);
             if (token != null && !token.isBlank()) {
                 var cuentas = cliente.traerCuentas(token);
                 HttpSession sesion = request.getSession(true);
@@ -48,12 +53,12 @@ public class ServletInicioSesion extends HttpServlet {
                 response.sendRedirect(request.getContextPath() + "/inicio");
                 return;
             }
-            request.setAttribute("error", "Credenciales incorrectas.");
+            request.setAttribute("error", "Usuario o contraseña incorrectos.");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             request.setAttribute("error", "La solicitud fue interrumpida.");
         } catch (Exception e) {
-            request.setAttribute("error", "No se pudo comunicar con EurekaBank.");
+            request.setAttribute("error", "No se pudo conectar con el servidor. Verifique que esté en ejecución.");
         }
         doGet(request, response);
     }

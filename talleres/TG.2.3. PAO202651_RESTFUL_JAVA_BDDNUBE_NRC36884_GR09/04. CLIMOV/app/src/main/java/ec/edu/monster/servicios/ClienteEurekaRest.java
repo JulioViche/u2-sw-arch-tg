@@ -113,16 +113,18 @@ public final class ClienteEurekaRest {
         IOException lastError = null;
 
         for (String candidate : candidates) {
+            JSONObject respuesta;
             try {
-                this.baseUrl = candidate;
-                JSONObject respuesta = enviarUrl(candidate, null, "POST", "/login", objeto("usuario", usuario, "contrasena", contrasena), 6000);
-                String token = respuesta.optString("token", null);
-                if (token != null && !token.isBlank()) {
-                    return token;
-                }
-            } catch (IOException e) {
+                respuesta = enviarUrl(candidate, null, "POST", "/login", objeto("usuario", usuario, "contrasena", contrasena), 6000);
+            } catch (java.net.SocketException | java.net.SocketTimeoutException | java.net.UnknownHostException e) {
+                // Solo se prueba el siguiente candidato si este no es alcanzable.
                 lastError = e;
+                continue;
             }
+            this.baseUrl = candidate;
+            // El servidor respondió: {"autenticado":false} sin token significa credenciales inválidas.
+            String token = respuesta.optString("token", "");
+            return token.isBlank() ? null : token;
         }
         if (lastError != null) throw lastError;
         return null;

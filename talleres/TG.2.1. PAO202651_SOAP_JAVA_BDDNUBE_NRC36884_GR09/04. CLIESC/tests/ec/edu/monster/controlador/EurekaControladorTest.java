@@ -57,6 +57,13 @@ class EurekaControladorTest {
     }
 
     @Test
+    void servidorCaidoMuestraMensajeDeConexion() {
+        var caido = new EurekaControlador(new EurekaService("http://127.0.0.1:1/WSEureka"));
+        var error = assertThrows(IllegalStateException.class, () -> caido.iniciarSesion("admin", "clave".toCharArray()));
+        assertEquals("No se pudo conectar con el servidor. Verifique que esté en ejecución.", error.getMessage());
+    }
+
+    @Test
     void rechazaCamposDeLoginVaciosSinPeticiones() {
         assertThrows(IllegalArgumentException.class,
                 () -> controlador.iniciarSesion(" ", "clave".toCharArray()));
