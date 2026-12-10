@@ -6,7 +6,8 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
-      "applicationUrl": "https://localhost:58505;http://localhost:58506"
+      "applicationUrl": "http://localhost:5080",
+      "launchUrl": "WSEureka?wsdl"
     }
   }
 }
