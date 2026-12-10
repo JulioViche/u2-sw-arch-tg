@@ -15,7 +15,7 @@ Configure `EUREKABANK_SOAP_URL` en el archivo compartido `U1/TG.1/.env` y ejecut
 .\run.ps1
 ```
 
-La URL por defecto es `http://localhost:8080/WS_EurekaBank_SOAP_JAVA_GR09/WSEureka?wsdl`. No ponga credenciales de base de datos en este cliente.
+La URL por defecto es `http://localhost:8080/eurekabank-soap-java-servidor/WSEureka?wsdl`. No ponga credenciales de base de datos en este cliente.
 
 ## Estructura
 

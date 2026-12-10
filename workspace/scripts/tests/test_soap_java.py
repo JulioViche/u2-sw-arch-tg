@@ -2,7 +2,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import sys
 
-URL = "http://localhost:8080/WS_EurekaBank_SOAP_JAVA_GR09/WSEureka"
+URL = "http://localhost:8080/eurekabank-soap-java-servidor/WSEureka"
 
 def soap_request(body_content):
     envelope = f"""<?xml version="1.0" encoding="utf-8"?>

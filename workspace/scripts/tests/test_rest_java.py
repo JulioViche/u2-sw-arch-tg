@@ -2,7 +2,7 @@ import urllib.request
 import json
 import sys
 
-URL = "http://localhost:8080/WS_EurekaBank_REST_JAVA/api/eureka"
+URL = "http://localhost:8080/eurekabank-rest-java-servidor/api/eureka"
 
 def test():
     print("1. Login en TG.1.3 REST Java...")

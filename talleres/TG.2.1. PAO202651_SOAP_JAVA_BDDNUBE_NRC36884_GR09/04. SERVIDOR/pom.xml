@@ -12,7 +12,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>21</maven.compiler.release>
         <netbeans.hint.deploy.server>pfv5ee8</netbeans.hint.deploy.server>
-        <netbeans.hint.context_path>/WS_EurekaBank_SOAP_JAVA_GR09</netbeans.hint.context_path>
+        <netbeans.hint.context_path>/eurekabank-soap-java-servidor</netbeans.hint.context_path>
         <netbeans.hint.deploy.clientUrlPart>/WSEureka?wsdl</netbeans.hint.deploy.clientUrlPart>
     </properties>
 

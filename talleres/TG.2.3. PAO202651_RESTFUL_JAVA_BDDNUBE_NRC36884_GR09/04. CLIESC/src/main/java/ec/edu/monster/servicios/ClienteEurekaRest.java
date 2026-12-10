@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 public final class ClienteEurekaRest {
-    private static final String URL_PREDETERMINADA = "http://127.0.0.1:8080/WS_EurekaBank_REST_JAVA/api/eureka";
+    private static final String URL_PREDETERMINADA = "http://127.0.0.1:8080/eurekabank-rest-java-servidor/api/eureka";
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     private final ObjectMapper json = new ObjectMapper().registerModule(new JavaTimeModule());
     private final String baseUrl;

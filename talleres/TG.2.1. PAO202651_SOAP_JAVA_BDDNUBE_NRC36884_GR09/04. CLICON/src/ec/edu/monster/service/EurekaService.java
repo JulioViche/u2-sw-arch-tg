@@ -12,7 +12,7 @@ import java.util.List;
 
 public final class EurekaService {
     private static final String ENDPOINT_PREDETERMINADO =
-            "http://127.0.0.1:8080/WS_EurekaBank_SOAP_JAVA_GR09/WSEureka";
+            "http://127.0.0.1:8080/eurekabank-soap-java-servidor/WSEureka";
     private final WSEureka puerto;
     private final SoapOperacionesSeguras seguras;
 

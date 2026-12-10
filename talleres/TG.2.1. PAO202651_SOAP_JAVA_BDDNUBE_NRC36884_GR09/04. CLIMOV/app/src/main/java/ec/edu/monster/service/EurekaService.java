@@ -26,10 +26,10 @@ import org.w3c.dom.NodeList;
 public final class EurekaService {
     private static final String NS = "http://ws.monster.edu.ec/";
 
-    public static final String EMULATOR_URL = "http://10.0.2.2:8080/WS_EurekaBank_SOAP_JAVA_GR09/WSEureka";
-    public static final String HOTSPOT_URL = "http://192.168.137.1:8080/WS_EurekaBank_SOAP_JAVA_GR09/WSEureka";
-    public static final String LOCAL_WIFI_URL = "http://192.168.9.200:8080/WS_EurekaBank_SOAP_JAVA_GR09/WSEureka";
-    public static final String ADB_REVERSE_URL = "http://127.0.0.1:8080/WS_EurekaBank_SOAP_JAVA_GR09/WSEureka";
+    public static final String EMULATOR_URL = "http://10.0.2.2:8080/eurekabank-soap-java-servidor/WSEureka";
+    public static final String HOTSPOT_URL = "http://192.168.137.1:8080/eurekabank-soap-java-servidor/WSEureka";
+    public static final String LOCAL_WIFI_URL = "http://192.168.9.200:8080/eurekabank-soap-java-servidor/WSEureka";
+    public static final String ADB_REVERSE_URL = "http://127.0.0.1:8080/eurekabank-soap-java-servidor/WSEureka";
 
     private volatile String endpoint;
 

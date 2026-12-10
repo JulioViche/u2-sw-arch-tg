@@ -27,11 +27,11 @@ def assert_true(condition, msg):
 # ==============================================================
 banner("1. VERIFICANDO TG.1.1 SOAP JAVA SERVIDOR (Port 8080)")
 
-soap_endpoint = "http://localhost:8080/WS_EurekaBank_SOAP_JAVA_GR09/WSEureka"
+soap_endpoint = "http://localhost:8080/eurekabank-soap-java-servidor/WSEureka"
 
 try:
     with urllib.request.urlopen(f"{soap_endpoint}?wsdl", timeout=5) as r:
-        assert_true(r.status == 200, "WSDL accesible en /WS_EurekaBank_SOAP_JAVA_GR09/WSEureka?wsdl")
+        assert_true(r.status == 200, "WSDL accesible en /eurekabank-soap-java-servidor/WSEureka?wsdl")
 except Exception as e:
     assert_true(False, f"Acceso a WSDL falló: {e}")
 
@@ -102,7 +102,7 @@ for cred_pwd in ["MONSTER", "MONSTER09"]:
 # ==============================================================
 banner("3. VERIFICANDO TG.1.3 RESTFUL JAVA SERVIDOR (Port 8080)")
 
-rest_endpoint = "http://localhost:8080/WS_EurekaBank_REST_JAVA/api/eureka"
+rest_endpoint = "http://localhost:8080/eurekabank-rest-java-servidor/api/eureka"
 
 for cred_pwd in ["MONSTER", "MONSTER9", "MONSTER09"]:
     try:

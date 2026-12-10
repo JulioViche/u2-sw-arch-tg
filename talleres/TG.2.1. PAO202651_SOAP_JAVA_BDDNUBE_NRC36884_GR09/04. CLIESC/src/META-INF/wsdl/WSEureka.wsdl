@@ -70,7 +70,7 @@
 </binding>
 <service name="WSEureka">
 <port name="WSEurekaPort" binding="tns:WSEurekaPortBinding">
-<soap:address location="http://127.0.0.1:8080/WS_EurekaBank_SOAP_JAVA_GR09/WSEureka"/>
+<soap:address location="http://127.0.0.1:8080/eurekabank-soap-java-servidor/WSEureka"/>
 </port>
 </service>
 </definitions>

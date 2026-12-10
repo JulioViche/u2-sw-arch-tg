@@ -286,7 +286,7 @@ Los adaptadores de los clientes deben corresponder al contrato publicado. Un cam
 
 ### Interfaces de comunicación
 
-El namespace publicado es http://ws.monster.edu.ec/. El WSDL local predeterminado es http://localhost:8080/WS_EurekaBank_SOAP_JAVA_GR09/WSEureka?wsdl. El contrato expone las operaciones siguientes:
+El namespace publicado es http://ws.monster.edu.ec/. El WSDL local predeterminado es http://localhost:8080/eurekabank-soap-java-servidor/WSEureka?wsdl. El contrato expone las operaciones siguientes:
 
 | Operación SOAP | Parámetros | Respuesta y errores |
 |---|---|---|

@@ -14,7 +14,7 @@ import java.util.Map;
 
 public final class EurekaService {
     private static final String ENDPOINT_PREDETERMINADO =
-            "http://localhost:8080/WS_EurekaBank_SOAP_JAVA_GR09/WSEureka";
+            "http://localhost:8080/eurekabank-soap-java-servidor/WSEureka";
     private final URL wsdl;
     private final String endpoint;
     private final SoapOperacionesSeguras seguras;

@@ -12,7 +12,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>21</maven.compiler.release>
         <netbeans.hint.deploy.server>pfv5ee8</netbeans.hint.deploy.server>
-        <netbeans.hint.context_path>/WS_EurekaBank_REST_JAVA</netbeans.hint.context_path>
+        <netbeans.hint.context_path>/eurekabank-rest-java-servidor</netbeans.hint.context_path>
         <netbeans.hint.deploy.clientUrlPart>/api/eureka/saludo</netbeans.hint.deploy.clientUrlPart>
     </properties>
     <dependencies>
