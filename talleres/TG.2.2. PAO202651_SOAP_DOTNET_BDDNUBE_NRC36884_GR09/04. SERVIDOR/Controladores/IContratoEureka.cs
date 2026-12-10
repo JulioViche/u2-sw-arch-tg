@@ -21,6 +21,7 @@ public static class ContratoEureka
     public const string AccionListarAgencias = PrefijoAccion + "listarAgencias";
     public const string AccionListarEstablecimientos = PrefijoAccion + "listarEstablecimientos";
     public const string AccionGenerarQrBase64 = PrefijoAccion + "generarQrBase64";
+    public const string AccionLeerQr = PrefijoAccion + "leerQr";
     public const string AccionPagarConQr = PrefijoAccion + "pagarConQr";
     public const string AccionListarPagosQr = PrefijoAccion + "listarPagosQr";
     public const string AccionAnularPagoQr = PrefijoAccion + "anularPagoQr";
@@ -108,6 +109,12 @@ public interface IContratoEureka
     Task<string> GenerarQrBase64Async(
         [MessageParameter(Name = "token")] string token,
         [MessageParameter(Name = "tokenQr")] string tokenQr);
+
+    [OperationContract(Name = "leerQr", Action = ContratoEureka.AccionLeerQr)]
+    [return: MessageParameter(Name = "tokenQr")]
+    Task<string> LeerQrAsync(
+        [MessageParameter(Name = "token")] string? token,
+        [MessageParameter(Name = "imagenBase64")] string? imagenBase64);
 
     [OperationContract(Name = "pagarConQr", Action = ContratoEureka.AccionPagarConQr)]
     [return: MessageParameter(Name = "pagoQr")]

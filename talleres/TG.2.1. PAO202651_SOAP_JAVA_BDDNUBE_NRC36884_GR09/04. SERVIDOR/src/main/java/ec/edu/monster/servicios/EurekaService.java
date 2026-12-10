@@ -147,6 +147,24 @@ public final class EurekaService {
         return qrGenerator.generarPngBase64(tokenQr);
     }
 
+    /** Decodifica la imagen (Base64, admite prefijo data:image/...;base64,) y devuelve el token QR del comercio. */
+    public String leerQr(String token, String imagenBase64) {
+        exigirSesion(token);
+        if (imagenBase64 == null || imagenBase64.isBlank()) throw new IllegalArgumentException("Adjunte la imagen del código QR.");
+        String datos = imagenBase64.strip();
+        int coma = datos.indexOf(',');
+        if (datos.startsWith("data:") && coma > 0) datos = datos.substring(coma + 1);
+        if (datos.length() > 11_200_000) throw new IllegalArgumentException("La imagen supera el tamaño permitido (8 MB).");
+        byte[] bytes;
+        try {
+            bytes = java.util.Base64.getMimeDecoder().decode(datos);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("La imagen no está en Base64 válido.");
+        }
+        String texto = qrGenerator.decodificar(bytes).strip();
+        return texto.startsWith("EUREKABANK|PAY|") ? texto.substring("EUREKABANK|PAY|".length()).strip() : texto;
+    }
+
     public PagoQrDto pagarConQr(String token, String cuentaOrigen, String tokenQr,
                                 BigDecimal importe, String claveIdempotencia) throws SQLException {
         SesionesActivas.Sesion sesion = exigirSesion(token);

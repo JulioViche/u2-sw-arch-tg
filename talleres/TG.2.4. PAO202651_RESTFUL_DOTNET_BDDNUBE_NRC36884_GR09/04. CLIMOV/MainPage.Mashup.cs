@@ -69,6 +69,24 @@ public partial class MainPage
         catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
     }
 
+    // Escaneo en vivo: el QR se decodifica en el teléfono, sin enviar foto al servidor.
+    private async void EscanearQrEnVivo_Clicked(object? sender, EventArgs e)
+    {
+        if (await Permissions.RequestAsync<Permissions.Camera>() != PermissionStatus.Granted)
+        {
+            MensajePagosQr.Text = "Se necesita permiso de cámara para escanear el QR.";
+            return;
+        }
+        try
+        {
+            var texto = await EscaneoQrPage.EscanearAsync(Navigation);
+            if (texto is null) return;
+            TokenQrEntry.Text = EscaneoQrPage.ExtraerToken(texto);
+            MensajePagosQr.Text = "Código QR leído.";
+        }
+        catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
+    }
+
     // RF13: la foto (cámara o galería) se envía al servidor, que decodifica el QR.
     private async void EscanearQrCamara_Clicked(object? sender, EventArgs e)
     {

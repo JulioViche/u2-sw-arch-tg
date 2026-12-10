@@ -221,6 +221,12 @@ public final class EurekaService {
         return texto(doc, "qrBase64");
     }
 
+    /** Envía la imagen (Base64) para que el servidor decodifique el QR; devuelve el token del comercio. */
+    public String leerQr(String token, String imagenBase64) throws IOException {
+        Document doc = invocar("leerQr", "<token>" + xml(token) + "</token><imagenBase64>" + xml(imagenBase64) + "</imagenBase64>");
+        return texto(doc, "tokenQr").strip();
+    }
+
     public PagoQr pagarConQr(String token, String cuentaOrigen, String tokenQr, BigDecimal importe, String claveIdempotencia)
             throws IOException {
         Document doc = invocar("pagarConQr", "<token>" + xml(token) + "</token><cuentaOrigen>" + xml(cuentaOrigen)

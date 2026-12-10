@@ -153,6 +153,13 @@ public sealed class EurekaBankController(IEurekaSoapClient servicio)
         return ConSesionAsync(() => _servicio.GenerarQrBase64Async(_token!, tokenQr, cancellationToken));
     }
 
+    /// <summary>Envía la foto al servidor, que decodifica el QR y devuelve el token del comercio.</summary>
+    public Task<string> LeerQrAsync(byte[] imagen, CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return ConSesionAsync(() => _servicio.LeerQrAsync(_token!, Convert.ToBase64String(imagen), cancellationToken));
+    }
+
     public Task<PagoQr> PagarConQrAsync(string cuentaOrigen, string tokenQr, decimal importe, string? claveIdempotencia = null, CancellationToken cancellationToken = default)
     {
         ExigirSesion();

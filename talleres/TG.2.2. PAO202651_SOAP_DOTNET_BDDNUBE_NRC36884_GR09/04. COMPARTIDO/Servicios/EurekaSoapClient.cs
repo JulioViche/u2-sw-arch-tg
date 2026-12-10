@@ -174,6 +174,16 @@ public sealed class EurekaSoapClient : IEurekaSoapClient, IDisposable
         return response.Descendants().FirstOrDefault(e => e.Name.LocalName.Equals("qrBase64", StringComparison.OrdinalIgnoreCase))?.Value ?? "";
     }
 
+    public async Task<string> LeerQrAsync(string token, string imagenBase64, CancellationToken cancellationToken = default)
+    {
+        var response = await EnviarAsync("leerQr", writer =>
+        {
+            EscribirParametro(writer, "token", token);
+            EscribirParametro(writer, "imagenBase64", imagenBase64);
+        }, cancellationToken);
+        return response.Descendants().FirstOrDefault(e => e.Name.LocalName.Equals("tokenQr", StringComparison.OrdinalIgnoreCase))?.Value ?? "";
+    }
+
     public async Task<PagoQr> PagarConQrAsync(string token, string cuentaOrigen, string tokenQr, decimal importe, string claveIdempotencia, CancellationToken cancellationToken = default)
     {
         var response = await EnviarAsync("pagarConQr", writer =>

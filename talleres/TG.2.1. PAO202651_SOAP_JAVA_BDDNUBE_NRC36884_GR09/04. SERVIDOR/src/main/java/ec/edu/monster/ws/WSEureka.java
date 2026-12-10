@@ -205,6 +205,14 @@ public class WSEureka {
         }
     }
 
+    @WebMethod(operationName = "leerQr")
+    @WebResult(name = "tokenQr")
+    public String leerQr(
+            @WebParam(name = "token") String token,
+            @WebParam(name = "imagenBase64") String imagenBase64) {
+        return ejecutar(() -> service.leerQr(token, imagenBase64), "leer el código QR");
+    }
+
     @WebMethod(operationName = "pagarConQr")
     @WebResult(name = "pagoQr")
     public PagoQrDto pagarConQr(

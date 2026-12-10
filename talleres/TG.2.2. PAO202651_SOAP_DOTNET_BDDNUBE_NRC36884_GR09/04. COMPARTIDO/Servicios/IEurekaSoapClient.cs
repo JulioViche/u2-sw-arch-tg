@@ -16,6 +16,7 @@ public interface IEurekaSoapClient
     Task<IReadOnlyList<Agencia>> ListarAgenciasAsync(string token, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Establecimiento>> ListarEstablecimientosAsync(string token, CancellationToken cancellationToken = default);
     Task<string> GenerarQrBase64Async(string token, string tokenQr, CancellationToken cancellationToken = default);
+    Task<string> LeerQrAsync(string token, string imagenBase64, CancellationToken cancellationToken = default);
     Task<PagoQr> PagarConQrAsync(string token, string cuentaOrigen, string tokenQr, decimal importe, string claveIdempotencia, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PagoQr>> ListarPagosQrAsync(string token, CancellationToken cancellationToken = default);
     Task<int> AnularPagoQrAsync(string token, string referencia, CancellationToken cancellationToken = default);

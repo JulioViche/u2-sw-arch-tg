@@ -101,6 +101,9 @@ public sealed class ControladorEurekaSoap(EurekaBankService servicio, Administra
         catch (Exception ex) { throw new FaultException(ex.Message, new FaultCode("Server")); }
     }
 
+    public Task<string> LeerQrAsync(string? token, string? imagenBase64) =>
+        EjecutarAsync(() => Task.FromResult(_servicio.LeerQr(token, imagenBase64)), "leerQr");
+
     public async Task<ec.edu.monster.Modelos.PagoQr> PagarConQrAsync(string token, string cuentaOrigen, string tokenQr,
         decimal importe, string claveIdempotencia)
     {

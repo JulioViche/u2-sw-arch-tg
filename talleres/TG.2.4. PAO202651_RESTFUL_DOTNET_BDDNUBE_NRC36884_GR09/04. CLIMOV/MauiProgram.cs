@@ -1,6 +1,7 @@
 using EurekaBank.Cliente.Configuracion;
 using EurekaBank.Cliente.Controladores;
 using EurekaBank.Cliente.Servicios;
+using ZXing.Net.Maui.Controls;
 
 namespace EurekaBank.ClienteMovil;
 
@@ -9,7 +10,7 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
-        builder.UseMauiApp<App>();
+        builder.UseMauiApp<App>().UseBarcodeReader();
         var isVirtual = Microsoft.Maui.Devices.DeviceInfo.Current.DeviceType == Microsoft.Maui.Devices.DeviceType.Virtual;
         var defaultUrl = isVirtual ? "http://10.0.2.2:5081/" : "http://192.168.137.1:5081/";
         builder.Services.AddSingleton(new HttpClient

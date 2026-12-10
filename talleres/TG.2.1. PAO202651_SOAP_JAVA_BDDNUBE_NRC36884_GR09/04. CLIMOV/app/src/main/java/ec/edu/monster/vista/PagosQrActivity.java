@@ -1,8 +1,13 @@
 package ec.edu.monster.vista;
 
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.text.InputType;
 import android.util.Base64;
 import android.widget.Button;
@@ -10,12 +15,21 @@ import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import androidx.core.content.FileProvider;
+import com.journeyapps.barcodescanner.ScanIntentResult;
+import com.journeyapps.barcodescanner.ScanOptions;
 import ec.edu.monster.controlador.EurekaControlador;
 import ec.edu.monster.modelo.Cuenta;
 import ec.edu.monster.modelo.PagoQr;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 
 public final class PagosQrActivity extends VistaBaseActivity {
+    private static final int TOMAR_FOTO = 41, SELECCIONAR_IMAGEN = 42, PERMISO_CAMARA = 43,
+            ESCANEAR_VIVO = 44, PERMISO_CAMARA_VIVO = 45;
     private final EurekaControlador controlador = new EurekaControlador();
     private String token;
     private Cuenta cuentaActiva;
@@ -24,6 +38,9 @@ public final class PagosQrActivity extends VistaBaseActivity {
     private ImageView imgQr;
     private Button btnPagar;
     private TextView txtHistorial;
+    private Button btnCamara;
+    private Button btnGaleria;
+    private Uri fotoUri;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -41,6 +58,10 @@ public final class PagosQrActivity extends VistaBaseActivity {
         contenedor().addView(imgQr, imgLp);
 
         txtTokenQr = campo("Token QR del comercio", InputType.TYPE_CLASS_TEXT);
+        botonSecundario("Escanear QR en vivo", this::escanearEnVivo);
+        btnCamara = botonSecundario("Escanear con cámara", this::escanearConCamara);
+        btnGaleria = botonSecundario("Subir imagen", () -> startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT)
+                .setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), SELECCIONAR_IMAGEN));
         txtImporte = campo("Importe a pagar", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         txtImporte.setText("25.00");
         btnPagar = accion("Confirmar pago QR", this::pagar);
@@ -84,6 +105,94 @@ public final class PagosQrActivity extends VistaBaseActivity {
             listo(btnPagar, "Confirmar pago QR");
             mensaje(err);
         });
+    }
+
+    private void escanearConCamara() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, PERMISO_CAMARA);
+            return;
+        }
+        try {
+            File dir = new File(getCacheDir(), "images");
+            if (!dir.exists() && !dir.mkdirs()) throw new IOException("No se pudo preparar la carpeta de fotos.");
+            fotoUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", File.createTempFile("qr_", ".jpg", dir));
+            Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, fotoUri)
+                    .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(i, TOMAR_FOTO);
+        } catch (Exception e) {
+            mensaje("No se pudo abrir la cámara: " + e.getMessage());
+        }
+    }
+
+    /** Abre la vista previa de la cámara; el QR se detecta solo y llena el token. */
+    private void escanearEnVivo() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, PERMISO_CAMARA_VIVO);
+            return;
+        }
+        startActivityForResult(new ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                .setPrompt("Apunte la cámara al código QR del comercio").setBeepEnabled(false)
+                .setOrientationLocked(true).createScanIntent(this), ESCANEAR_VIVO);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int solicitud, String[] permisos, int[] resultados) {
+        super.onRequestPermissionsResult(solicitud, permisos, resultados);
+        if (solicitud != PERMISO_CAMARA && solicitud != PERMISO_CAMARA_VIVO) return;
+        if (resultados.length > 0 && resultados[0] == PackageManager.PERMISSION_GRANTED) {
+            if (solicitud == PERMISO_CAMARA) escanearConCamara(); else escanearEnVivo();
+        } else mensaje("Se necesita el permiso de cámara para escanear el código QR.");
+    }
+
+    @Override
+    protected void onActivityResult(int solicitud, int resultado, Intent datos) {
+        super.onActivityResult(solicitud, resultado, datos);
+        if (resultado != RESULT_OK) return;
+        if (solicitud == ESCANEAR_VIVO) {
+            String leido = ScanIntentResult.parseActivityResult(resultado, datos).getContents();
+            if (leido == null) return;
+            txtTokenQr.setText(PagoQr.tokenDeQr(leido));
+            mensaje("Código QR leído.");
+            return;
+        }
+        Uri imagen = solicitud == TOMAR_FOTO ? fotoUri
+                : solicitud == SELECCIONAR_IMAGEN && datos != null ? datos.getData() : null;
+        if (imagen == null) return;
+        Button boton = solicitud == TOMAR_FOTO ? btnCamara : btnGaleria;
+        String etiqueta = boton.getText().toString();
+        esperar(boton);
+        controlador.leerQr(token, () -> imagenBase64(imagen), tokenQr -> {
+            listo(boton, etiqueta);
+            txtTokenQr.setText(tokenQr);
+            mensaje("Código QR leído.");
+        }, err -> {
+            listo(boton, etiqueta);
+            mensaje(err);
+        });
+    }
+
+    /** Reduce la imagen (hasta ~1600 px) y la codifica en Base64 (JPEG) para el servidor. */
+    private String imagenBase64(Uri imagen) throws IOException {
+        BitmapFactory.Options limites = new BitmapFactory.Options();
+        limites.inJustDecodeBounds = true;
+        try (InputStream entrada = getContentResolver().openInputStream(imagen)) {
+            BitmapFactory.decodeStream(entrada, null, limites);
+        }
+        BitmapFactory.Options opciones = new BitmapFactory.Options();
+        opciones.inSampleSize = 1;
+        while (Math.max(limites.outWidth, limites.outHeight) / opciones.inSampleSize > 1600) opciones.inSampleSize *= 2;
+        Bitmap bmp;
+        try (InputStream entrada = getContentResolver().openInputStream(imagen)) {
+            bmp = BitmapFactory.decodeStream(entrada, null, opciones);
+        }
+        if (bmp == null) throw new IOException("No se pudo abrir la imagen.");
+        try {
+            ByteArrayOutputStream salida = new ByteArrayOutputStream();
+            bmp.compress(Bitmap.CompressFormat.JPEG, 90, salida);
+            return Base64.encodeToString(salida.toByteArray(), Base64.NO_WRAP);
+        } finally {
+            bmp.recycle();
+        }
     }
 
     private Cuenta obtenerCuentaActiva() {

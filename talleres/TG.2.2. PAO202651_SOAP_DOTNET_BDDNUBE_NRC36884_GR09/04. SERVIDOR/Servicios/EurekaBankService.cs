@@ -74,6 +74,7 @@ public sealed class EurekaBankService(EurekaBankRepository repositorio, Sesiones
 
     private readonly FrankfurterClient _frankfurter = new();
     private readonly QrGeneratorService _qrGenerator = new();
+    private readonly QrReaderService _qrReader = new();
 
     public void CerrarSesion(string? token) => sesiones.Revocar(token);
 
@@ -99,6 +100,21 @@ public sealed class EurekaBankService(EurekaBankRepository repositorio, Sesiones
     {
         ExigirSesion(token);
         return _qrGenerator.GenerarPngBase64(tokenQr);
+    }
+
+    /// <summary>Decodifica la imagen (Base64, admite prefijo data:image/...;base64,) y devuelve el token QR del comercio.</summary>
+    public string LeerQr(string? token, string? imagenBase64)
+    {
+        ExigirSesion(token);
+        var texto = imagenBase64?.Trim() ?? "";
+        var coma = texto.StartsWith("data:", StringComparison.OrdinalIgnoreCase) ? texto.IndexOf(',') : -1;
+        if (coma >= 0) texto = texto[(coma + 1)..];
+        byte[] imagen;
+        try { imagen = Convert.FromBase64String(texto); }
+        catch (FormatException) { imagen = []; }
+        var contenido = _qrReader.Decodificar(imagen)?.Trim();
+        if (string.IsNullOrEmpty(contenido)) throw new ArgumentException("No se encontró un código QR en la imagen.");
+        return contenido.StartsWith("EUREKABANK|PAY|", StringComparison.Ordinal) ? contenido["EUREKABANK|PAY|".Length..].Trim() : contenido;
     }
 
     public Task<ec.edu.monster.Modelos.PagoQr> PagarConQrAsync(string? token, string cuentaOrigen, string tokenQr,

@@ -207,6 +207,19 @@ public final class EurekaControlador {
         });
     }
 
+    /** Codifica la imagen fuera del hilo de UI y pide al servidor leer el QR. */
+    public void leerQr(String token, java.util.concurrent.Callable<String> imagenBase64,
+                       Consumer<String> respuesta, Consumer<String> error) {
+        RED.execute(() -> {
+            try {
+                String tokenQr = servicio.leerQr(token, imagenBase64.call());
+                UI.post(() -> respuesta.accept(tokenQr));
+            } catch (Exception e) {
+                UI.post(() -> error.accept(e.getMessage() != null ? e.getMessage() : "No se pudo leer el código QR."));
+            }
+        });
+    }
+
     public void pagarConQr(String token, String cuentaOrigen, String tokenQr, String importeTxt,
                            Consumer<PagoQr> respuesta, Consumer<String> error) {
         try {

@@ -747,6 +747,67 @@ public partial class MainPage : ContentPage
         catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
     }
 
+    // Escaneo en vivo: el QR se decodifica en el teléfono, sin enviar foto al servidor.
+    private async void EscanearQrEnVivo_Clicked(object? sender, EventArgs e)
+    {
+        if (await Permissions.RequestAsync<Permissions.Camera>() != PermissionStatus.Granted)
+        {
+            MensajePagosQr.Text = "Se necesita permiso de cámara para escanear el QR.";
+            return;
+        }
+        try
+        {
+            var texto = await EscaneoQrPage.EscanearAsync(Navigation);
+            if (texto is null) return;
+            TokenQrEntry.Text = EscaneoQrPage.ExtraerToken(texto);
+            MensajePagosQr.Text = "Código QR leído.";
+        }
+        catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
+    }
+
+    // La foto (cámara o galería) se envía al servidor SOAP (leerQr), que decodifica el QR.
+    private async void EscanearQrCamara_Clicked(object? sender, EventArgs e)
+    {
+        if (!MediaPicker.Default.IsCaptureSupported) { MensajePagosQr.Text = "Este dispositivo no tiene cámara disponible."; return; }
+        if (await Permissions.RequestAsync<Permissions.Camera>() != PermissionStatus.Granted)
+        {
+            MensajePagosQr.Text = "Se necesita permiso de cámara para escanear el QR.";
+            return;
+        }
+        await LeerQrAsync(() => MediaPicker.Default.CapturePhotoAsync(OpcionesFoto()));
+    }
+
+    private async void ElegirImagenQr_Clicked(object? sender, EventArgs e) =>
+        await LeerQrAsync(async () =>
+        {
+            var opciones = OpcionesFoto();
+            opciones.SelectionLimit = 1;
+            return (await MediaPicker.Default.PickPhotosAsync(opciones))?.FirstOrDefault();
+        });
+
+    // Reduce la foto para que el envío sea liviano (el servidor acepta hasta 8 MB).
+    private static MediaPickerOptions OpcionesFoto() => new()
+    {
+        Title = "Código QR del comercio", MaximumWidth = 1280, MaximumHeight = 1280, CompressionQuality = 85, RotateImage = true
+    };
+
+    private async Task LeerQrAsync(Func<Task<FileResult?>> obtenerFoto)
+    {
+        if (_controlador == null) return;
+        try
+        {
+            var foto = await obtenerFoto();
+            if (foto is null) return;
+            MensajePagosQr.Text = "Leyendo el código QR en el servidor…";
+            using var flujo = await foto.OpenReadAsync();
+            using var memoria = new MemoryStream();
+            await flujo.CopyToAsync(memoria);
+            TokenQrEntry.Text = await _controlador.LeerQrAsync(memoria.ToArray());
+            MensajePagosQr.Text = "Código QR leído.";
+        }
+        catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
+    }
+
     private async void PagarQr_Clicked(object? sender, EventArgs e)
     {
         if (_controlador == null || _cuentaActiva == null) return;

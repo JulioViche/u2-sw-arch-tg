@@ -34,7 +34,7 @@ app.UseServiceModel(serviceBuilder =>
 {
     serviceBuilder
         .AddService<ControladorEurekaSoap>()
-        .AddServiceEndpoint<ControladorEurekaSoap, IContratoEureka>(new BasicHttpBinding(), "/WSEureka");
+        .AddServiceEndpoint<ControladorEurekaSoap, IContratoEureka>(Binding(), "/WSEureka");
     serviceBuilder.ConfigureServiceHostBase<ControladorEurekaSoap>(host =>
     {
         foreach (var endpoint in host.Description.Endpoints)
@@ -45,6 +45,15 @@ app.UseServiceModel(serviceBuilder =>
 app.Services.GetRequiredService<ServiceMetadataBehavior>().HttpGetEnabled = true;
 app.MapGet("/", () => Results.Text("EurekaBank SOAP disponible. Consulte /WSEureka?wsdl."));
 app.Run();
+
+// leerQr recibe la imagen en Base64 (hasta 8 MB ≈ 11 MB de texto); el límite por defecto (64 KB) la rechazaría.
+static BasicHttpBinding Binding()
+{
+    const int limite = 12 * 1024 * 1024;
+    var binding = new BasicHttpBinding { MaxReceivedMessageSize = limite, MaxBufferSize = limite };
+    binding.ReaderQuotas.MaxStringContentLength = limite;
+    return binding;
+}
 
 static string LeerContrasena()
 {

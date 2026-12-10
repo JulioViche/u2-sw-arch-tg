@@ -212,6 +212,11 @@
                 <Border Style="{StaticResource Tarjeta}">
                     <VerticalStackLayout Spacing="4">
                         <Image x:Name="ImagenQrComercio" WidthRequest="180" HeightRequest="180" HorizontalOptions="Center" />
+                        <Button Text="Escanear QR en vivo" Clicked="EscanearQrEnVivo_Clicked" Margin="0,6,0,0" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,6,0,6">
+                            <Button Text="Escanear con cámara" Clicked="EscanearQrCamara_Clicked" Style="{StaticResource BotonSecundario}" />
+                            <Button Grid.Column="1" Text="Subir imagen" Clicked="ElegirImagenQr_Clicked" Style="{StaticResource BotonSecundario}" />
+                        </Grid>
                         <Label Text="Token QR del comercio" Style="{StaticResource EtiquetaCampo}" />
                         <Entry x:Name="TokenQrEntry" Placeholder="Token QR" />
                         <Label Text="Importe a pagar" Style="{StaticResource EtiquetaCampo}" />

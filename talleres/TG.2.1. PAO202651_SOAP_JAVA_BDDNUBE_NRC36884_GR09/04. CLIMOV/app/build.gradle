@@ -21,6 +21,12 @@ android {
     }
 }
 
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+    testImplementation 'junit:junit:4.13.2'
+}
+
 tasks.register('installAndLaunchDebug') {
     group = 'application'
     description = 'Instala y abre la aplicación debug en el dispositivo Android conectado.'

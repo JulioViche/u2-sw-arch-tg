@@ -218,6 +218,7 @@
                         <Entry x:Name="TokenQrEntry" Placeholder="Token QR" />
                         <Label Text="Importe a pagar" Style="{StaticResource EtiquetaCampo}" />
                         <Entry x:Name="ImporteQrEntry" Placeholder="25.00" Keyboard="Numeric" Text="25.00" />
+                        <Button Text="Escanear QR en vivo" Clicked="EscanearQrEnVivo_Clicked" Style="{StaticResource BotonSecundario}" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                             <Button Text="Escanear con cámara" Clicked="EscanearQrCamara_Clicked" Style="{StaticResource BotonSecundario}" />
                             <Button Grid.Column="1" Text="Elegir imagen" Clicked="ElegirImagenQr_Clicked" Style="{StaticResource BotonSecundario}" />

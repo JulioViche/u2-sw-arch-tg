@@ -37,4 +37,25 @@ public final class QrGenerator {
             throw new IllegalStateException("Error al generar la imagen QR.", e);
         }
     }
+
+    /** Lee el texto de un QR desde una imagen PNG/JPG. */
+    public String decodificar(byte[] imagen) {
+        java.awt.image.BufferedImage img;
+        try {
+            img = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(imagen));
+        } catch (java.io.IOException e) {
+            img = null;
+        }
+        if (img == null) throw new IllegalArgumentException("El archivo no es una imagen válida (PNG o JPG).");
+        Map<com.google.zxing.DecodeHintType, Object> hints = new EnumMap<>(com.google.zxing.DecodeHintType.class);
+        hints.put(com.google.zxing.DecodeHintType.TRY_HARDER, Boolean.TRUE);
+        hints.put(com.google.zxing.DecodeHintType.POSSIBLE_FORMATS, java.util.List.of(BarcodeFormat.QR_CODE));
+        try {
+            com.google.zxing.BinaryBitmap bitmap = new com.google.zxing.BinaryBitmap(new com.google.zxing.common.HybridBinarizer(
+                    new com.google.zxing.client.j2se.BufferedImageLuminanceSource(img)));
+            return new com.google.zxing.MultiFormatReader().decode(bitmap, hints).getText();
+        } catch (com.google.zxing.NotFoundException e) {
+            throw new IllegalArgumentException("No se encontró un código QR en la imagen.");
+        }
+    }
 }

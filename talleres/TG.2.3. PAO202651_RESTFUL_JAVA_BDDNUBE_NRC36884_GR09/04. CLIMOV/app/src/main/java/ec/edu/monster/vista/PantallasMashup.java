@@ -28,6 +28,8 @@ import ec.edu.monster.modelo.Cuenta;
 import ec.edu.monster.modelo.Establecimiento;
 import ec.edu.monster.modelo.PagoQr;
 import ec.edu.monster.modelo.TasaCambio;
+import com.journeyapps.barcodescanner.ScanIntentResult;
+import com.journeyapps.barcodescanner.ScanOptions;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -36,6 +38,7 @@ final class PantallasMashup {
     private static final int SELECCIONAR_IMAGEN = 41;
     private static final int TOMAR_FOTO = 42;
     private static final int PERMISO_UBICACION = 43;
+    private static final int PERMISO_CAMARA = 44, PERMISO_CAMARA_VIVO = 45, ESCANEAR_VIVO = 46;
     private static final int TEXTO = Color.rgb(33, 25, 51), MUTED = Color.rgb(101, 93, 116), TURQUESA = Color.rgb(92, 53, 178);
     private static final double LAT_ESPE = -0.3126, LON_ESPE = -78.4458;
     private static final String[] MONEDAS = {"USD", "EUR", "GBP", "MXN", "COP", "PEN", "BRL", "CHF", "JPY"};
@@ -99,6 +102,9 @@ final class PantallasMashup {
         galeria.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
         fila.addView(camara);
         fila.addView(galeria);
+        Button vivo = a.boton("Escanear QR en vivo", false);
+        vivo.setOnClickListener(v -> escanearEnVivo());
+        t.addView(vivo);
         t.addView(fila);
         camara.setOnClickListener(v -> abrirCamara());
         galeria.setOnClickListener(v -> a.startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT)
@@ -150,7 +156,23 @@ final class PantallasMashup {
         });
     }
 
+    /** Abre la vista previa de la cámara; el QR se detecta solo y llena el token. */
+    private void escanearEnVivo() {
+        if (a.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            a.requestPermissions(new String[]{Manifest.permission.CAMERA}, PERMISO_CAMARA_VIVO);
+            return;
+        }
+        a.startActivityForResult(new ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                .setPrompt("Apunte la cámara al código QR del comercio").setBeepEnabled(false)
+                .setOrientationLocked(true).createScanIntent(a), ESCANEAR_VIVO);
+    }
+
     private void abrirCamara() {
+        // Con CAMERA declarado en el manifiesto, ACTION_IMAGE_CAPTURE exige el permiso concedido.
+        if (a.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            a.requestPermissions(new String[]{Manifest.permission.CAMERA}, PERMISO_CAMARA);
+            return;
+        }
         try {
             java.io.File dir = new java.io.File(a.getCacheDir(), "images");
             if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("No se pudo preparar la carpeta de fotos.");
@@ -167,6 +189,14 @@ final class PantallasMashup {
 
     void alSeleccionarImagen(int solicitud, int resultado, android.content.Intent datos) {
         if (resultado != Activity.RESULT_OK) return;
+        if (solicitud == ESCANEAR_VIVO) {
+            String leido = ScanIntentResult.parseActivityResult(resultado, datos).getContents();
+            if (leido == null || contenidoQr == null) return;
+            contenidoQr.setText(PagoQr.tokenDeQr(leido));
+            comercioLeido.setText("");
+            a.estado.setText("Código QR leído. Elija la cuenta y el importe, y confirme.");
+            return;
+        }
         android.net.Uri imagen = solicitud == TOMAR_FOTO ? fotoUri
                 : solicitud == SELECCIONAR_IMAGEN && datos != null ? datos.getData() : null;
         if (imagen == null || contenidoQr == null) return;
@@ -439,6 +469,12 @@ final class PantallasMashup {
     }
 
     void alResultadoPermiso(int requestCode, int[] grantResults) {
+        if (requestCode == PERMISO_CAMARA || requestCode == PERMISO_CAMARA_VIVO) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                if (requestCode == PERMISO_CAMARA) abrirCamara(); else escanearEnVivo();
+            } else a.estado.setText("Se necesita el permiso de cámara para escanear el código QR.");
+            return;
+        }
         if (requestCode != PERMISO_UBICACION) return;
         boolean ok = false;
         for (int g : grantResults) if (g == PackageManager.PERMISSION_GRANTED) ok = true;
