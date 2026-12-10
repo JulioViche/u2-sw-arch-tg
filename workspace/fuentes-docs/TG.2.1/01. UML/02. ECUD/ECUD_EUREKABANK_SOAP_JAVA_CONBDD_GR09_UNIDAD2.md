@@ -289,3 +289,55 @@ Flujo alternativo:
 Casos de uso incluidos: Iniciar sesión (ECUD1).
 
 Casos de uso extendidos: Ninguno.
+
+## Referencias
+
+[1] J. Yu, B. Benatallah, F. Casati y F. Daniel, "Understanding mashup development," IEEE Internet Computing, vol. 12, n.º 5, pp. 44–52, 2008, doi: 10.1109/MIC.2008.114.
+
+[2] M. P. Papazoglou, P. Traverso, S. Dustdar y F. Leymann, "Service-oriented computing: State of the art and research challenges," Computer, vol. 40, n.º 11, pp. 38–45, 2007, doi: 10.1109/MC.2007.400.
+
+[3] C. Pautasso, O. Zimmermann y F. Leymann, "RESTful web services vs. 'big' web services: Making the right architectural decision," en Proc. 17th Int. Conf. World Wide Web (WWW '08), 2008, pp. 805–814, doi: 10.1145/1367497.1367606.
+
+[4] P. Mell y T. Grance, "The NIST definition of cloud computing," NIST, Gaithersburg, MD, EE. UU., SP 800-145, 2011, doi: 10.6028/NIST.SP.800-145.
+
+[5] D. Luxen y C. Vetter, "Real-time routing with OpenStreetMap data," en Proc. 19th ACM SIGSPATIAL Int. Conf. Advances in Geographic Information Systems, 2011, pp. 513–516, doi: 10.1145/2093973.2094062.
+
+[6] W3C, "SOAP Version 1.2 Part 1: Messaging Framework (Second Edition)," W3C Recommendation, 2007. [En línea]. Disponible: https://www.w3.org/TR/soap12-part1/
+
+[7] W3C, "Web Services Description Language (WSDL) 1.1," W3C Note, 2001. [En línea]. Disponible: https://www.w3.org/TR/wsdl
+
+[8] R. Fielding, M. Nottingham y J. Reschke, Eds., "HTTP semantics," IETF, RFC 9110, 2022, doi: 10.17487/RFC9110.
+
+[9] K. Moriarty, B. Kaliski y A. Rusch, "PKCS #5: Password-based cryptography specification version 2.1," IETF, RFC 8018, 2017, doi: 10.17487/RFC8018.
+
+[10] ISO/IEC/IEEE 29148:2018, Systems and software engineering — Life cycle processes — Requirements engineering, ISO, Ginebra, 2018.
+
+[11] ISO/IEC 18004:2015, Information technology — Automatic identification and data capture techniques — QR Code bar code symbology specification, ISO, Ginebra, 2015.
+
+[12] Object Management Group, "OMG Unified Modeling Language (OMG UML), Version 2.5.1," formal/17-12-05, 2017. [En línea]. Disponible: https://www.omg.org/spec/UML/2.5.1
+
+[13] Amazon Web Services, "Amazon EC2 User Guide." [En línea]. Disponible: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/
+
+[14] Amazon Web Services, "AWS Systems Manager Session Manager," AWS Systems Manager User Guide. [En línea]. Disponible: https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html
+
+[15] Amazon Web Services, "What is AWS Secrets Manager?" [En línea]. Disponible: https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html
+
+[16] Eclipse Foundation, "Jakarta EE Platform 11." [En línea]. Disponible: https://jakarta.ee/specifications/platform/11/
+
+[17] Eclipse Foundation, "Jakarta XML Web Services 4.0." [En línea]. Disponible: https://jakarta.ee/specifications/xml-web-services/4.0/
+
+[18] Payara Services, "Payara Server Community Documentation." [En línea]. Disponible: https://docs.payara.fish/community/
+
+[19] Oracle, "MySQL 8.4 Reference Manual." [En línea]. Disponible: https://dev.mysql.com/doc/refman/8.4/en/
+
+[20] Google, "Android Developers: Guía para desarrolladores." [En línea]. Disponible: https://developer.android.com/guide
+
+[21] ZXing Project, "ZXing ('Zebra Crossing') barcode scanning library." [En línea]. Disponible: https://github.com/zxing/zxing
+
+[22] Frankfurter, "Frankfurter API documentation." [En línea]. Disponible: https://frankfurter.dev/
+
+[23] European Central Bank, "Euro foreign exchange reference rates." [En línea]. Disponible: https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html
+
+[24] Leaflet, "Leaflet API reference, v1.9.4." [En línea]. Disponible: https://leafletjs.com/reference.html
+
+[25] OpenStreetMap Foundation, "Copyright and License." [En línea]. Disponible: https://www.openstreetmap.org/copyright

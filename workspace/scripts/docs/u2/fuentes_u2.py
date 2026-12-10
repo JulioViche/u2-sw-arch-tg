@@ -391,7 +391,89 @@ def manual(t, cfg):
         codigo = [mascarar(l.rstrip()) for l in f.read_text(encoding="utf-8-sig").splitlines()]
         out += [f"### 15.{i} {f.name}", f"Script: 03. BDD/{f.name}. {tipo_sql(f)}. {p}", f"```{lenguaje}",
                 *codigo, "```"]
-    return unir(out)
+    return unir(out + seccion_referencias(cfg))
+
+
+def referencias(cfg):
+    """Referencias IEEE: artículos científicos, normas y documentación oficial de las tecnologías usadas."""
+    soap, java = cfg["proto"] == "SOAP", cfg["java"]
+    r = [
+        'J. Yu, B. Benatallah, F. Casati y F. Daniel, "Understanding mashup development," IEEE Internet Computing, '
+        'vol. 12, n.º 5, pp. 44–52, 2008, doi: 10.1109/MIC.2008.114.',
+        'M. P. Papazoglou, P. Traverso, S. Dustdar y F. Leymann, "Service-oriented computing: State of the art and '
+        'research challenges," Computer, vol. 40, n.º 11, pp. 38–45, 2007, doi: 10.1109/MC.2007.400.',
+        'C. Pautasso, O. Zimmermann y F. Leymann, "RESTful web services vs. \'big\' web services: Making the right '
+        'architectural decision," en Proc. 17th Int. Conf. World Wide Web (WWW \'08), 2008, pp. 805–814, '
+        'doi: 10.1145/1367497.1367606.',
+        'P. Mell y T. Grance, "The NIST definition of cloud computing," NIST, Gaithersburg, MD, EE. UU., '
+        'SP 800-145, 2011, doi: 10.6028/NIST.SP.800-145.',
+        'D. Luxen y C. Vetter, "Real-time routing with OpenStreetMap data," en Proc. 19th ACM SIGSPATIAL Int. Conf. '
+        'Advances in Geographic Information Systems, 2011, pp. 513–516, doi: 10.1145/2093973.2094062.',
+    ]
+    if soap:
+        r += ['W3C, "SOAP Version 1.2 Part 1: Messaging Framework (Second Edition)," W3C Recommendation, 2007. '
+              '[En línea]. Disponible: https://www.w3.org/TR/soap12-part1/',
+              'W3C, "Web Services Description Language (WSDL) 1.1," W3C Note, 2001. [En línea]. Disponible: '
+              'https://www.w3.org/TR/wsdl']
+    else:
+        r += ['R. T. Fielding, "Architectural styles and the design of network-based software architectures," '
+              'tesis doctoral, University of California, Irvine, 2000.',
+              'T. Bray, Ed., "The JavaScript Object Notation (JSON) data interchange format," IETF, RFC 8259, 2017, '
+              'doi: 10.17487/RFC8259.']
+    r += [
+        'R. Fielding, M. Nottingham y J. Reschke, Eds., "HTTP semantics," IETF, RFC 9110, 2022, '
+        'doi: 10.17487/RFC9110.',
+        'K. Moriarty, B. Kaliski y A. Rusch, "PKCS #5: Password-based cryptography specification version 2.1," '
+        'IETF, RFC 8018, 2017, doi: 10.17487/RFC8018.',
+        'ISO/IEC/IEEE 29148:2018, Systems and software engineering — Life cycle processes — Requirements '
+        'engineering, ISO, Ginebra, 2018.',
+        'ISO/IEC 18004:2015, Information technology — Automatic identification and data capture techniques — '
+        'QR Code bar code symbology specification, ISO, Ginebra, 2015.',
+        'Object Management Group, "OMG Unified Modeling Language (OMG UML), Version 2.5.1," formal/17-12-05, 2017. '
+        '[En línea]. Disponible: https://www.omg.org/spec/UML/2.5.1',
+        'Amazon Web Services, "Amazon EC2 User Guide." [En línea]. Disponible: '
+        'https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/',
+        'Amazon Web Services, "AWS Systems Manager Session Manager," AWS Systems Manager User Guide. [En línea]. '
+        'Disponible: https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html',
+        'Amazon Web Services, "What is AWS Secrets Manager?" [En línea]. Disponible: '
+        'https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html',
+    ]
+    if java:
+        r += ['Eclipse Foundation, "Jakarta EE Platform 11." [En línea]. Disponible: '
+              'https://jakarta.ee/specifications/platform/11/',
+              ('Eclipse Foundation, "Jakarta XML Web Services 4.0." [En línea]. Disponible: '
+               'https://jakarta.ee/specifications/xml-web-services/4.0/') if soap else
+              ('Eclipse Foundation, "Jakarta RESTful Web Services 4.0." [En línea]. Disponible: '
+               'https://jakarta.ee/specifications/restful-ws/4.0/'),
+              'Payara Services, "Payara Server Community Documentation." [En línea]. Disponible: '
+              'https://docs.payara.fish/community/',
+              'Oracle, "MySQL 8.4 Reference Manual." [En línea]. Disponible: https://dev.mysql.com/doc/refman/8.4/en/',
+              'Google, "Android Developers: Guía para desarrolladores." [En línea]. Disponible: '
+              'https://developer.android.com/guide',
+              'ZXing Project, "ZXing (\'Zebra Crossing\') barcode scanning library." [En línea]. Disponible: '
+              'https://github.com/zxing/zxing']
+    else:
+        r += ['Microsoft, "Documentación de .NET." [En línea]. Disponible: https://learn.microsoft.com/dotnet/',
+              ('.NET Foundation, "CoreWCF." [En línea]. Disponible: https://github.com/CoreWCF/CoreWCF') if soap else
+              ('Microsoft, "Documentación de ASP.NET Core." [En línea]. Disponible: '
+               'https://learn.microsoft.com/aspnet/core/'),
+              'Microsoft, "Documentación técnica de SQL Server." [En línea]. Disponible: '
+              'https://learn.microsoft.com/sql/sql-server/',
+              'Microsoft, "Documentación de .NET MAUI." [En línea]. Disponible: https://learn.microsoft.com/dotnet/maui/',
+              'QRCoder Project, "QRCoder." [En línea]. Disponible: https://github.com/Shane32/QRCoder']
+    r += [
+        'Frankfurter, "Frankfurter API documentation." [En línea]. Disponible: https://frankfurter.dev/',
+        'European Central Bank, "Euro foreign exchange reference rates." [En línea]. Disponible: '
+        'https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html',
+        'Leaflet, "Leaflet API reference, v1.9.4." [En línea]. Disponible: https://leafletjs.com/reference.html',
+        'OpenStreetMap Foundation, "Copyright and License." [En línea]. Disponible: '
+        'https://www.openstreetmap.org/copyright',
+    ]
+    return [f"[{i}] {x}" for i, x in enumerate(r, 1)]
+
+
+def seccion_referencias(cfg):
+    return ["## Referencias", *referencias(cfg)]
 
 
 def unir(bloques):
@@ -435,7 +517,7 @@ def ecud(t, cfg, autores):
                 "Flujo alternativo:\n" + "\n".join(f"- {a}" for a in alt),
                 f"Casos de uso incluidos: {inc}",
                 f"Casos de uso extendidos: {ext}"]
-    return unir(out)
+    return unir(out + seccion_referencias(cfg))
 
 
 def ers(t, cfg):
@@ -481,7 +563,7 @@ def ers(t, cfg):
            "## Trazabilidad",
            tabla("Trazabilidad de los requisitos de la Unidad 2.", ["Requisito", "Caso de uso", "Clientes"],
                  [(a, c, "Web y móvil" if c in MOVIL_SI[t] else "Web") for a, _, c in rf])]
-    return unir(out)
+    return unir(out + seccion_referencias(cfg))
 
 
 def main(lista):
@@ -507,4 +589,7 @@ if __name__ == "__main__":
     assert mascarar("SET contrasena = 'pbkdf2-sha256$600$a$b' -- x -> Clave123!") == \
         "SET contrasena = '<hash PBKDF2 omitido>' -- x -> <contraseña omitida>"
     assert mascarar("HASHBYTES('SHA1', 'chicho'), SHA('flaca')") == "HASHBYTES('SHA1', '<omitida>'), SHA('<omitida>')"
+    for _c in TALLERES.values():
+        _r = referencias(_c)
+        assert len(_r) == len(set(_r)) >= 24 and all("doi:" in x or "http" in x or "ISO" in x or "tesis" in x for x in _r)
     main(sys.argv[1:] or list(TALLERES))
