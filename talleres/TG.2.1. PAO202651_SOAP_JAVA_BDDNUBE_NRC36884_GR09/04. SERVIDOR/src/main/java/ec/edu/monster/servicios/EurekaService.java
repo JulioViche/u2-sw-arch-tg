@@ -149,7 +149,7 @@ public final class EurekaService {
 
     /** Decodifica la imagen (Base64, admite prefijo data:image/...;base64,) y devuelve el token QR del comercio. */
     public String leerQr(String token, String imagenBase64) {
-        exigirSesion(token);
+        ec.edu.monster.seguridad.LimiteLecturasQr.registrar(exigirSesion(token).usuario());
         if (imagenBase64 == null || imagenBase64.isBlank()) throw new IllegalArgumentException("Adjunte la imagen del código QR.");
         String datos = imagenBase64.strip();
         int coma = datos.indexOf(',');

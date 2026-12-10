@@ -176,7 +176,7 @@ public final class EurekaBankService {
 
     /** Decodifica en el servidor la imagen de un QR y devuelve su token y el comercio activo. */
     public java.util.Map<String, Object> leerQr(String token, String imagenBase64) throws SQLException {
-        exigirSesion(token);
+        ec.edu.monster.seguridad.LimiteLecturasQr.registrar(exigirSesion(token).usuario());
         if (imagenBase64 == null || imagenBase64.isBlank()) throw new IllegalArgumentException("Adjunte la imagen del código QR.");
         String datos = imagenBase64.strip();
         int coma = datos.indexOf(',');
