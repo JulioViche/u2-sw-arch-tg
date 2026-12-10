@@ -1,0 +1,44 @@
+# Cliente móvil TG2.2 (.NET MAUI, SOAP). Efecto: registra un pago QR de 1.10 PEN en la cuenta de prueba.
+# En esta app la tecla Atrás cierra la aplicación: se usan sus botones "‹ Volver a operaciones".
+launch EurekaBank.Maui
+wait 3000
+fill Ingrese su usuario jperez
+fill Ingrese su contraseña Eureka123!
+key BACK
+shot 01-InicioSesion
+tap Ingresar
+wait 6000
+shot 02-MisCuentas
+tap Cuenta 00200002
+wait 4000
+shot 03-Operaciones
+tap Consultar movimientos
+wait 5000
+shot 04-Movimientos
+tap ‹ Volver a operaciones
+wait 3000
+tap Conversión monetaria
+wait 3000
+tap Convertir divisa
+wait 5000
+shot 05-ConversionMonetaria
+tap ‹ Volver a operaciones
+wait 3000
+tap Pagos con código QR
+wait 4000
+fill 25.00 1.10
+key BACK
+shot 06-PagoQrFormulario
+tap Confirmar pago QR
+wait 5000
+shot 07-PagoQrComprobante
+tap ‹ Volver a operaciones
+wait 3000
+tap Agencias y rutas
+wait 6000
+shot 08-AgenciasYRutas
+tap ‹ Volver a operaciones
+wait 3000
+tap Cerrar sesión
+wait 3000
+shot 09-CerrarSesion

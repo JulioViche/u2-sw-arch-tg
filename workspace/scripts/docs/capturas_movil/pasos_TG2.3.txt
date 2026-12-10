@@ -1,0 +1,50 @@
+# Cliente móvil TG2.3 (Android, REST). Efecto: registra un pago QR de 1.10 PEN en la cuenta de prueba.
+launch ec.edu.monster.eurekabank.rest
+fill Usuario jperez
+fill Contraseña Eureka123!
+key BACK
+shot 01-InicioSesion
+tap Iniciar sesión
+wait 5000
+shot 02-MenuMashupYCuentas
+tap Cuenta 00200002
+wait 3500
+shot 03-CuentaYMovimientos
+swipe up
+shot 04-Movimientos
+key BACK
+tap Conversión de divisas
+wait 2000
+tap Consultar conversión
+wait 5000
+shot 05-ConversionMonetaria
+key BACK
+tap Pagar con código QR
+wait 3000
+tap Supermercado Los Andes
+wait 2000
+fill Importe a pagar 1.10
+key BACK
+shot 06-PagoQrFormulario
+tap Confirmar pago
+wait 1500
+shot 07-PagoQrConfirmacion
+tap PAGAR
+wait 5000
+shot 08-PagoQrComprobante
+key BACK
+tap Historial de pagos QR
+wait 3500
+shot 09-HistorialPagosQr
+key BACK
+tap Agencias cercanas
+wait 7000
+shot 10-AgenciasYRutas
+key BACK
+tap Mi perfil
+wait 3500
+shot 11-MiPerfil
+key BACK
+tap Salir
+wait 3000
+shot 12-CerrarSesion

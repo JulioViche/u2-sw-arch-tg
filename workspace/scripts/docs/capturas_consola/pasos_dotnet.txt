@@ -1,0 +1,16 @@
+# Clientes de consola TG2.2 (.NET). Datos de prueba del laboratorio; no registra operaciones.
+wait 3000
+type jperez
+shot 01-InicioSesion
+type Eureka123!
+wait 3000
+shot 02-SeleccionCuenta
+type 1
+shot 03-MenuOperaciones
+type 1
+wait 2000
+shot 04-Movimientos
+type 4
+type 00200002
+wait 2000
+shot 05-TransferenciaRechazada

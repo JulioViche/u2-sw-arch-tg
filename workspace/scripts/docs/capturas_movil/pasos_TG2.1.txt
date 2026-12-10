@@ -1,0 +1,40 @@
+# Cliente móvil TG2.1 (Android, SOAP). Efecto: registra un pago QR de 1.10 PEN en la cuenta de prueba.
+launch ec.edu.monster.eurekabank
+fill Usuario jperez
+fill Contraseña Eureka123!
+key BACK
+shot 01-InicioSesion
+tap Ingresar
+wait 4000
+shot 02-MisCuentas
+tap Cuenta 00200002
+wait 3000
+shot 03-Operaciones
+tap Consultar movimientos
+wait 4000
+shot 04-Movimientos
+key BACK
+tap Conversión monetaria
+wait 2000
+tap Convertir divisa
+wait 5000
+shot 05-ConversionMonetaria
+key BACK
+tap Pagos con código QR
+wait 3000
+fill 25.00 1.10
+key BACK
+shot 06-PagoQrFormulario
+tap Confirmar pago QR
+wait 5000
+shot 07-PagoQrComprobante
+swipe up
+shot 08-HistorialPagosQr
+key BACK
+tap Agencias y rutas
+wait 5000
+shot 09-AgenciasYRutas
+key BACK
+tap Cerrar sesión
+wait 3000
+shot 10-CerrarSesion

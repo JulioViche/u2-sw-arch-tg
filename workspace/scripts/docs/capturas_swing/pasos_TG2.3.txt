@@ -1,0 +1,26 @@
+# Cliente de escritorio TG2.3 (Swing). Datos de prueba del laboratorio.
+size 1280 860
+fill 0 jperez
+fill 1 Eureka123!
+shot 01-InicioSesion
+click Iniciar sesión
+size 1280 860
+wait 3500
+shot 02-MisCuentas
+fill 0 25.00
+shot 03-DepositoFormulario
+fill 0
+fill 2 00200002
+fill 3 1.00
+shot 04-TransferenciaFormulario
+click Confirmar transferencia
+wait 2500
+shot 05-TransferenciaRechazada
+click OK
+scroll Movimientos de la cuenta
+wait 1500
+shot 06-Movimientos
+click Cerrar sesión
+wait 2000
+shot 07-CerrarSesion
+dump
