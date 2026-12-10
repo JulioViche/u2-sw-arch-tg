@@ -26,38 +26,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let activeAccountNum = '';
 
+    const sugerencias = document.querySelector('#cuentas-sugeridas');
+    const resumirDestino = () => {
+        if (!resumenTransferencia || !destinoSelect) return;
+        const destino = destinoSelect.value.trim();
+        resumenTransferencia.textContent = !/^[0-9]{8}$/.test(destino)
+            ? 'Escribe el número de la cuenta de destino (8 dígitos).'
+            : destino === activeAccountNum ? 'La cuenta de destino debe ser distinta de la de origen.'
+            : 'Desde ' + activeAccountNum + ' hacia ' + destino;
+    };
+
+    // El destino se escribe a mano; las cuentas propias de la misma moneda solo se sugieren.
     const poblarDestinos = (origenNumero, origenMoneda) => {
         if (!destinoSelect) return;
-        const currentSelected = destinoSelect.dataset.selected || destinoSelect.value;
-        destinoSelect.replaceChildren(new Option('Seleccione cuenta de destino', ''));
-
-        const aptas = accountsData.filter(a => a.numero && a.numero !== origenNumero && a.moneda === origenMoneda);
-        aptas.forEach(a => {
-            const label = a.numero + ' · ' + (a.nombre || a.moneda) + ' (' + a.simbolo + ' ' + a.saldo + ')';
-            const opt = new Option(label, a.numero);
-            if (a.numero === currentSelected) {
-                opt.selected = true;
-            }
-            destinoSelect.add(opt);
-        });
-
-        destinoSelect.disabled = destinoSelect.options.length <= 1;
-        if (resumenTransferencia) {
-            if (destinoSelect.disabled) {
-                resumenTransferencia.textContent = 'No tienes otra cuenta activa en la misma moneda.';
-            } else if (destinoSelect.value) {
-                resumenTransferencia.textContent = 'Desde ' + origenNumero + ' hacia ' + destinoSelect.value;
-            } else {
-                resumenTransferencia.textContent = 'Elige una cuenta de destino compatible para continuar.';
-            }
+        if (sugerencias) {
+            sugerencias.replaceChildren(...accountsData
+                .filter(a => a.numero && a.numero !== origenNumero && a.moneda === origenMoneda)
+                .map(a => new Option((a.nombre || a.moneda) + ' · ' + a.simbolo + ' ' + a.saldo, a.numero)));
         }
+        resumirDestino();
     };
 
     const cargarMovimientos = (numeroCuenta) => {
         if (!cuerpoMovimientos || !numeroCuenta) return;
         if (lblCuentaMovimientos) lblCuentaMovimientos.textContent = numeroCuenta;
         if (estadoMovimientos) estadoMovimientos.textContent = 'Consultando movimientos a la base de datos...';
-        cuerpoMovimientos.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px; color:#667b8e;">Cargando movimientos de la cuenta ' + numeroCuenta + '...</td></tr>';
+        cuerpoMovimientos.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:#655d74;">Cargando movimientos de la cuenta ' + numeroCuenta + '...</td></tr>';
 
         const url = (contextPath ? contextPath : '') + '/movimientos?cuenta=' + encodeURIComponent(numeroCuenta) + '&format=json';
 
@@ -68,7 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
             })
             .then(movs => {
                 if (!Array.isArray(movs) || movs.length === 0) {
-                    cuerpoMovimientos.innerHTML = '<tr class="empty-row"><td colspan="5" style="text-align:center; padding:20px; color:#667b8e;">No hay movimientos registrados para esta cuenta.</td></tr>';
+                    cuerpoMovimientos.innerHTML = '<tr class="empty-row"><td colspan="6" style="text-align:center; padding:20px; color:#655d74;">No hay movimientos registrados para esta cuenta.</td></tr>';
                     if (estadoMovimientos) estadoMovimientos.textContent = '0 movimientos registrados.';
                     return;
                 }
@@ -81,13 +75,14 @@ document.addEventListener('DOMContentLoaded', () => {
                         '<td>' + (m.tipo != null ? m.tipo : '') + '</td>' +
                         '<td><span class="badge ' + badgeClass + '">' + (m.accion != null ? m.accion : '') + '</span></td>' +
                         '<td><strong>' + (m.importe != null ? m.importe : '') + '</strong></td>' +
+                        '<td>' + (/^[0-9]{8}$/.test(m.cuentaReferencia || '') ? m.cuentaReferencia : '—') + '</td>' +
                         '</tr>';
                 });
                 cuerpoMovimientos.innerHTML = html;
                 if (estadoMovimientos) estadoMovimientos.textContent = 'Se cargaron ' + movs.length + ' movimientos en tiempo real.';
             })
             .catch(err => {
-                cuerpoMovimientos.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:16px; color:#842d3c;">No se pudieron cargar los movimientos en tiempo real.</td></tr>';
+                cuerpoMovimientos.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:16px; color:#873c2a;">No se pudieron cargar los movimientos en tiempo real.</td></tr>';
                 if (estadoMovimientos) estadoMovimientos.textContent = 'Error al consultar movimientos.';
             });
     };
@@ -143,15 +138,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    if (destinoSelect) {
-        destinoSelect.addEventListener('change', () => {
-            if (resumenTransferencia) {
-                resumenTransferencia.textContent = destinoSelect.value
-                    ? 'Desde ' + activeAccountNum + ' hacia ' + destinoSelect.value
-                    : 'Elige una cuenta de destino compatible para continuar.';
-            }
-        });
-    }
+    if (destinoSelect) destinoSelect.addEventListener('input', resumirDestino);
 
     if (btnRefrescarMovimientos) {
         btnRefrescarMovimientos.addEventListener('click', () => {

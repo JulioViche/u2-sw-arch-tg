@@ -4,20 +4,14 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import ec.edu.monster.modelo.Agencia;
-import ec.edu.monster.modelo.Cuenta;
-import ec.edu.monster.modelo.Establecimiento;
 import ec.edu.monster.modelo.Movimiento;
-import ec.edu.monster.modelo.PagoQr;
-import ec.edu.monster.modelo.TasaCambio;
+import ec.edu.monster.modelo.Cuenta;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -72,50 +66,6 @@ public final class ClienteEurekaRest {
     }
 
     public void cerrarSesion(String token) throws IOException, InterruptedException { enviar(token, "POST", "/logout", Map.of()); }
-
-    public TasaCambio convertirMoneda(String token, String origen, String destino, BigDecimal monto)
-            throws IOException, InterruptedException {
-        String url = baseUrl + "/conversion?origen=" + URLEncoder.encode(origen, StandardCharsets.UTF_8)
-                + "&destino=" + URLEncoder.encode(destino, StandardCharsets.UTF_8)
-                + "&monto=" + URLEncoder.encode(monto.toPlainString(), StandardCharsets.UTF_8);
-        return json.readValue(getJson(token, url), TasaCambio.class);
-    }
-
-    public List<Agencia> listarAgencias(String token) throws IOException, InterruptedException {
-        return json.readValue(getJson(token, baseUrl + "/agencias"), new TypeReference<>() { });
-    }
-
-    public List<Establecimiento> listarEstablecimientos(String token) throws IOException, InterruptedException {
-        return json.readValue(getJson(token, baseUrl + "/qr/establecimientos"), new TypeReference<>() { });
-    }
-
-    public String generarQrBase64(String token, String tokenQr) throws IOException, InterruptedException {
-        String url = baseUrl + "/qr/base64?tokenQr=" + URLEncoder.encode(tokenQr, StandardCharsets.UTF_8);
-        return json.readTree(getJson(token, url)).path("qrBase64").asText("");
-    }
-
-    public PagoQr pagarConQr(String token, String cuentaOrigen, String tokenQr, BigDecimal importe, String claveIdempotencia)
-            throws IOException, InterruptedException {
-        JsonNode node = enviar(token, "POST", "/qr/pagar", Map.of(
-                "cuentaOrigen", cuentaOrigen, "tokenQr", tokenQr,
-                "importe", importe, "claveIdempotencia", claveIdempotencia));
-        return json.treeToValue(node, PagoQr.class);
-    }
-
-    public List<PagoQr> listarPagosQr(String token) throws IOException, InterruptedException {
-        return json.readValue(getJson(token, baseUrl + "/qr/pagos"), new TypeReference<>() { });
-    }
-
-    public boolean anularPagoQr(String token, String referencia) throws IOException, InterruptedException {
-        return enviar(token, "POST", "/qr/anular", Map.of("referencia", referencia)).path("anulado").asBoolean(false);
-    }
-
-    private String getJson(String token, String url) throws IOException, InterruptedException {
-        HttpResponse<String> respuesta = enviarHttp(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10))
-                .header("Authorization", "Bearer " + token).GET().build());
-        revisar(respuesta);
-        return respuesta.body();
-    }
 
     private JsonNode enviar(String metodo, String ruta, Object cuerpo) throws IOException, InterruptedException {
         return enviar(null, metodo, ruta, cuerpo);

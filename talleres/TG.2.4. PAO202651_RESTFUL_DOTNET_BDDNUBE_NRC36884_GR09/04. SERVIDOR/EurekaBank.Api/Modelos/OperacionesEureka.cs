@@ -19,7 +19,7 @@ public sealed class DepositoRequest
     public decimal Importe { get; init; }
 }
 
-public sealed record CredencialUsuario(string Hash, string? CodigoCliente);
+public sealed record CredencialUsuario(string Hash, string? CodigoCliente, string Rol = "CLIENTE");
 public sealed record LoginResponse(bool Autenticado, string? Token);
 public sealed record CuentaResponse(string Numero, string Moneda, decimal Saldo);
 public sealed record DepositoResponse(bool Registrado);
@@ -45,7 +45,8 @@ public sealed record MovimientoResponse(
     DateTimeOffset Fecha,
     string Tipo,
     string Accion,
-    decimal Importe);
+    decimal Importe,
+    string? CuentaReferencia = null); // cuenta del otro lado de una transferencia
 
 public sealed record TasaCambioResponse(
     string Origen,
@@ -96,3 +97,68 @@ public sealed record PagoQrResponse(
     string Fecha);
 
 public sealed record AnularPagoQrRequest(string Referencia);
+
+public sealed record PerfilResponse(
+    string CodigoCliente,
+    string Usuario,
+    string Nombre,
+    string Identificacion,
+    string Ciudad,
+    string Direccion,
+    string Telefono,
+    string Correo,
+    string Rol);
+
+public sealed record RegistrarEstablecimientoRequest(
+    string? Nombre,
+    string? Ruc,
+    string? Direccion,
+    string? Telefono,
+    string? Correo,
+    string? CuentaReceptora);
+
+public sealed record EmitirQrRequest(int IdEstablecimiento);
+
+public sealed record CodigoQrResponse(
+    int IdQr,
+    int IdEstablecimiento,
+    string Establecimiento,
+    string TokenQr,
+    string Estado,
+    string Creacion,
+    string Expiracion);
+
+public sealed record LeerQrRequest(string? ImagenBase64);
+
+public sealed record LecturaQrResponse(string TokenQr, EstablecimientoResponse Establecimiento);
+
+public sealed record ComprobanteQrResponse(
+    string Referencia,
+    string Fecha,
+    string Establecimiento,
+    string Ruc,
+    string CuentaOrigen,
+    string CuentaDestino,
+    decimal Importe,
+    string Moneda,
+    string Estado);
+
+public sealed record ClienteResumenResponse(
+    string Codigo, string NombreCompleto, string Dni, string Ciudad, string Telefono, string Correo, string Usuario, int Cuentas);
+
+public sealed record ClienteDetalleResponse(
+    string Codigo, string Paterno, string Materno, string Nombre, string Dni, string Ciudad, string Direccion,
+    string Telefono, string Correo, string Usuario, string Rol, IReadOnlyList<CuentaResponse> Cuentas);
+
+public sealed record RegistrarClienteRequest(
+    string? Paterno, string? Materno, string? Nombre, string? Dni, string? Ciudad, string? Direccion,
+    string? Telefono, string? Correo, string? Usuario, string? Contrasena, string? Moneda);
+
+public sealed record ClienteRegistradoResponse(string Codigo, string NombreCompleto, string Cuenta, string Moneda, string Usuario);
+
+public sealed record CrearSolicitudPagoRequest(int IdEstablecimiento, decimal Importe);
+
+/// <summary>QR dinámico: el importe lo fija el servidor; Contenido es el texto que va dentro del QR.</summary>
+public sealed record SolicitudPagoResponse(
+    string Token, string Contenido, int IdEstablecimiento, string Establecimiento, string Ruc, decimal Importe,
+    string Moneda, string Expira, bool Pagada, bool Vigente, string? QrBase64);

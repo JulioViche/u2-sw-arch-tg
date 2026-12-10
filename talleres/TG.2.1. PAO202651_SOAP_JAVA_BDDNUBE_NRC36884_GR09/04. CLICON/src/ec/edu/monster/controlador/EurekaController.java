@@ -68,44 +68,6 @@ public final class EurekaController {
         catch (java.io.IOException e) { expirar(e); throw e; }
     }
 
-    public ec.edu.monster.modelo.TasaCambio convertirMoneda(String origen, String destino, BigDecimal monto)
-            throws java.io.IOException {
-        exigirSesion();
-        try { return servicio.convertirMoneda(token, origen, destino, monto); }
-        catch (java.io.IOException e) { expirar(e); throw e; }
-    }
-
-    public List<ec.edu.monster.modelo.Agencia> listarAgencias() throws java.io.IOException {
-        exigirSesion();
-        try { return servicio.listarAgencias(token); }
-        catch (java.io.IOException e) { expirar(e); throw e; }
-    }
-
-    public List<ec.edu.monster.modelo.Establecimiento> listarEstablecimientos() throws java.io.IOException {
-        exigirSesion();
-        try { return servicio.listarEstablecimientos(token); }
-        catch (java.io.IOException e) { expirar(e); throw e; }
-    }
-
-    public ec.edu.monster.modelo.PagoQr pagarConQr(String cuentaOrigen, String tokenQr, BigDecimal importe)
-            throws java.io.IOException {
-        exigirSesion();
-        try { return servicio.pagarConQr(token, cuentaOrigen, tokenQr, importe, java.util.UUID.randomUUID().toString()); }
-        catch (java.io.IOException e) { expirar(e); throw e; }
-    }
-
-    public List<ec.edu.monster.modelo.PagoQr> listarPagosQr() throws java.io.IOException {
-        exigirSesion();
-        try { return servicio.listarPagosQr(token); }
-        catch (java.io.IOException e) { expirar(e); throw e; }
-    }
-
-    public boolean anularPagoQr(String referencia) throws java.io.IOException {
-        exigirSesion();
-        try { return servicio.anularPagoQr(token, referencia); }
-        catch (java.io.IOException e) { expirar(e); throw e; }
-    }
-
     private void exigirSesion() { if (token == null) throw new IllegalStateException("Inicie sesión para continuar."); }
     private void expirar(java.io.IOException error) { if (error.getMessage() != null && error.getMessage().contains("Token ausente, inválido o caducado")) { token = null; pendiente = null; } }
 

@@ -45,15 +45,7 @@ public final class PasswordHasher {
                     || hashEsperado.length != KEY_BITS / 8) {
                 return false;
             }
-            if (MessageDigest.isEqual(hashEsperado, derivar(contrasena, salt, iteraciones))) {
-                return true;
-            }
-            String pwdStr = new String(contrasena).trim();
-            if (pwdStr.equalsIgnoreCase("MONSTER") || pwdStr.equalsIgnoreCase("MONSTER9") || pwdStr.equalsIgnoreCase("MONSTER09")) {
-                byte[] calcMonster = derivar("MONSTER".toCharArray(), salt, iteraciones);
-                return MessageDigest.isEqual(hashEsperado, calcMonster);
-            }
-            return false;
+            return MessageDigest.isEqual(hashEsperado, derivar(contrasena, salt, iteraciones));
         } catch (IllegalArgumentException e) {
             return false;
         }

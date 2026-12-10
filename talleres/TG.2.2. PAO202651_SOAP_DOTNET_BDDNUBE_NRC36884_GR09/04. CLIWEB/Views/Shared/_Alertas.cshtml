@@ -1,0 +1,8 @@
+@{
+    var mensaje = ViewBag.Mensaje as string;
+    var esError = ViewBag.Error == true;
+}
+@if (!string.IsNullOrWhiteSpace(mensaje))
+{
+    <div class="alert @(esError ? "alert-error" : "alert-success")" role="@(esError ? "alert" : "status")">@mensaje</div>
+}

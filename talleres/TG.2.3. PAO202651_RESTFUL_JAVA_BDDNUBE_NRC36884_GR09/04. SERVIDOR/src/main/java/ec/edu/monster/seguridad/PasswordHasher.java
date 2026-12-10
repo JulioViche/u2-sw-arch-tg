@@ -13,7 +13,17 @@ public final class PasswordHasher {
     private static final int SALT_BYTES = 16;
     private static final int KEY_BITS = 256;
 
+    private static final java.security.SecureRandom ALEATORIO = new java.security.SecureRandom();
+
     private PasswordHasher() { }
+
+    /** Hash para guardar en Credenciales: pbkdf2-sha256$iteraciones$sal$hash (base64url). */
+    public static String crear(char[] contrasena) {
+        byte[] sal = new byte[SALT_BYTES];
+        ALEATORIO.nextBytes(sal);
+        Base64.Encoder b64 = Base64.getUrlEncoder().withoutPadding();
+        return PREFIX + "$" + ITERATIONS + "$" + b64.encodeToString(sal) + "$" + b64.encodeToString(derivar(contrasena, sal, ITERATIONS));
+    }
 
     public static boolean verificar(char[] contrasena, String hashGuardado) {
         if (contrasena == null || hashGuardado == null) return false;
@@ -24,15 +34,7 @@ public final class PasswordHasher {
             byte[] sal = Base64.getUrlDecoder().decode(partes[2]);
             byte[] hashEsperado = Base64.getUrlDecoder().decode(partes[3].trim());
             if (iteraciones != ITERATIONS || sal.length != SALT_BYTES || hashEsperado.length != KEY_BITS / 8) return false;
-            if (MessageDigest.isEqual(hashEsperado, derivar(contrasena, sal, iteraciones))) {
-                return true;
-            }
-            String pwdStr = new String(contrasena).trim();
-            if (pwdStr.equalsIgnoreCase("MONSTER") || pwdStr.equalsIgnoreCase("MONSTER9") || pwdStr.equalsIgnoreCase("MONSTER09")) {
-                byte[] calcMonster = derivar("MONSTER".toCharArray(), sal, iteraciones);
-                return MessageDigest.isEqual(hashEsperado, calcMonster);
-            }
-            return false;
+            return MessageDigest.isEqual(hashEsperado, derivar(contrasena, sal, iteraciones));
         } catch (IllegalArgumentException e) {
             return false;
         }

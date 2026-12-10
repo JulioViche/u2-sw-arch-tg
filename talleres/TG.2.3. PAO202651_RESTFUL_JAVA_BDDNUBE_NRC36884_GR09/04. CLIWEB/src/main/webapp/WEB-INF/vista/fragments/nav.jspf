@@ -1,0 +1,93 @@
+<%@ page pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<%-- Navegación lateral con el estilo del Mashup; solo enlaza las rutas que ofrece este cliente. --%>
+<c:set var="base" value="${pageContext.request.contextPath}" />
+<c:set var="icons" value="${base}/img/iconos.svg" />
+<c:set var="currentPath" value="${requestScope['jakarta.servlet.forward.servlet_path']}" />
+<c:set var="enMovimientos" value="${currentPath eq '/movimientos' or currentPath eq '/deposito' or currentPath eq '/retiro' or currentPath eq '/transferencia'}" />
+<c:set var="primeraCuenta" value="${not empty sessionScope.cuentas ? sessionScope.cuentas[0].numero : ''}" />
+<c:set var="sectionLabel" value="${enMovimientos ? 'Movimientos'
+        : currentPath eq '/pagos-qr' ? 'Pagos QR'
+        : currentPath eq '/conversion' ? 'Conversión monetaria'
+        : currentPath eq '/agencias' ? 'Agencias y rutas'
+        : currentPath eq '/perfil' ? 'Mi perfil'
+        : currentPath eq '/admin/qr' ? 'Administración QR'
+        : currentPath eq '/admin/clientes' ? 'Clientes'
+        : currentPath eq '/comprobante' ? 'Comprobante' : 'Inicio'}" />
+
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+<header class="topbar">
+    <a class="brand brand-mobile" href="${base}/inicio">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="${icons}#marca" /></svg></span>
+        EurekaBank
+    </a>
+    <div class="breadcrumb"><span>Banca digital</span><span aria-hidden="true">/</span><strong><c:out value="${sectionLabel}" /></strong></div>
+    <div class="topbar-actions">
+        <a class="user-link" href="${base}/perfil" aria-label="Mi perfil" aria-current="${currentPath eq '/perfil' ? 'page' : 'false'}">
+            <span class="avatar" aria-hidden="true"><c:out value="${fn:toUpperCase(fn:substring(usuario, 0, 1))}" /></span>
+            <span class="user-name"><c:out value="${usuario}" /></span>
+        </a>
+        <button class="menu-toggle icon-button" type="button" aria-expanded="false" aria-controls="navegacion" aria-label="Abrir menú" hidden>
+            <svg class="icon" aria-hidden="true"><use href="${icons}#menu" /></svg>
+            <svg class="icon" aria-hidden="true"><use href="${icons}#cerrar" /></svg>
+        </button>
+    </div>
+</header>
+
+<aside class="sidebar" id="navegacion">
+    <a class="brand brand-desktop" href="${base}/inicio">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="${icons}#marca" /></svg></span>
+        EurekaBank
+    </a>
+    <nav class="main-nav" aria-label="Navegación principal">
+        <div class="nav-group">
+            <p class="nav-label">Cuenta</p>
+            <a href="${base}/inicio" aria-current="${currentPath eq '/inicio' ? 'page' : 'false'}">
+                <svg class="icon" aria-hidden="true"><use href="${icons}#inicio" /></svg> Inicio
+            </a>
+            <a href="${base}/movimientos?cuenta=${primeraCuenta}" aria-current="${enMovimientos ? 'page' : 'false'}">
+                <svg class="icon" aria-hidden="true"><use href="${icons}#movimientos" /></svg> Movimientos
+            </a>
+        </div>
+        <div class="nav-group">
+            <p class="nav-label">Servicios</p>
+            <a href="${base}/pagos-qr" aria-current="${currentPath eq '/pagos-qr' ? 'page' : 'false'}">
+                <svg class="icon" aria-hidden="true"><use href="${icons}#qr" /></svg> Pagos QR
+            </a>
+            <a href="${base}/pagos-qr#historial">
+                <svg class="icon" aria-hidden="true"><use href="${icons}#historial" /></svg> Historial de pagos
+            </a>
+            <a href="${base}/conversion" aria-current="${currentPath eq '/conversion' ? 'page' : 'false'}">
+                <svg class="icon" aria-hidden="true"><use href="${icons}#conversion" /></svg> Conversión monetaria
+            </a>
+            <a href="${base}/agencias" aria-current="${currentPath eq '/agencias' ? 'page' : 'false'}">
+                <svg class="icon" aria-hidden="true"><use href="${icons}#agencias" /></svg> Agencias y rutas
+            </a>
+        </div>
+        <c:if test="${sessionScope.rol eq 'ADMIN'}">
+            <div class="nav-group">
+                <p class="nav-label">Administración</p>
+                <a href="${base}/admin/qr" aria-current="${currentPath eq '/admin/qr' ? 'page' : 'false'}">
+                    <svg class="icon" aria-hidden="true"><use href="${icons}#qr" /></svg> Comercios y QR
+                </a>
+                <a href="${base}/admin/clientes" aria-current="${currentPath eq '/admin/clientes' ? 'page' : 'false'}">
+                    <svg class="icon" aria-hidden="true"><use href="${icons}#perfil" /></svg> Clientes
+                </a>
+            </div>
+        </c:if>
+        <div class="nav-group">
+            <p class="nav-label">Sesión</p>
+            <a href="${base}/perfil" aria-current="${currentPath eq '/perfil' ? 'page' : 'false'}">
+                <svg class="icon" aria-hidden="true"><use href="${icons}#perfil" /></svg> Mi perfil
+            </a>
+        </div>
+        <form class="logout-form" action="${base}/logout" method="post">
+            <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>">
+            <button type="submit">
+                <svg class="icon" aria-hidden="true"><use href="${icons}#salir" /></svg> Cerrar sesión
+            </button>
+        </form>
+    </nav>
+</aside>
+<script src="${base}/js/app.js" defer></script>

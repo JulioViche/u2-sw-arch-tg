@@ -8,11 +8,11 @@ public sealed class SesionesActivas
     private static readonly TimeSpan Duracion = TimeSpan.FromMinutes(20);
     private readonly ConcurrentDictionary<string, SesionUsuario> _sesiones = new(StringComparer.Ordinal);
 
-    public string Crear(string usuario, string? codigoCliente)
+    public string Crear(string usuario, string? codigoCliente, string rol = "CLIENTE")
     {
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
             .TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        _sesiones[token] = new SesionUsuario(usuario, codigoCliente, DateTimeOffset.UtcNow.Add(Duracion));
+        _sesiones[token] = new SesionUsuario(usuario, codigoCliente, rol, DateTimeOffset.UtcNow.Add(Duracion));
         return token;
     }
 
@@ -31,4 +31,7 @@ public sealed class SesionesActivas
     }
 }
 
-public sealed record SesionUsuario(string Usuario, string? CodigoCliente, DateTimeOffset Expira);
+public sealed record SesionUsuario(string Usuario, string? CodigoCliente, string Rol, DateTimeOffset Expira)
+{
+    public bool EsAdmin => Rol == "ADMIN";
+}

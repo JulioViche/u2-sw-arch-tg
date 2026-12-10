@@ -159,6 +159,95 @@ public sealed class EurekaController(IEurekaBankService servicio) : ControllerBa
         return res is null ? Unauthorized() : Ok(new { anulado = res.Value });
     }
 
+    [HttpGet("perfil")]
+    public async Task<ActionResult<PerfilResponse>> ObtenerPerfil(
+        [FromHeader(Name = "Authorization")] string? authorization,
+        CancellationToken cancellationToken)
+    {
+        var res = await servicio.ObtenerPerfilAsync(ExtraerToken(authorization), cancellationToken);
+        return res is null ? Unauthorized() : Ok(res);
+    }
+
+    [HttpPost("qr/establecimientos")]
+    public Task<IActionResult> RegistrarEstablecimiento(
+        [FromHeader(Name = "Authorization")] string? authorization,
+        [FromBody] RegistrarEstablecimientoRequest request,
+        CancellationToken cancellationToken) =>
+        Responder(() => servicio.RegistrarEstablecimientoAsync(ExtraerToken(authorization), request, cancellationToken));
+
+    [HttpGet("qr/codigos")]
+    public Task<IActionResult> ListarCodigosQr(
+        [FromHeader(Name = "Authorization")] string? authorization,
+        CancellationToken cancellationToken) =>
+        Responder(() => servicio.ListarCodigosQrAsync(ExtraerToken(authorization), cancellationToken));
+
+    [HttpPost("qr/emitir")]
+    public Task<IActionResult> EmitirCodigoQr(
+        [FromHeader(Name = "Authorization")] string? authorization,
+        [FromBody] EmitirQrRequest request,
+        CancellationToken cancellationToken) =>
+        Responder(() => servicio.EmitirCodigoQrAsync(ExtraerToken(authorization), request.IdEstablecimiento, cancellationToken));
+
+    /// <summary>Lee un QR enviado como JSON <c>{ "imagenBase64": "..." }</c> (admite prefijo data:image/...;base64,).</summary>
+    [HttpPost("qr/leer")]
+    [Consumes("application/json")]
+    [RequestSizeLimit(8 * 1024 * 1024)]
+    public Task<IActionResult> LeerQrBase64(
+        [FromHeader(Name = "Authorization")] string? authorization,
+        [FromBody] LeerQrRequest request,
+        CancellationToken cancellationToken)
+    {
+        var texto = request.ImagenBase64?.Trim() ?? string.Empty;
+        var coma = texto.StartsWith("data:", StringComparison.OrdinalIgnoreCase) ? texto.IndexOf(',') : -1;
+        if (coma >= 0) texto = texto[(coma + 1)..];
+        byte[] imagen;
+        try { imagen = Convert.FromBase64String(texto); }
+        catch (FormatException) { imagen = []; }
+        return Responder(() => servicio.LeerQrAsync(ExtraerToken(authorization), imagen, cancellationToken));
+    }
+
+    /// <summary>Lee un QR enviado como archivo multipart (campo <c>imagen</c>).</summary>
+    [HttpPost("qr/leer")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(8 * 1024 * 1024)]
+    public async Task<IActionResult> LeerQrArchivo(
+        [FromHeader(Name = "Authorization")] string? authorization,
+        IFormFile? imagen,
+        CancellationToken cancellationToken)
+    {
+        var bytes = Array.Empty<byte>();
+        if (imagen is { Length: > 0 and <= QrReaderService.TamanoMaximo })
+        {
+            using var memoria = new MemoryStream();
+            await imagen.CopyToAsync(memoria, cancellationToken);
+            bytes = memoria.ToArray();
+        }
+        return await Responder(() => servicio.LeerQrAsync(ExtraerToken(authorization), bytes, cancellationToken));
+    }
+
+    [HttpGet("qr/pagos/{referencia}")]
+    public Task<IActionResult> ObtenerComprobanteQr(
+        [FromHeader(Name = "Authorization")] string? authorization,
+        string referencia,
+        CancellationToken cancellationToken) =>
+        Responder(() => servicio.ObtenerComprobanteQrAsync(ExtraerToken(authorization), referencia, cancellationToken));
+
+    /// <summary>null → 401, SinPermiso → 403, validación → 400, no encontrado → 404.</summary>
+    private async Task<IActionResult> Responder<T>(Func<Task<T?>> operacion) where T : class
+    {
+        try
+        {
+            var res = await operacion();
+            return res is null ? Unauthorized() : Ok(res);
+        }
+        catch (SinPermisoException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { error = ex.Message }); }
+        catch (KeyNotFoundException ex) { return NotFound(new { error = ex.Message }); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
     private static string? ExtraerToken(string? authorization) =>
         authorization?.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) == true
             ? authorization[7..].Trim()

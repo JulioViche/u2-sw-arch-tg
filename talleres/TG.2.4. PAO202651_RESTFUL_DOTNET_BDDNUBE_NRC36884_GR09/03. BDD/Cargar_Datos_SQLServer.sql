@@ -217,7 +217,7 @@ BEGIN TRY
     INSERT INTO dbo.[Contador] ([vch_conttabla], [int_contitem], [int_contlongitud]) VALUES ('Asignado', 11, 6);
     INSERT INTO dbo.[Contador] ([vch_conttabla], [int_contitem], [int_contlongitud]) VALUES ('Parametro', 2, 3);
     INSERT INTO dbo.[Contador] ([vch_conttabla], [int_contitem], [int_contlongitud]) VALUES ('Cliente', 20, 5);
-    INSERT INTO dbo.[Credenciales] ([usuario], [contrasena], [chr_cliecodigo]) VALUES ('MONSTER', 'pbkdf2-sha256$600000$EjRWeJq83vARIjNEVWZ3iA$aHpJvNp-1xYyxGCK0izXkt8PmAzZ2cVZGg3ttdif1Wo', '00005');
+    INSERT INTO dbo.[Credenciales] ([usuario], [contrasena], [chr_cliecodigo], [vch_rol]) VALUES ('MONSTER', 'pbkdf2-sha256$600000$EjRWeJq83vARIjNEVWZ3iA$aHpJvNp-1xYyxGCK0izXkt8PmAzZ2cVZGg3ttdif1Wo', '00005', 'ADMIN');
     COMMIT TRANSACTION;
 END TRY
 BEGIN CATCH

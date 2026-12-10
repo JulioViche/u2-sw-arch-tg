@@ -9,6 +9,9 @@ public sealed class EurekaBankController(IEurekaBankService servicio)
     public string? UsuarioActivo { get; private set; }
     public string? Token { get; private set; }
     public IReadOnlyList<CuentaDto> Cuentas { get; private set; } = [];
+    public PerfilDto? Perfil { get; private set; }
+    /// <summary>El rol viene del servidor (Credenciales); el cliente solo lo usa para mostrar u ocultar opciones.</summary>
+    public bool EsAdmin => Perfil?.EsAdmin == true;
     public bool SesionActiva => UsuarioActivo is not null && Token is not null;
 
     public async Task<bool> IniciarSesionAsync(
@@ -25,6 +28,8 @@ public sealed class EurekaBankController(IEurekaBankService servicio)
         UsuarioActivo = usuario;
         Token = respuesta.Token;
         Cuentas = await ConSesionAsync(() => servicio.ConsultarCuentasAsync(Token!, cancellationToken));
+        try { Perfil = await servicio.ObtenerPerfilAsync(Token!, cancellationToken); }
+        catch (HttpRequestException) { Perfil = null; }
         return true;
     }
 
@@ -94,6 +99,7 @@ public sealed class EurekaBankController(IEurekaBankService servicio)
         Token = null;
         UsuarioActivo = null;
         Cuentas = [];
+        Perfil = null;
         await servicio.CerrarSesionAsync(token, cancellationToken);
     }
 
@@ -148,6 +154,72 @@ public sealed class EurekaBankController(IEurekaBankService servicio)
         return ConSesionAsync(() => servicio.AnularPagoQrAsync(referencia, Token!, cancellationToken));
     }
 
+    public async Task<PerfilDto> ObtenerPerfilAsync(CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return Perfil = await ConSesionAsync(() => servicio.ObtenerPerfilAsync(Token!, cancellationToken));
+    }
+
+    public Task<EstablecimientoDto> RegistrarEstablecimientoAsync(RegistrarEstablecimientoRequest request, CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return ConSesionAsync(() => servicio.RegistrarEstablecimientoAsync(request, Token!, cancellationToken));
+    }
+
+    public Task<IReadOnlyList<CodigoQrDto>> ListarCodigosQrAsync(CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return ConSesionAsync(() => servicio.ListarCodigosQrAsync(Token!, cancellationToken));
+    }
+
+    public Task<CodigoQrDto> EmitirCodigoQrAsync(int idEstablecimiento, CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return ConSesionAsync(() => servicio.EmitirCodigoQrAsync(idEstablecimiento, Token!, cancellationToken));
+    }
+
+    public Task<LecturaQrDto> LeerQrAsync(byte[] imagen, CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return ConSesionAsync(() => servicio.LeerQrAsync(imagen, Token!, cancellationToken));
+    }
+
+    public Task<ComprobanteQrDto> ObtenerComprobanteQrAsync(string referencia, CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return ConSesionAsync(() => servicio.ObtenerComprobanteQrAsync(referencia, Token!, cancellationToken));
+    }
+
+    public Task<IReadOnlyList<ClienteResumenDto>> ListarClientesAsync(string? filtro, CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return ConSesionAsync(() => servicio.ListarClientesAsync(filtro, Token!, cancellationToken));
+    }
+
+    public Task<ClienteDetalleDto> ObtenerClienteAsync(string codigo, CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return ConSesionAsync(() => servicio.ObtenerClienteAsync(codigo, Token!, cancellationToken));
+    }
+
+    public Task<ClienteRegistradoDto> RegistrarClienteAsync(RegistrarClienteRequest request, CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return ConSesionAsync(() => servicio.RegistrarClienteAsync(request, Token!, cancellationToken));
+    }
+
+    public Task<SolicitudPagoDto> CrearSolicitudPagoAsync(int idEstablecimiento, decimal importe, CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return ConSesionAsync(() => servicio.CrearSolicitudPagoAsync(idEstablecimiento, importe, Token!, cancellationToken));
+    }
+
+    public Task<SolicitudPagoDto> ResolverSolicitudPagoAsync(string tokenSolicitud, CancellationToken cancellationToken = default)
+    {
+        ExigirSesion();
+        return ConSesionAsync(() => servicio.ResolverSolicitudPagoAsync(tokenSolicitud, Token!, cancellationToken));
+    }
+
     private async Task<T> ConSesionAsync<T>(Func<Task<T>> operacion)
     {
         try { return await operacion(); }
@@ -156,6 +228,7 @@ public sealed class EurekaBankController(IEurekaBankService servicio)
             Token = null;
             UsuarioActivo = null;
             Cuentas = [];
+            Perfil = null;
             _transferenciaPendiente = null;
             throw new UnauthorizedAccessException("La sesión caducó. Inicie sesión nuevamente.", error);
         }

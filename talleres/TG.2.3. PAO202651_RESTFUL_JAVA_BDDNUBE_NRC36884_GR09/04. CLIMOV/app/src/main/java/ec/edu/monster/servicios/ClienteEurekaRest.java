@@ -139,7 +139,8 @@ public final class ClienteEurekaRest {
                 JSONObject fila = filas.getJSONObject(i);
                 movimientos.add(new Movimiento(fila.optInt("numero"), fila.optString("cuenta"),
                         fila.optString("fecha"), fila.optString("tipo"), fila.optString("accion"),
-                        new BigDecimal(fila.get("importe").toString())));
+                        new BigDecimal(fila.get("importe").toString()),
+                        fila.isNull("cuentaReferencia") ? "" : fila.optString("cuentaReferencia")));
             }
             return movimientos;
         } catch (org.json.JSONException | NumberFormatException e) {
@@ -288,6 +289,47 @@ public final class ClienteEurekaRest {
         }
     }
 
+    /** Datos del titular de la sesión, incluido su rol (CLIENTE o ADMIN). */
+    public JSONObject perfil(String token) throws IOException {
+        HttpURLConnection conexion = abrir("GET", "/perfil", null, token);
+        try { return new JSONObject(leerRespuesta(conexion)); }
+        catch (org.json.JSONException e) { throw new IOException("Respuesta de perfil inválida.", e); }
+        finally { conexion.disconnect(); }
+    }
+
+    /** ADMIN: códigos QR emitidos, con su comercio y estado. */
+    public JSONArray listarCodigosQr(String token) throws IOException {
+        HttpURLConnection conexion = abrir("GET", "/qr/codigos", null, token);
+        try { return new JSONArray(leerRespuesta(conexion)); }
+        catch (org.json.JSONException e) { throw new IOException("Respuesta de códigos QR inválida.", e); }
+        finally { conexion.disconnect(); }
+    }
+
+    /** ADMIN: emite un QR nuevo para el comercio; el anterior queda inactivo. */
+    public JSONObject emitirCodigoQr(String token, int idEstablecimiento) throws IOException {
+        try { return enviar(token, "POST", "/qr/emitir", new JSONObject().put("idEstablecimiento", idEstablecimiento)); }
+        catch (org.json.JSONException e) { throw new IOException("No se pudo preparar la emisión.", e); }
+    }
+
+    /** ADMIN: registra un comercio (nombre, ruc, direccion, telefono, correo, cuentaReceptora) y su primer QR. */
+    public JSONObject registrarEstablecimiento(String token, JSONObject datos) throws IOException {
+        return enviar(token, "POST", "/qr/establecimientos", datos);
+    }
+
+    /** Envía la foto al servidor, que decodifica el QR y devuelve {tokenQr, establecimiento}. */
+    public JSONObject leerQr(String token, String imagenBase64) throws IOException {
+        try { return enviarUrl(this.baseUrl, token, "POST", "/qr/leer", new JSONObject().put("imagenBase64", imagenBase64), 5000); }
+        catch (org.json.JSONException e) { throw new IOException("No se pudo preparar la imagen.", e); }
+    }
+
+    /** Comprobante de un pago QR del cliente. */
+    public JSONObject comprobante(String token, String referencia) throws IOException {
+        HttpURLConnection conexion = abrir("GET", "/qr/pagos/" + URLEncoder.encode(referencia, StandardCharsets.UTF_8).replace("+", "%20"), null, token);
+        try { return new JSONObject(leerRespuesta(conexion)); }
+        catch (org.json.JSONException e) { throw new IOException("Respuesta de comprobante inválida.", e); }
+        finally { conexion.disconnect(); }
+    }
+
     private static JSONObject objeto(String campo1, Object valor1, String campo2, Object valor2) throws IOException {
         try { return new JSONObject().put(campo1, valor1).put(campo2, valor2); }
         catch (org.json.JSONException e) { throw new IOException("No se pudo preparar la solicitud.", e); }
@@ -338,6 +380,15 @@ public final class ClienteEurekaRest {
         return conexion;
     }
 
+    /** Usa el mensaje {"error": ...} del servidor; los 401 conservan "HTTP 401" para cerrar la sesión local. */
+    private static String mensajeError(int estado, String cuerpo) {
+        if (estado == 401) return "Sesión caducada o no iniciada (HTTP 401).";
+        String detalle = "";
+        try { detalle = new JSONObject(cuerpo).optString("error", ""); } catch (org.json.JSONException ignorada) { }
+        if (!detalle.isBlank()) return detalle;
+        return estado == 403 ? "No tiene permiso para esta operación (HTTP 403)." : "El servidor respondió HTTP " + estado + ".";
+    }
+
     private static String leerRespuesta(HttpURLConnection conexion) throws IOException {
         int estado = conexion.getResponseCode();
         InputStream flujo = estado >= 200 && estado < 300 ? conexion.getInputStream() : conexion.getErrorStream();
@@ -346,7 +397,7 @@ public final class ClienteEurekaRest {
             StringBuilder texto = new StringBuilder();
             String linea;
             while ((linea = lector.readLine()) != null) texto.append(linea);
-            if (estado < 200 || estado >= 300) throw new IOException("El servidor respondió HTTP " + estado + ".");
+            if (estado < 200 || estado >= 300) throw new IOException(mensajeError(estado, texto.toString()));
             return texto.toString();
         }
     }

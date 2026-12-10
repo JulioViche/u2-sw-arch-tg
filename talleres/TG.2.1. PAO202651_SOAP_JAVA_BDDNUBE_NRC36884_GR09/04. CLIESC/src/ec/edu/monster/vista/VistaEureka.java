@@ -7,9 +7,7 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Cursor;
-import java.awt.Desktop;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.GradientPaint;
@@ -36,7 +34,6 @@ import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
-import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -51,12 +48,12 @@ import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableModel;
 
 public final class VistaEureka {
-    private static final Color AZUL = new Color(20, 59, 96);
-    private static final Color TURQUESA = new Color(8, 127, 123);
-    private static final Color FONDO = new Color(244, 248, 251);
-    private static final Color TEXTO_OSCURO = new Color(23, 50, 77);
-    private static final Color MUTED = new Color(102, 123, 142);
-    private static final Color BORDE = new Color(218, 228, 238);
+    private static final Color AZUL = new Color(92, 53, 178);
+    private static final Color TURQUESA = new Color(71, 35, 143);
+    private static final Color FONDO = new Color(247, 245, 251);
+    private static final Color TEXTO_OSCURO = new Color(33, 25, 51);
+    private static final Color MUTED = new Color(101, 93, 116);
+    private static final Color BORDE = new Color(231, 224, 239);
 
     private final EurekaControlador controlador;
     private final JFrame ventana = new JFrame("EurekaBank | Banca personal");
@@ -81,14 +78,15 @@ public final class VistaEureka {
     private final JLabel activas = new JLabel("", SwingConstants.RIGHT);
     private final JTextField importeDeposito = campoTexto(10);
     private final JTextField importeRetiro = campoTexto(10);
-    private final JComboBox<Cuenta> cuentaDestino = new JComboBox<>();
+    // Editable: el número de destino se escribe a mano; las cuentas propias de la misma moneda solo se sugieren.
+    private final JComboBox<String> cuentaDestino = new JComboBox<>();
     private final JTextField importeTransferencia = campoTexto(10);
     private final JLabel resumenTransferencia = new JLabel("Elige una cuenta de destino para continuar.");
     private final JLabel lblUsuarioSesion = new JLabel("Sesión activa", SwingConstants.CENTER);
     private final JLabel estado = new JLabel("Listo para realizar operaciones bancarias.");
 
     private final DefaultTableModel tablaModelo = new DefaultTableModel(
-            new Object[]{"N.º", "Cuenta", "Fecha", "Tipo", "Acción", "Importe"}, 0) {
+            new Object[]{"N.º", "Cuenta", "Fecha", "Tipo", "Acción", "Importe", "Cuenta relacionada"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
 
@@ -214,7 +212,7 @@ public final class VistaEureka {
         logo.setForeground(Color.WHITE);
         logo.setFont(new Font("Segoe UI", Font.BOLD, 20));
 
-        lblUsuarioSesion.setForeground(new Color(225, 238, 248));
+        lblUsuarioSesion.setForeground(new Color(229, 219, 247));
         lblUsuarioSesion.setFont(new Font("Segoe UI", Font.BOLD, 14));
 
         BotonSecundario salir = new BotonSecundario("Cerrar sesión");
@@ -261,21 +259,6 @@ public final class VistaEureka {
         secHeader.add(textoSec, BorderLayout.WEST);
         secHeader.add(activas, BorderLayout.EAST);
         cuerpo.add(secHeader);
-        cuerpo.add(espaciador(10));
-
-        JPanel mashupBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        mashupBar.setOpaque(false);
-        mashupBar.setMaximumSize(new Dimension(Short.MAX_VALUE, 40));
-        BotonSecundario btnConversion = new BotonSecundario("Conversión Monetaria");
-        btnConversion.addActionListener(e -> abrirDialogoConversion());
-        BotonSecundario btnPagosQr = new BotonSecundario("Pagos con QR");
-        btnPagosQr.addActionListener(e -> abrirDialogoPagosQr());
-        BotonSecundario btnAgencias = new BotonSecundario("Agencias y Rutas");
-        btnAgencias.addActionListener(e -> abrirDialogoAgencias());
-        mashupBar.add(btnConversion);
-        mashupBar.add(btnPagosQr);
-        mashupBar.add(btnAgencias);
-        cuerpo.add(mashupBar);
         cuerpo.add(espaciador(12));
 
         // Tarjetas de Cuentas
@@ -293,8 +276,8 @@ public final class VistaEureka {
 
         // Banner Cuenta Activa
         Tarjeta bannerActiva = new Tarjeta(new BorderLayout(10, 0));
-        bannerActiva.setFondoCustom(new Color(234, 246, 244));
-        bannerActiva.setBordeCustom(new Color(191, 226, 220));
+        bannerActiva.setFondoCustom(new Color(240, 233, 255));
+        bannerActiva.setBordeCustom(new Color(215, 199, 247));
         bannerActiva.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
         lblBannerCuentaActiva.setForeground(AZUL);
         lblBannerCuentaActiva.setFont(new Font("Segoe UI", Font.BOLD, 14));
@@ -360,17 +343,15 @@ public final class VistaEureka {
         JPanel pTransCampos = new JPanel(new GridLayout(0, 1, 0, 4));
         pTransCampos.setOpaque(false);
         pTransCampos.add(crearChipCuenta("Cuenta de origen:", lblChipOrigen));
-        pTransCampos.add(etiquetaCampo("Cuenta de destino · misma moneda"));
+        pTransCampos.add(etiquetaCampo("Cuenta de destino · 8 dígitos, misma moneda"));
 
+        cuentaDestino.setEditable(true);
         cuentaDestino.setRenderer(new DefaultListCellRenderer() {
             @Override
             public java.awt.Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
                 super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-                if (value instanceof Cuenta c) {
-                    setText(c.numero() + " · " + c.nombreMoneda() + " (" + c.simbolo() + " " + c.saldoFormateado() + ")");
-                } else if (value == null) {
-                    setText("Seleccione cuenta de destino");
-                }
+                controlador.cuentas().stream().filter(c -> c.numero().equals(value)).findFirst()
+                        .ifPresent(c -> setText(c.numero() + " · " + c.nombreMoneda() + " (" + c.simbolo() + " " + c.saldoFormateado() + ")"));
                 return this;
             }
         });
@@ -383,16 +364,7 @@ public final class VistaEureka {
         pTransCampos.add(importeTransferencia);
         cardTransfer.add(pTransCampos, BorderLayout.CENTER);
 
-        cuentaDestino.addActionListener(e -> {
-            Cuenta dest = (Cuenta) cuentaDestino.getSelectedItem();
-            if (dest != null && cuentaActiva != null) {
-                resumenTransferencia.setText("Desde " + cuentaActiva.numero() + " hacia " + dest.numero() + " (" + cuentaActiva.nombreMoneda() + ")");
-            } else if (cuentaDestino.getItemCount() == 0) {
-                resumenTransferencia.setText("No tienes otra cuenta activa en la misma moneda.");
-            } else {
-                resumenTransferencia.setText("Elige una cuenta de destino para continuar.");
-            }
-        });
+        cuentaDestino.addActionListener(e -> resumirDestino());
 
         BotonPrimario btnTransfer = new BotonPrimario("Confirmar transferencia");
         btnTransfer.addActionListener(e -> transferir());
@@ -428,16 +400,16 @@ public final class VistaEureka {
         tabla.setRowHeight(32);
         tabla.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         tabla.setForeground(TEXTO_OSCURO);
-        tabla.setGridColor(new Color(235, 240, 245));
+        tabla.setGridColor(new Color(236, 231, 243));
         tabla.setShowVerticalLines(false);
         tabla.setShowHorizontalLines(true);
         tabla.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 12));
-        tabla.getTableHeader().setBackground(new Color(245, 248, 250));
+        tabla.getTableHeader().setBackground(new Color(250, 248, 253));
         tabla.getTableHeader().setForeground(MUTED);
         tabla.getTableHeader().setPreferredSize(new Dimension(0, 34));
 
         JScrollPane scroll = new JScrollPane(tabla);
-        scroll.setBorder(BorderFactory.createLineBorder(new Color(228, 235, 242), 1, true));
+        scroll.setBorder(BorderFactory.createLineBorder(new Color(231, 224, 239), 1, true));
         scroll.getViewport().setBackground(Color.WHITE);
         scroll.setPreferredSize(new Dimension(0, 200));
         cardTabla.add(scroll, BorderLayout.CENTER);
@@ -517,9 +489,9 @@ public final class VistaEureka {
 
     private void transferir() {
         if (cuentaActiva == null) { aviso("Seleccione una cuenta activa de origen."); return; }
-        Cuenta destino = (Cuenta) cuentaDestino.getSelectedItem();
-        if (destino == null) { aviso("Seleccione una cuenta de destino compatible en la misma divisa."); return; }
-        if (cuentaActiva.numero().equals(destino.numero())) {
+        String destino = destinoEscrito();
+        if (!destino.matches("[0-9]{8}")) { aviso("Escriba el número de la cuenta de destino (8 dígitos)."); return; }
+        if (cuentaActiva.numero().equals(destino)) {
             aviso("La cuenta de destino debe ser diferente a la de origen.");
             return;
         }
@@ -529,14 +501,14 @@ public final class VistaEureka {
         if (valor.signum() <= 0 || valor.scale() > 2) { aviso("El importe debe ser positivo y tener hasta 2 decimales."); return; }
 
         final String origenNum = cuentaActiva.numero();
-        final String destNum = destino.numero();
+        final String destNum = destino;
         ejecutar(() -> controlador.transferir(origenNum, destNum, valor), (Boolean ok) -> {
             if (Boolean.TRUE.equals(ok)) {
                 importeTransferencia.setText("");
                 estado.setText("Transferencia registrada exitosamente entre " + origenNum + " y " + destNum + ".");
                 refrescarCuentasYSaldos(origenNum);
             } else {
-                aviso("Transferencia rechazada. Verifique cuentas, saldos y moneda.");
+                aviso("Transferencia rechazada. Verifique que la cuenta de destino exista, esté activa, sea de la misma moneda y que tenga saldo suficiente.");
             }
         });
     }
@@ -640,21 +612,27 @@ public final class VistaEureka {
         if (cuentaActiva != null) {
             for (Cuenta c : controlador.cuentas()) {
                 if (!c.numero().equals(cuentaActiva.numero()) && cuentaActiva.moneda().equals(c.moneda())) {
-                    cuentaDestino.addItem(c);
+                    cuentaDestino.addItem(c.numero());
                 }
             }
         }
-        cuentaDestino.setEnabled(cuentaDestino.getItemCount() > 0);
-        Cuenta dest = (Cuenta) cuentaDestino.getSelectedItem();
-        if (dest != null && cuentaActiva != null) {
-            resumenTransferencia.setText("Desde " + cuentaActiva.numero() + " hacia " + dest.numero() + " (" + cuentaActiva.nombreMoneda() + ")");
-        } else if (cuentaDestino.getItemCount() == 0) {
-            resumenTransferencia.setText("No tienes otra cuenta activa en la misma moneda.");
-        } else {
-            resumenTransferencia.setText("Elige una cuenta de destino para continuar.");
-        }
+        cuentaDestino.setSelectedItem("");
+        resumirDestino();
     }
 
+    private String destinoEscrito() {
+        Object valor = cuentaDestino.getEditor().getItem();
+        return valor == null ? "" : valor.toString().strip();
+    }
+
+    private void resumirDestino() {
+        String destino = destinoEscrito();
+        if (cuentaActiva == null || !destino.matches("[0-9]{8}")) {
+            resumenTransferencia.setText("Escriba el número de la cuenta de destino (8 dígitos).");
+        } else {
+            resumenTransferencia.setText("Desde " + cuentaActiva.numero() + " hacia " + destino + " (" + cuentaActiva.nombreMoneda() + ")");
+        }
+    }
     private class TarjetaCuentaEB extends Tarjeta {
         private final Cuenta cuenta;
         private final JLabel lblEstado;
@@ -664,7 +642,7 @@ public final class VistaEureka {
             super(new BorderLayout(10, 0));
             this.cuenta = cuenta;
             boolean esSeleccionada = (cuentaActiva != null && cuenta.numero().equals(cuentaActiva.numero()));
-            setFondoCustom(esSeleccionada ? new Color(237, 247, 246) : Color.WHITE);
+            setFondoCustom(esSeleccionada ? new Color(240, 233, 255) : Color.WHITE);
             setBordeCustom(esSeleccionada ? TURQUESA : BORDE);
             setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -715,7 +693,7 @@ public final class VistaEureka {
         Cuenta getCuenta() { return cuenta; }
 
         void actualizarSeleccion(boolean esSeleccionada) {
-            setFondoCustom(esSeleccionada ? new Color(237, 247, 246) : Color.WHITE);
+            setFondoCustom(esSeleccionada ? new Color(240, 233, 255) : Color.WHITE);
             setBordeCustom(esSeleccionada ? TURQUESA : BORDE);
             lblEstado.setText(esSeleccionada ? "✓ Seleccionada" : "Clic para operar");
             lblEstado.setForeground(esSeleccionada ? TURQUESA : MUTED);
@@ -750,9 +728,9 @@ public final class VistaEureka {
 
     private static JPanel crearChipCuenta(String etiqueta, JLabel lblValor) {
         JPanel p = new JPanel(new BorderLayout(8, 2));
-        p.setBackground(new Color(244, 248, 250));
+        p.setBackground(new Color(250, 248, 253));
         p.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(new Color(201, 218, 231), 1, true),
+            BorderFactory.createLineBorder(new Color(215, 199, 247), 1, true),
             BorderFactory.createEmptyBorder(6, 10, 6, 10)
         ));
         JLabel lbl = new JLabel(etiqueta);
@@ -768,7 +746,8 @@ public final class VistaEureka {
     private void mostrarMovimientos(List<Movimiento> movimientos) {
         tablaModelo.setRowCount(0);
         for (Movimiento m : movimientos) {
-            tablaModelo.addRow(new Object[]{m.numero(), m.cuenta(), m.fecha(), m.tipo(), m.accion(), m.importe()});
+            tablaModelo.addRow(new Object[]{m.numero(), m.cuenta(), m.fecha(), m.tipo(), m.accion(), m.importe(),
+                    m.cuentaReferencia() == null || m.cuentaReferencia().isBlank() ? "—" : m.cuentaReferencia()});
         }
         if (movimientos.isEmpty()) {
             estado.setText("No hay movimientos registrados para esta cuenta.");
@@ -801,7 +780,7 @@ public final class VistaEureka {
         tf.setForeground(TEXTO_OSCURO);
         tf.setBackground(Color.WHITE);
         tf.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(205, 218, 230), 1, true),
+                BorderFactory.createLineBorder(new Color(198, 187, 211), 1, true),
                 BorderFactory.createEmptyBorder(6, 10, 6, 10)));
         return tf;
     }
@@ -812,7 +791,7 @@ public final class VistaEureka {
         pf.setForeground(TEXTO_OSCURO);
         pf.setBackground(Color.WHITE);
         pf.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(205, 218, 230), 1, true),
+                BorderFactory.createLineBorder(new Color(198, 187, 211), 1, true),
                 BorderFactory.createEmptyBorder(6, 10, 6, 10)));
         return pf;
     }
@@ -901,8 +880,8 @@ public final class VistaEureka {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            Color bg = getModel().isPressed() ? new Color(15, 45, 75)
-                     : getModel().isRollover() ? new Color(30, 75, 115)
+            Color bg = getModel().isPressed() ? new Color(71, 35, 143)
+                     : getModel().isRollover() ? new Color(103, 64, 194)
                      : AZUL;
             g2.setColor(bg);
             g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
@@ -927,7 +906,7 @@ public final class VistaEureka {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            Color bg = getModel().isRollover() ? new Color(238, 244, 250) : Color.WHITE;
+            Color bg = getModel().isRollover() ? new Color(240, 233, 255) : Color.WHITE;
             g2.setColor(bg);
             g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
             g2.setColor(BORDE);
@@ -942,189 +921,11 @@ public final class VistaEureka {
         protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
             Graphics2D g = (Graphics2D) graphics.create();
-            g.setPaint(new GradientPaint(0, 0, new Color(9, 31, 68), getWidth(), getHeight(), new Color(15, 125, 145)));
+            g.setPaint(new GradientPaint(0, 0, new Color(33, 17, 57), getWidth(), getHeight(), new Color(70, 38, 128)));
             g.fillRect(0, 0, getWidth(), getHeight());
             g.setColor(new Color(255, 255, 255, 18));
             g.fillOval(getWidth() - 230, -130, 360, 360);
             g.dispose();
         }
-    }
-
-    private void abrirDialogoConversion() {
-        JDialog dlg = new JDialog(ventana, "Conversión Monetaria (Frankfurter API)", true);
-        dlg.setSize(440, 320);
-        dlg.setLocationRelativeTo(ventana);
-        JPanel p = new JPanel(new GridLayout(0, 1, 8, 8));
-        p.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
-        p.setBackground(Color.WHITE);
-
-        String[] monedas = {"USD", "EUR", "GBP", "MXN", "COP", "PEN", "BRL", "CHF", "JPY"};
-        JComboBox<String> cbOrigen = new JComboBox<>(monedas);
-        JComboBox<String> cbDestino = new JComboBox<>(monedas);
-        cbDestino.setSelectedItem("EUR");
-        JTextField txtMonto = new JTextField("100.00");
-        JLabel lblResultado = new JLabel("Ingresa los datos y presiona Convertir.");
-        lblResultado.setForeground(AZUL);
-        lblResultado.setFont(new Font("Segoe UI", Font.BOLD, 13));
-
-        BotonPrimario btn = new BotonPrimario("Convertir divisa");
-        btn.addActionListener(e -> {
-            try {
-                var res = controlador.convertirMoneda(
-                        (String) cbOrigen.getSelectedItem(),
-                        (String) cbDestino.getSelectedItem(),
-                        new BigDecimal(txtMonto.getText().trim()));
-                lblResultado.setText(String.format("%s %s = %s %s (Tasa %s · %s)",
-                        res.montoOriginal(), res.origen(), res.montoConvertido(), res.destino(), res.tasa(), res.fecha()));
-            } catch (Exception ex) {
-                JOptionPane.showMessageDialog(dlg, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-            }
-        });
-
-        p.add(new JLabel("Moneda origen:"));
-        p.add(cbOrigen);
-        p.add(new JLabel("Moneda destino:"));
-        p.add(cbDestino);
-        p.add(new JLabel("Monto:"));
-        p.add(txtMonto);
-        p.add(btn);
-        p.add(lblResultado);
-        dlg.setContentPane(p);
-        dlg.setVisible(true);
-    }
-
-    private void abrirDialogoPagosQr() {
-        JDialog dlg = new JDialog(ventana, "Pagos con Código QR", true);
-        dlg.setSize(760, 520);
-        dlg.setLocationRelativeTo(ventana);
-        JPanel root = new JPanel(new BorderLayout(12, 12));
-        root.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
-        root.setBackground(FONDO);
-
-        JPanel form = new JPanel(new GridLayout(0, 2, 8, 8));
-        form.setBackground(Color.WHITE);
-        form.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-
-        JComboBox<String> cbCuentas = new JComboBox<>();
-        for (Cuenta c : controlador.cuentas()) cbCuentas.addItem(c.numero());
-        if (cuentaActiva != null) cbCuentas.setSelectedItem(cuentaActiva.numero());
-
-        JTextField txtTokenQr = new JTextField();
-        JTextField txtImporte = new JTextField("25.00");
-        JLabel lblQrImg = new JLabel("QR", SwingConstants.CENTER);
-        lblQrImg.setPreferredSize(new Dimension(150, 150));
-
-        try {
-            var comercios = controlador.listarEstablecimientos();
-            if (!comercios.isEmpty() && comercios.get(0).tokenQr() != null) {
-                String tok = comercios.get(0).tokenQr();
-                txtTokenQr.setText(tok);
-                byte[] png = java.util.Base64.getDecoder().decode(controlador.generarQrBase64(tok));
-                lblQrImg.setText("");
-                lblQrImg.setIcon(new ImageIcon(new ImageIcon(png).getImage().getScaledInstance(140, 140, Image.SCALE_SMOOTH)));
-            }
-        } catch (Exception ignored) {}
-
-        DefaultTableModel modeloPagos = new DefaultTableModel(
-                new String[]{"Referencia", "Comercio", "Cuenta", "Importe", "Estado", "Fecha"}, 0);
-        Runnable cargarPagos = () -> {
-            modeloPagos.setRowCount(0);
-            try {
-                for (var p : controlador.listarPagosQr()) {
-                    modeloPagos.addRow(new Object[]{p.referencia(), p.establecimiento(), p.cuentaOrigen(),
-                            p.importe() + " " + p.moneda(), p.estado(), p.fecha()});
-                }
-            } catch (Exception ignored) {}
-        };
-        cargarPagos.run();
-
-        BotonPrimario btnPagar = new BotonPrimario("Pagar con QR");
-        btnPagar.addActionListener(e -> {
-            try {
-                var pago = controlador.pagarConQr(
-                        (String) cbCuentas.getSelectedItem(),
-                        txtTokenQr.getText().trim(),
-                        new BigDecimal(txtImporte.getText().trim()));
-                JOptionPane.showMessageDialog(dlg, "Pago confirmado: " + pago.referencia());
-                cargarPagos.run();
-                recargarCuentasYRefrescar();
-            } catch (Exception ex) {
-                JOptionPane.showMessageDialog(dlg, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-            }
-        });
-
-        BotonSecundario btnAnular = new BotonSecundario("Anular seleccionado");
-        btnAnular.addActionListener(e -> {
-            int row = ((JTable) ((JScrollPane) root.getComponent(1)).getViewport().getView()).getSelectedRow();
-            if (row < 0) return;
-            String ref = (String) modeloPagos.getValueAt(row, 0);
-            if (controlador.anularPagoQr(ref)) {
-                cargarPagos.run();
-                recargarCuentasYRefrescar();
-            } else {
-                JOptionPane.showMessageDialog(dlg, "No se pudo anular el pago.", "Aviso", JOptionPane.WARNING_MESSAGE);
-            }
-        });
-
-        form.add(new JLabel("Cuenta origen:"));
-        form.add(cbCuentas);
-        form.add(new JLabel("Token QR:"));
-        form.add(txtTokenQr);
-        form.add(new JLabel("Importe:"));
-        form.add(txtImporte);
-        form.add(btnPagar);
-        form.add(btnAnular);
-
-        JPanel top = new JPanel(new BorderLayout(12, 0));
-        top.setOpaque(false);
-        top.add(form, BorderLayout.CENTER);
-        top.add(lblQrImg, BorderLayout.EAST);
-
-        root.add(top, BorderLayout.NORTH);
-        root.add(new JScrollPane(new JTable(modeloPagos)), BorderLayout.CENTER);
-        dlg.setContentPane(root);
-        dlg.setVisible(true);
-    }
-
-    private void abrirDialogoAgencias() {
-        JDialog dlg = new JDialog(ventana, "Localizador de Agencias y Rutas", true);
-        dlg.setSize(760, 440);
-        dlg.setLocationRelativeTo(ventana);
-        JPanel root = new JPanel(new BorderLayout(10, 10));
-        root.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
-        root.setBackground(FONDO);
-
-        DefaultTableModel modelo = new DefaultTableModel(
-                new String[]{"Código", "Nombre", "Ciudad", "Dirección", "Horario", "Lat", "Lng"}, 0);
-        try {
-            for (var a : controlador.listarAgencias()) {
-                modelo.addRow(new Object[]{a.codigo(), a.nombre(), a.ciudad(), a.direccion(),
-                        a.horario(), a.latitud(), a.longitud()});
-            }
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(dlg, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-        }
-
-        JTable tabla = new JTable(modelo);
-        BotonPrimario btnMapa = new BotonPrimario("Abrir ruta en OpenStreetMap");
-        btnMapa.addActionListener(e -> {
-            int row = tabla.getSelectedRow();
-            if (row < 0) return;
-            String lat = String.valueOf(modelo.getValueAt(row, 5));
-            String lng = String.valueOf(modelo.getValueAt(row, 6));
-            try {
-                Desktop.getDesktop().browse(new java.net.URI(
-                        "https://www.openstreetmap.org/directions?to=" + lat + "%2C" + lng));
-            } catch (Exception ignored) {}
-        });
-
-        root.add(new JScrollPane(tabla), BorderLayout.CENTER);
-        root.add(btnMapa, BorderLayout.SOUTH);
-        dlg.setContentPane(root);
-        dlg.setVisible(true);
-    }
-
-    private void recargarCuentasYRefrescar() {
-        refrescarCuentasYSaldos(cuentaActiva == null ? null : cuentaActiva.numero());
     }
 }

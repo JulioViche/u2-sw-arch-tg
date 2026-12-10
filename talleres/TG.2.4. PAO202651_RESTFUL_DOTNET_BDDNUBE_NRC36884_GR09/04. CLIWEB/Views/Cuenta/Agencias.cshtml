@@ -53,9 +53,11 @@
                     <select id="agencia" required>
                         <option value="">Elige una agencia</option>
                     </select>
+                    <button type="button" id="btnRecomendar" class="map-secondary">Recomendar la agencia más conveniente</button>
+                    <div id="recomendacion" class="agencia-box" aria-live="polite"></div>
                     <div id="datosAgencia" class="agencia-box" aria-live="polite"></div>
 
-                    <label for="criterio">Tipo de ruta</label>
+                    <label for="criterio">Criterio (rutas y recomendación)</label>
                     <select id="criterio">
                         <option value="tiempo">Ruta más rápida</option>
                         <option value="distancia">Ruta más corta</option>

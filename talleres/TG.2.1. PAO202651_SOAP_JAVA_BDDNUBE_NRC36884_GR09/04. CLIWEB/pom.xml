@@ -13,7 +13,7 @@
         <maven.compiler.release>21</maven.compiler.release>
         <metro.version>4.0.4</metro.version>
         <netbeans.hint.deploy.server>pfv5ee8</netbeans.hint.deploy.server>
-        <netbeans.hint.context_path>/04. CLIWEB</netbeans.hint.context_path>
+        <netbeans.hint.context_path>/eurekabank-soap-java</netbeans.hint.context_path>
         <netbeans.hint.deploy.clientUrlPart>/login</netbeans.hint.deploy.clientUrlPart>
     </properties>
     <dependencies>

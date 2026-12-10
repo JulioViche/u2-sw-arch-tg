@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <payara-web-app>
-    <context-root>/04. CLIWEB</context-root>
+    <context-root>/eurekabank-soap-java</context-root>
 </payara-web-app>

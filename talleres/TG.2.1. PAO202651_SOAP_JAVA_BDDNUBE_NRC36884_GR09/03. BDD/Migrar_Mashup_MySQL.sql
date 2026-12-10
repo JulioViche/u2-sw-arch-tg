@@ -4,6 +4,8 @@
 -- =============================================================================
 
 USE eurekabank_gr09;
+-- Ejecutar con: mysql --default-character-set=utf8mb4 (si no, las tildes se guardan corruptas).
+SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS Agencia (
     int_agenid          INT AUTO_INCREMENT PRIMARY KEY,
@@ -81,21 +83,38 @@ CREATE TABLE IF NOT EXISTS PagoQR (
 ) ENGINE = INNODB;
 
 -- Datos semilla de Agencias (Ecuador)
-INSERT IGNORE INTO Agencia (chr_agencodigo, vch_agennombre, vch_agendireccion, vch_agenciudad, vch_agenprovincia, vch_agentelefono, vch_agencorreo, dec_agenlatitud, dec_agenlongitud, vch_agenhorario, vch_agenservicios, vch_agenestado)
+INSERT INTO Agencia (chr_agencodigo, vch_agennombre, vch_agendireccion, vch_agenciudad, vch_agenprovincia, vch_agentelefono, vch_agencorreo, dec_agenlatitud, dec_agenlongitud, vch_agenhorario, vch_agenservicios, vch_agenestado)
 VALUES
     ('AGE001', 'Agencia EurekaBank Centro', 'Av. Venezuela N5-10 y Chile, Centro de Quito', 'Quito', 'Pichincha', '022345678', 'centro@eurekabank.com', -0.2201640, -78.5123270, 'Lunes a viernes 09:00-17:00', 'Cajeros, depósitos, retiros, créditos', 'ACTIVA'),
     ('AGE002', 'Agencia EurekaBank Norte', 'Av. Amazonas N34-451 y Atahualpa, Sector Norte', 'Quito', 'Pichincha', '022345679', 'norte@eurekabank.com', -0.1518200, -78.4841200, 'Lunes a viernes 09:00-17:00', 'Cajeros, depósitos, retiros, atención al cliente', 'ACTIVA'),
     ('AGE003', 'Agencia EurekaBank Valle', 'Av. General Rumiñahui e Isla Genovesa, Valle de Los Chillos', 'Quito', 'Pichincha', '022345680', 'valle@eurekabank.com', -0.2920000, -78.4590000, 'Lunes a viernes 09:00-17:00', 'Cajeros, depósitos, retiros, créditos', 'ACTIVA'),
     ('AGE004', 'Agencia EurekaBank Cumbayá', 'Av. Interoceánica Km 12 y Pampite', 'Quito', 'Pichincha', '022345681', 'cumbaya@eurekabank.com', -0.2036100, -78.4319400, 'Lunes a sábado 09:00-16:00', 'Cajeros, depósitos, retiros, inversiones', 'ACTIVA'),
     ('AGE005', 'Agencia EurekaBank Guayaquil Centro', 'Av. 9 de Octubre 420 y Chile', 'Guayaquil', 'Guayas', '042345682', 'guayaquil@eurekabank.com', -2.1924200, -79.8837100, 'Lunes a viernes 09:00-17:00', 'Cajeros, depósitos, retiros, comercio exterior', 'ACTIVA'),
-    ('AGE006', 'Agencia EurekaBank Sur (Mantenimiento)', 'Av. Maldonado S15-20', 'Quito', 'Pichincha', '022345683', 'sur@eurekabank.com', -0.2650000, -78.5400000, 'Cerrada temporalmente', 'Sin atención temporal', 'INACTIVA');
+    ('AGE006', 'Agencia EurekaBank Sur (Mantenimiento)', 'Av. Maldonado S15-20', 'Quito', 'Pichincha', '022345683', 'sur@eurekabank.com', -0.2650000, -78.5400000, 'Cerrada temporalmente', 'Sin atención temporal', 'INACTIVA')
+AS nueva
+ON DUPLICATE KEY UPDATE vch_agennombre = nueva.vch_agennombre, vch_agendireccion = nueva.vch_agendireccion,
+    vch_agenhorario = nueva.vch_agenhorario, vch_agenservicios = nueva.vch_agenservicios, vch_agenestado = nueva.vch_agenestado;
 
--- Cuenta receptora comercial de prueba (cliente 00001 en Soles/USD) y Establecimientos + QRs
+-- El comercio es un cliente propio con su propia cuenta en soles: los pagos QR no pueden acreditarse
+-- en la cuenta de un cliente particular ni en otra moneda.
+INSERT IGNORE INTO Cliente (chr_cliecodigo, vch_cliepaterno, vch_cliematerno, vch_clienombre, chr_cliedni,
+    vch_clieciudad, vch_cliedireccion, vch_clietelefono, vch_clieemail)
+VALUES ('00021', 'LOS ANDES', 'COMERCIAL', 'SUPERMERCADO', '99999901', 'QUITO',
+    'AV. PRINCIPAL Y CALLE CENTRAL', '022345678', 'pagos@losandes.example');
+UPDATE Contador SET int_contitem = 21 WHERE vch_conttabla = 'Cliente' AND int_contitem < 21;
+
+INSERT IGNORE INTO Cuenta (chr_cuencodigo, chr_monecodigo, chr_sucucodigo, chr_emplcreacuenta, chr_cliecodigo, dec_cuensaldo, dtt_cuenfechacreacion, vch_cuenestado, int_cuencontmov, chr_cuenclave)
+VALUES ('00400001', '01', '004', '0001', '00021', 0.00, CURDATE(), 'ACTIVO', 0, '123456');
+UPDATE Sucursal SET int_sucucontcuenta = 1 WHERE chr_sucucodigo = '004' AND int_sucucontcuenta < 1;
+
+-- Cuenta en dólares 00900001 del cliente 00001 (datos de prueba de cuentas en dos monedas).
 INSERT IGNORE INTO Cuenta (chr_cuencodigo, chr_monecodigo, chr_sucucodigo, chr_emplcreacuenta, chr_cliecodigo, dec_cuensaldo, dtt_cuenfechacreacion, vch_cuenestado, int_cuencontmov, chr_cuenclave)
 VALUES ('00900001', '02', '001', '0001', '00001', 1000.00, CURDATE(), 'ACTIVO', 0, '123456');
 
-INSERT IGNORE INTO Establecimiento (int_estid, vch_estnombre, vch_estruc, vch_estdireccion, vch_esttelefono, vch_estcorreo, chr_cuencodigo, vch_estestado)
-VALUES (1, 'Supermercado Los Andes', '1799999999001', 'Av. Principal y Calle Central', '022345678', 'pagos@losandes.example', '00900001', 'ACTIVO');
+INSERT INTO Establecimiento (int_estid, vch_estnombre, vch_estruc, vch_estdireccion, vch_esttelefono, vch_estcorreo, chr_cuencodigo, vch_estestado)
+VALUES (1, 'Supermercado Los Andes', '1799999999001', 'Av. Principal y Calle Central', '022345678', 'pagos@losandes.example', '00400001', 'ACTIVO')
+AS nuevo
+ON DUPLICATE KEY UPDATE chr_cuencodigo = nuevo.chr_cuencodigo;
 
 INSERT IGNORE INTO CodigoQR (int_qrid, int_estid, chr_qrtoken, vch_qrestado, dtt_qrexpiracion)
 VALUES (1, 1, 'a3f15d8e-9a21-4e72-8d51-3c7f6b2a91d0', 'ACTIVO', NULL);

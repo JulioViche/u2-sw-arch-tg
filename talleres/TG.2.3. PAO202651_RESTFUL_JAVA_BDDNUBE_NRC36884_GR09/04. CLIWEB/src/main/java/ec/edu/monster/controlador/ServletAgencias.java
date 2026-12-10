@@ -23,7 +23,11 @@ public class ServletAgencias extends HttpServlet {
         request.setAttribute("usuario", sesion.getAttribute("usuario"));
         request.setAttribute("csrfToken", sesion.getAttribute("csrfToken"));
         try {
-            request.setAttribute("agencias", cliente.listarAgencias((String) sesion.getAttribute("token")));
+            var agencias = cliente.listarAgencias((String) sesion.getAttribute("token"));
+            request.setAttribute("agencias", agencias);
+            // JSON para el mapa; se escapa "<" para que ningún dato pueda cerrar la etiqueta <script>.
+            request.setAttribute("agenciasJson", new com.fasterxml.jackson.databind.ObjectMapper()
+                    .writeValueAsString(agencias).replace("<", "\\u003c"));
         } catch (Exception e) {
             request.setAttribute("error", true);
             request.setAttribute("mensaje", "No se pudieron cargar las agencias: " + e.getMessage());

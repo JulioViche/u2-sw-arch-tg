@@ -58,6 +58,8 @@ public final class InicioSesionServlet extends ControladorProtegido {
             sesion.setAttribute("usuario", usuario.strip());
             sesion.setAttribute("token", token);
             sesion.setAttribute("cuentas", cuentas);
+            // Solo decide qué menús se muestran: el servidor SOAP vuelve a exigir el rol en cada operación.
+            sesion.setAttribute("rol", String.valueOf(servicio.obtenerPerfil(token).get("rol")));
             response.sendRedirect(request.getContextPath() + "/menu");
         } catch (RuntimeException | IOException e) {
             if (token != null && !token.isBlank()) {

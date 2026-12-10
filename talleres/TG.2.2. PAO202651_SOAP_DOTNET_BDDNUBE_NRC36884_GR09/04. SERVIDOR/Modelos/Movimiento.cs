@@ -11,4 +11,6 @@ public sealed class Movimiento
     [DataMember(Name = "importe", Order = 4)] public decimal Importe { get; init; }
     [DataMember(Name = "nromov", Order = 5)] public int Nromov { get; init; }
     [DataMember(Name = "tipo", Order = 6)] public string Tipo { get; init; } = "";
+    // Cuenta del otro lado de una transferencia; se omite en otros movimientos.
+    [DataMember(Name = "cuentaReferencia", Order = 7, EmitDefaultValue = false)] public string? CuentaReferencia { get; init; }
 }

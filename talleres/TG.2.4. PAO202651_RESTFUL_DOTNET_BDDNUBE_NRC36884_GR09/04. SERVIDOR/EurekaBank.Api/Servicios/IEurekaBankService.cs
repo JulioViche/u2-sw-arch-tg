@@ -18,4 +18,13 @@ public interface IEurekaBankService
     Task<PagoQrResponse?> PagarConQrAsync(string? token, PagoQrRequest solicitud, CancellationToken cancellationToken);
     Task<IReadOnlyList<PagoQrResponse>?> ListarPagosQrAsync(string? token, CancellationToken cancellationToken);
     Task<bool?> AnularPagoQrAsync(string? token, string referencia, CancellationToken cancellationToken);
+    Task<PerfilResponse?> ObtenerPerfilAsync(string? token, CancellationToken cancellationToken);
+    Task<EstablecimientoResponse?> RegistrarEstablecimientoAsync(string? token, RegistrarEstablecimientoRequest solicitud, CancellationToken cancellationToken);
+    Task<CodigoQrResponse?> EmitirCodigoQrAsync(string? token, int idEstablecimiento, CancellationToken cancellationToken);
+    Task<IReadOnlyList<CodigoQrResponse>?> ListarCodigosQrAsync(string? token, CancellationToken cancellationToken);
+    Task<LecturaQrResponse?> LeerQrAsync(string? token, byte[] imagen, CancellationToken cancellationToken);
+    Task<ComprobanteQrResponse?> ObtenerComprobanteQrAsync(string? token, string referencia, CancellationToken cancellationToken);
 }
+
+/// <summary>La sesión es válida pero no tiene el rol requerido (HTTP 403).</summary>
+public sealed class SinPermisoException(string mensaje) : Exception(mensaje);

@@ -72,6 +72,7 @@ public final class MovimientosServlet extends ControladorProtegido {
                             .append(",\"tipo\":\"").append(escapeJson(m.tipo())).append("\"")
                             .append(",\"accion\":\"").append(escapeJson(m.accion())).append("\"")
                             .append(",\"importe\":").append(m.importe() != null ? m.importe().toPlainString() : "0.00")
+                            .append(",\"cuentaReferencia\":\"").append(escapeJson(m.cuentaReferencia())).append("\"")
                             .append("}");
                     }
                     json.append("]");

@@ -66,7 +66,7 @@ public final class TransferenciaServlet extends ControladorProtegido {
             if (importe.signum() <= 0 || importe.precision() > 12)
                 throw new IllegalArgumentException("El importe debe ser positivo y no superar 10 dígitos.");
             if (!servicio.transferir(token, origen, destino, importe, clave))
-                throw new IllegalArgumentException("El servicio rechazó la transferencia. Verifique saldo disponible.");
+                throw new IllegalArgumentException("No se pudo transferir. Verifique que la cuenta de destino exista, esté activa, sea de la misma moneda y que tenga saldo suficiente.");
 
             sesion.removeAttribute("transferencia.clave");
             sesion.removeAttribute("transferencia.huella");

@@ -13,7 +13,7 @@
         <maven.compiler.release>21</maven.compiler.release>
         <jackson.version>2.18.4</jackson.version>
         <netbeans.hint.deploy.server>pfv5ee8</netbeans.hint.deploy.server>
-        <netbeans.hint.context_path>/eurekabank-web-java-gr09</netbeans.hint.context_path>
+        <netbeans.hint.context_path>/eurekabank-rest-java</netbeans.hint.context_path>
         <netbeans.hint.deploy.clientUrlPart>/login</netbeans.hint.deploy.clientUrlPart>
     </properties>
     <dependencies>

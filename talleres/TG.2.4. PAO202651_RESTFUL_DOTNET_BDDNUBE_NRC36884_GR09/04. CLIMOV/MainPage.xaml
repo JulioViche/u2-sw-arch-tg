@@ -86,6 +86,8 @@
                         <Button Text="Conversión monetaria" Clicked="IrAConversion_Clicked" Style="{StaticResource BotonSecundario}" />
                         <Button Text="Pagos con código QR" Clicked="IrAPagosQr_Clicked" Style="{StaticResource BotonSecundario}" />
                         <Button Text="Agencias y rutas" Clicked="IrAAgencias_Clicked" Style="{StaticResource BotonSecundario}" />
+                        <Button Text="Mi perfil" Clicked="IrAPerfil_Clicked" Style="{StaticResource BotonSecundario}" />
+                        <Button x:Name="BtnAdminQr" Text="Comercios y QR (Admin)" Clicked="IrAAdminQr_Clicked" Style="{StaticResource BotonSecundario}" IsVisible="False" />
                     </VerticalStackLayout>
                 </Border>
 
@@ -176,8 +178,8 @@
                 <Border Style="{StaticResource Tarjeta}">
                     <VerticalStackLayout Spacing="4">
                         <Label x:Name="LabelDestinoCompatibilidad" Text="Cuenta destino (únicamente divisa compatible)" Style="{StaticResource EtiquetaCampo}" />
-                        <Picker x:Name="PickerDestinoCompatible" Title="Seleccionar cuenta destino" ItemDisplayBinding="{Binding Etiqueta}" />
-                        <Label x:Name="AvisoNoCuentasCompatibles" Text="No hay otras cuentas en la misma moneda disponibles para transferir." TextColor="{StaticResource Peligro}" FontSize="12" IsVisible="False" />
+                        <Entry x:Name="EntradaDestino" Placeholder="Número de cuenta, 8 dígitos (ej. 00100003)" Keyboard="Numeric" MaxLength="8" />
+                        <Label x:Name="AvisoNoCuentasCompatibles" TextColor="#655D74" FontSize="12" IsVisible="False" />
 
                         <Label x:Name="LabelImporteTransferencia" Text="Importe a transferir" Style="{StaticResource EtiquetaCampo}" Margin="0,8,0,0" />
                         <Entry x:Name="ImporteTransferencia" Placeholder="0.00" Keyboard="Numeric" />
@@ -216,6 +218,10 @@
                         <Entry x:Name="TokenQrEntry" Placeholder="Token QR" />
                         <Label Text="Importe a pagar" Style="{StaticResource EtiquetaCampo}" />
                         <Entry x:Name="ImporteQrEntry" Placeholder="25.00" Keyboard="Numeric" Text="25.00" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button Text="Escanear con cámara" Clicked="EscanearQrCamara_Clicked" Style="{StaticResource BotonSecundario}" />
+                            <Button Grid.Column="1" Text="Elegir imagen" Clicked="ElegirImagenQr_Clicked" Style="{StaticResource BotonSecundario}" />
+                        </Grid>
                         <Button Text="Confirmar pago QR" Clicked="PagarQr_Clicked" Margin="0,6,0,0" />
                         <Label x:Name="MensajePagosQr" TextColor="{StaticResource Texto}" LineBreakMode="WordWrap" FontSize="13" Margin="0,6,0,0" />
                         <VerticalStackLayout x:Name="ContenedorPagosQr" Spacing="6" />
@@ -224,9 +230,52 @@
                 <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,8,0,0" />
             </VerticalStackLayout>
 
-            <!-- 10. PANEL DE AGENCIAS Y RUTAS -->
+            <!-- 10. PANEL DE AGENCIAS Y RUTAS (el mapa se abre a pantalla completa dentro de la app) -->
             <VerticalStackLayout x:Name="PanelAgencias" IsVisible="False" Spacing="10">
                 <VerticalStackLayout x:Name="ContenedorAgencias" Spacing="8" />
+                <Button Text="Abrir mapa de agencias" Clicked="AbrirMapa_Clicked" />
+                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,8,0,0" />
+            </VerticalStackLayout>
+
+            <!-- 11. PANEL MI PERFIL -->
+            <VerticalStackLayout x:Name="PanelPerfil" IsVisible="False" Spacing="12">
+                <Border Style="{StaticResource Tarjeta}">
+                    <VerticalStackLayout x:Name="ContenedorPerfil" Spacing="8" />
+                </Border>
+                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,8,0,0" />
+            </VerticalStackLayout>
+
+            <!-- 12. PANEL COMPROBANTE DE PAGO QR -->
+            <VerticalStackLayout x:Name="PanelComprobante" IsVisible="False" Spacing="12">
+                <Border Style="{StaticResource Tarjeta}">
+                    <VerticalStackLayout x:Name="ContenedorComprobante" Spacing="8" />
+                </Border>
+                <Button Text="‹ Volver a pagos QR" Clicked="IrAPagosQr_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,8,0,0" />
+            </VerticalStackLayout>
+
+            <!-- 13. PANEL ADMINISTRACIÓN DE COMERCIOS Y QR (solo ADMIN) -->
+            <VerticalStackLayout x:Name="PanelAdminQr" IsVisible="False" Spacing="12">
+                <Border Style="{StaticResource Tarjeta}">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Registrar comercio" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource Texto}" />
+                        <Label Text="Nombre comercial" Style="{StaticResource EtiquetaCampo}" />
+                        <Entry x:Name="ComercioNombre" MaxLength="120" />
+                        <Label Text="RUC (13 dígitos)" Style="{StaticResource EtiquetaCampo}" />
+                        <Entry x:Name="ComercioRuc" MaxLength="13" Keyboard="Numeric" />
+                        <Label Text="Dirección" Style="{StaticResource EtiquetaCampo}" />
+                        <Entry x:Name="ComercioDireccion" MaxLength="200" />
+                        <Label Text="Teléfono (opcional)" Style="{StaticResource EtiquetaCampo}" />
+                        <Entry x:Name="ComercioTelefono" MaxLength="20" Keyboard="Telephone" />
+                        <Label Text="Correo (opcional)" Style="{StaticResource EtiquetaCampo}" />
+                        <Entry x:Name="ComercioCorreo" MaxLength="120" Keyboard="Email" />
+                        <Label Text="Cuenta receptora (activa)" Style="{StaticResource EtiquetaCampo}" />
+                        <Entry x:Name="ComercioCuenta" MaxLength="8" Keyboard="Numeric" />
+                        <Button Text="Registrar comercio" Clicked="RegistrarComercio_Clicked" Margin="0,6,0,0" />
+                        <Label x:Name="MensajeAdminQr" TextColor="{StaticResource Texto}" LineBreakMode="WordWrap" FontSize="13" Margin="0,6,0,0" />
+                    </VerticalStackLayout>
+                </Border>
+                <Label Text="Códigos QR emitidos" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource Texto}" />
+                <VerticalStackLayout x:Name="ContenedorCodigosQr" Spacing="10" />
                 <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,8,0,0" />
             </VerticalStackLayout>
 

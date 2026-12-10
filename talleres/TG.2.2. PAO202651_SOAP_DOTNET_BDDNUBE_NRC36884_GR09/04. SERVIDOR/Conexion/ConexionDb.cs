@@ -10,7 +10,9 @@ public sealed class ConexionDb
 
     private ConexionDb()
     {
-        var env = Environment.GetEnvironmentVariable("EUREKABANK_DB_CONNECTION_STRING");
+        // Variable propia del taller primero: cada taller tiene su base en BDDNUBE; la genérica queda para uso local.
+        var env = Environment.GetEnvironmentVariable("EUREKABANK_TG22_DB_CONNECTION_STRING");
+        if (string.IsNullOrWhiteSpace(env)) env = Environment.GetEnvironmentVariable("EUREKABANK_DB_CONNECTION_STRING");
         _cadenaConexion = string.IsNullOrWhiteSpace(env) ? CadenaPorDefecto : env;
     }
 

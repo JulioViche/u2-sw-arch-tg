@@ -18,10 +18,10 @@ import java.util.List;
 
 abstract class VistaBaseActivity extends Activity {
     private LinearLayout contenido;
-    final int menta = Color.rgb(8, 127, 123);
-    final int texto = Color.rgb(23, 50, 77);
-    final int azulOscuro = Color.rgb(20, 59, 96);
-    final int muted = Color.rgb(102, 123, 142);
+    final int menta = Color.rgb(92, 53, 178);
+    final int texto = Color.rgb(33, 25, 51);
+    final int azulOscuro = Color.rgb(71, 35, 143);
+    final int muted = Color.rgb(101, 93, 116);
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -30,7 +30,7 @@ abstract class VistaBaseActivity extends Activity {
         contenido = new LinearLayout(this);
         contenido.setOrientation(LinearLayout.VERTICAL);
         contenido.setPadding(dp(20), dp(24), dp(20), dp(24));
-        contenido.setBackgroundColor(Color.rgb(243, 247, 250));
+        contenido.setBackgroundColor(Color.rgb(247, 245, 251));
         scroll.addView(contenido);
         setContentView(scroll);
     }
@@ -83,13 +83,13 @@ abstract class VistaBaseActivity extends Activity {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(16), dp(14), dp(16), dp(14));
-        panel.setBackground(fondo(Color.rgb(15, 118, 110), Color.rgb(13, 148, 136)));
+        panel.setBackground(fondo(Color.rgb(71, 35, 143), Color.rgb(92, 53, 178)));
         LinearLayout.LayoutParams lp = margen(dp(18));
         panel.setLayoutParams(lp);
 
         TextView chip = new TextView(this);
         chip.setText("CUENTA SELECCIONADA");
-        chip.setTextColor(Color.rgb(204, 251, 241));
+        chip.setTextColor(Color.rgb(220, 205, 247));
         chip.setTextSize(11);
         chip.setTypeface(null, Typeface.BOLD);
         panel.addView(chip);
@@ -117,7 +117,7 @@ abstract class VistaBaseActivity extends Activity {
         imagen.setImageResource(recurso);
         imagen.setContentDescription("Imagen de acceso a EurekaBank");
         imagen.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-        imagen.setBackground(fondo(Color.WHITE, Color.rgb(217, 228, 236)));
+        imagen.setBackground(fondo(Color.WHITE, Color.rgb(231, 224, 239)));
         LinearLayout.LayoutParams parametros = margen(dp(18));
         parametros.height = dp(132);
         contenido.addView(imagen, parametros);
@@ -139,7 +139,7 @@ abstract class VistaBaseActivity extends Activity {
         field.setTextSize(16);
         field.setInputType(tipo);
         field.setPadding(dp(14), dp(8), dp(14), dp(8));
-        field.setBackground(fondo(Color.WHITE, Color.rgb(185, 202, 215)));
+        field.setBackground(fondo(Color.WHITE, Color.rgb(201, 182, 232)));
         field.setMinHeight(dp(52));
         contenido.addView(field, margen(dp(12)));
         return field;
@@ -168,13 +168,13 @@ abstract class VistaBaseActivity extends Activity {
 
         for (Movimiento m : movimientos) {
             boolean esIngreso = m.accion != null && (m.accion.toUpperCase().contains("INGRESO") || m.accion.toUpperCase().contains("CREDITO") || m.accion.toUpperCase().contains("DEP"));
-            int colorMonto = esIngreso ? Color.rgb(15, 118, 110) : Color.rgb(220, 38, 38);
+            int colorMonto = esIngreso ? Color.rgb(27, 96, 65) : Color.rgb(220, 38, 38);
             String signo = esIngreso ? "+ " : "- ";
 
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(dp(16), dp(12), dp(16), dp(12));
-            card.setBackground(fondo(Color.WHITE, Color.rgb(217, 228, 236)));
+            card.setBackground(fondo(Color.WHITE, Color.rgb(231, 224, 239)));
             LinearLayout.LayoutParams lp = margen(dp(8));
             card.setLayoutParams(lp);
 
@@ -208,18 +208,19 @@ abstract class VistaBaseActivity extends Activity {
             fila2.setLayoutParams(lpFila2);
 
             TextView fechaTxt = new TextView(this);
-            fechaTxt.setText(m.fecha + "  ·  Mov. #" + m.numero);
+            fechaTxt.setText(m.fecha + "  ·  Mov. #" + m.numero
+                    + (m.cuentaReferencia.isEmpty() ? "" : "  ·  " + (esIngreso ? "Desde " : "Hacia ") + m.cuentaReferencia));
             fechaTxt.setTextColor(muted);
             fechaTxt.setTextSize(12);
             fila2.addView(fechaTxt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView badge = new TextView(this);
             badge.setText(m.accion != null ? m.accion.toUpperCase() : "");
-            badge.setTextColor(esIngreso ? Color.rgb(15, 118, 110) : Color.rgb(185, 28, 28));
+            badge.setTextColor(esIngreso ? Color.rgb(27, 96, 65) : Color.rgb(185, 28, 28));
             badge.setTextSize(11);
             badge.setTypeface(null, Typeface.BOLD);
-            badge.setBackground(fondo(esIngreso ? Color.rgb(240, 253, 250) : Color.rgb(254, 242, 242),
-                                      esIngreso ? Color.rgb(153, 246, 228) : Color.rgb(254, 202, 202)));
+            badge.setBackground(fondo(esIngreso ? Color.rgb(228, 245, 236) : Color.rgb(254, 242, 242),
+                                      esIngreso ? Color.rgb(187, 230, 206) : Color.rgb(254, 202, 202)));
             badge.setPadding(dp(8), dp(2), dp(8), dp(2));
             fila2.addView(badge);
 
@@ -249,7 +250,7 @@ abstract class VistaBaseActivity extends Activity {
         button.setTextSize(14);
         button.setTypeface(null, Typeface.BOLD);
         button.setAllCaps(false);
-        button.setBackground(fondo(Color.rgb(234, 243, 244), Color.rgb(234, 243, 244)));
+        button.setBackground(fondo(Color.rgb(240, 233, 255), Color.rgb(240, 233, 255)));
         button.setMinHeight(dp(48));
         button.setOnClickListener(v -> tarea.run());
         contenido.addView(button, margen(dp(12)));

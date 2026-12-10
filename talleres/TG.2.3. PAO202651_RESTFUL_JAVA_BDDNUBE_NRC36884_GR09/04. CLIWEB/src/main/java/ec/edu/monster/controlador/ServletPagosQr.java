@@ -50,8 +50,10 @@ public class ServletPagosQr extends HttpServlet {
                 String idemp = request.getParameter("claveIdempotencia");
                 if (idemp == null || idemp.isBlank()) idemp = UUID.randomUUID().toString();
                 var pago = cliente.pagarConQr(token, cuentaOrigen, tokenQr, importe, idemp);
-                request.setAttribute("mensaje", "Pago QR registrado con referencia " + pago.referencia() + ".");
                 sesion.setAttribute("cuentas", cliente.traerCuentas(token));
+                response.sendRedirect(request.getContextPath() + "/comprobante?pagado=1&ref="
+                        + java.net.URLEncoder.encode(pago.referencia(), java.nio.charset.StandardCharsets.UTF_8));
+                return;
             }
         } catch (Exception e) {
             request.setAttribute("error", true);

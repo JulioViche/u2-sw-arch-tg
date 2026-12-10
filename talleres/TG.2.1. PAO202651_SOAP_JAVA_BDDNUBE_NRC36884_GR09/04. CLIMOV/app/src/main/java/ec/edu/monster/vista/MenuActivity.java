@@ -76,7 +76,7 @@ public final class MenuActivity extends VistaBaseActivity {
                     LinearLayout card = new LinearLayout(this);
                     card.setOrientation(LinearLayout.VERTICAL);
                     card.setPadding(dp(16), dp(14), dp(16), dp(14));
-                    card.setBackground(fondo(Color.WHITE, Color.rgb(217, 228, 236)));
+                    card.setBackground(fondo(Color.WHITE, Color.rgb(231, 224, 239)));
                     LinearLayout.LayoutParams lp = margen(dp(10));
                     card.setLayoutParams(lp);
 
@@ -96,7 +96,7 @@ public final class MenuActivity extends VistaBaseActivity {
                     divisaBadge.setTextColor(menta);
                     divisaBadge.setTextSize(11);
                     divisaBadge.setTypeface(null, Typeface.BOLD);
-                    divisaBadge.setBackground(fondo(Color.rgb(240, 253, 250), Color.rgb(153, 246, 228)));
+                    divisaBadge.setBackground(fondo(Color.rgb(240, 233, 255), Color.rgb(220, 205, 247)));
                     divisaBadge.setPadding(dp(8), dp(2), dp(8), dp(2));
                     filaSup.addView(divisaBadge);
                     card.addView(filaSup);

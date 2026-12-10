@@ -2,24 +2,86 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="ec.edu.monster.App">
     <Application.Resources>
-        <Color x:Key="Fondo">#F3F7FA</Color>
-        <Color x:Key="Superficie">#FFFFFF</Color>
-        <Color x:Key="Acento">#143B60</Color>
-        <Color x:Key="Navy">#143B60</Color>
-        <Color x:Key="Teal">#087F7B</Color>
-        <Color x:Key="Texto">#17324D</Color>
-        <Style TargetType="Entry">
-            <Setter Property="TextColor" Value="#17324D" />
-            <Setter Property="PlaceholderColor" Value="#667B8E" />
-            <Setter Property="BackgroundColor" Value="#FFFFFF" />
-            <Setter Property="Margin" Value="0,4,0,12" />
-        </Style>
-        <Style TargetType="Button">
-            <Setter Property="BackgroundColor" Value="#143B60" />
-            <Setter Property="TextColor" Value="White" />
-            <Setter Property="FontAttributes" Value="Bold" />
-            <Setter Property="CornerRadius" Value="9" />
-            <Setter Property="MinimumHeightRequest" Value="46" />
-        </Style>
+        <ResourceDictionary>
+            <!-- Paleta EurekaBank Mashup -->
+            <Color x:Key="Fondo">#F7F5FB</Color>
+            <Color x:Key="Superficie">#FFFFFF</Color>
+            <Color x:Key="Acento">#5C35B2</Color>
+            <Color x:Key="Navy">#211933</Color>
+            <Color x:Key="Teal">#5C35B2</Color>
+            <Color x:Key="Texto">#211933</Color>
+            <Color x:Key="Muted">#655D74</Color>
+            <Color x:Key="Borde">#E7E0EF</Color>
+            <Color x:Key="Suave">#F0E9FF</Color>
+            <Color x:Key="PrimaryHover">#47238F</Color>
+            <Color x:Key="Exito">#1E7A4D</Color>
+            <Color x:Key="Peligro">#A33445</Color>
+
+            <Style TargetType="Entry">
+                <Setter Property="TextColor" Value="{StaticResource Texto}" />
+                <Setter Property="PlaceholderColor" Value="{StaticResource Muted}" />
+                <Setter Property="BackgroundColor" Value="{StaticResource Superficie}" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="MinimumHeightRequest" Value="46" />
+                <Setter Property="Margin" Value="0,4,0,10" />
+            </Style>
+
+            <Style TargetType="Picker">
+                <Setter Property="TextColor" Value="{StaticResource Texto}" />
+                <Setter Property="TitleColor" Value="{StaticResource Muted}" />
+                <Setter Property="BackgroundColor" Value="{StaticResource Superficie}" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="MinimumHeightRequest" Value="46" />
+                <Setter Property="Margin" Value="0,4,0,10" />
+            </Style>
+
+            <Style TargetType="Button">
+                <Setter Property="BackgroundColor" Value="{StaticResource Acento}" />
+                <Setter Property="TextColor" Value="White" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="MinimumHeightRequest" Value="48" />
+            </Style>
+
+            <Style x:Key="BotonSecundario" TargetType="Button">
+                <Setter Property="BackgroundColor" Value="{StaticResource Suave}" />
+                <Setter Property="TextColor" Value="{StaticResource Acento}" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="MinimumHeightRequest" Value="44" />
+            </Style>
+
+            <Style x:Key="BotonFantasma" TargetType="Button">
+                <Setter Property="BackgroundColor" Value="Transparent" />
+                <Setter Property="TextColor" Value="{StaticResource Muted}" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="MinimumHeightRequest" Value="40" />
+            </Style>
+
+            <Style x:Key="Tarjeta" TargetType="Border">
+                <Setter Property="BackgroundColor" Value="{StaticResource Superficie}" />
+                <Setter Property="Stroke" Value="{StaticResource Borde}" />
+                <Setter Property="StrokeThickness" Value="1" />
+                <Setter Property="Padding" Value="18" />
+                <Setter Property="StrokeShape" Value="RoundRectangle 18" />
+            </Style>
+
+            <Style x:Key="EtiquetaCampo" TargetType="Label">
+                <Setter Property="TextColor" Value="{StaticResource Texto}" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="Margin" Value="0,2,0,0" />
+            </Style>
+
+            <Style x:Key="EtiquetaAyuda" TargetType="Label">
+                <Setter Property="TextColor" Value="{StaticResource Muted}" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="LineBreakMode" Value="WordWrap" />
+            </Style>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

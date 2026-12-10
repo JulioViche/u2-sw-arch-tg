@@ -1,112 +1,93 @@
-<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
-<!doctype html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Localizador de Agencias | EurekaBank</title>
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/eureka.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agencias y rutas · EurekaBank</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/css/estilos.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/css/mapa.css">
 </head>
-<body>
-<header>
-    <h1>EUREKABANK</h1>
-    <nav style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-        <a href="${pageContext.request.contextPath}/menu" style="color:white;text-decoration:none;font-weight:600;padding:6px 10px;border-radius:6px;">Cuentas</a>
-        <a href="${pageContext.request.contextPath}/conversion" style="color:white;text-decoration:none;font-weight:600;padding:6px 10px;border-radius:6px;">Conversión</a>
-        <a href="${pageContext.request.contextPath}/pagos-qr" style="color:white;text-decoration:none;font-weight:600;padding:6px 10px;border-radius:6px;">Pagos QR</a>
-        <a href="${pageContext.request.contextPath}/agencias" style="color:white;text-decoration:none;font-weight:700;padding:6px 10px;border-radius:6px;background:rgba(255,255,255,0.16);">Agencias</a>
-    </nav>
-    <span>Sesión de <strong><c:out value="${usuario}"/></strong></span>
-    <form action="${pageContext.request.contextPath}/salir" method="post">
-        <input type="hidden" name="_csrf" value="${csrf}">
-        <button type="submit">Cerrar sesión</button>
-    </form>
-</header>
-<main>
-    <c:if test="${not empty mensaje}"><p class="status ${error ? 'error' : ''}" role="status"><c:out value="${mensaje}"/></p></c:if>
+<body class="agencias-page">
+<div class="app-shell">
+    <%@ include file="fragments/nav.jspf" %>
 
-    <section class="panel" style="margin-top:0;">
-        <div class="section-heading">
-            <div>
-                <p class="eyebrow">MASHUP GEO · LEAFLET + OPENSTREETMAP + OSRM</p>
-                <h2>Localizador de agencias y rutas</h2>
-            </div>
-            <button type="button" id="btn-mi-ubicacion">Usar mi ubicación</button>
-        </div>
-        <p id="ruta-resumen" class="notice">Selecciona una agencia en el listado o en el mapa para trazar la ruta desde tu ubicación (Quito Centro por defecto si no autorizas GPS).</p>
-        <div id="mapa-agencias" style="height:420px;border-radius:12px;border:1px solid var(--line);margin-top:14px;"></div>
-    </section>
+    <main class="app-main" id="contenido" tabindex="-1">
+        <header class="page-heading">
+            <h1>Agencias y rutas</h1>
+            <p>Encuentra una agencia de EurekaBank y planifica cómo llegar.</p>
+        </header>
 
-    <section class="accounts" style="margin-top:22px;">
-        <div class="account-list">
-            <c:forEach var="a" items="${agencias}">
-                <article class="account-card" style="grid-template-columns:1fr;">
-                    <div class="account-meta">
-                        <span class="account-type"><c:out value="${a.codigo()}"/> · <c:out value="${a.ciudad()}"/></span>
-                        <strong><c:out value="${a.nombre()}"/></strong>
-                        <small><c:out value="${a.direccion()}"/></small>
-                        <small>Horario: <c:out value="${a.horario()}"/></small>
-                        <small>Servicios: <c:out value="${a.servicios()}"/></small>
-                        <button type="button" class="quiet" style="margin-top:8px;"
-                                onclick="trazarRuta(${a.latitud()}, ${a.longitud()}, '${a.nombre()}')">Trazar ruta OSRM</button>
+        <c:if test="${not empty mensaje}">
+            <div class="alert ${error ? 'alert-error' : 'alert-success'}" role="${error ? 'alert' : 'status'}"><c:out value="${mensaje}" /></div>
+        </c:if>
+
+        <div class="map-layout">
+            <section class="map-card map-controls" aria-labelledby="tituloOrigen">
+                <h3 id="tituloOrigen">Punto de partida</h3>
+                <div class="location-actions">
+                    <button type="button" id="btnUbicacion" class="map-secondary">Usar mi ubicación</button>
+                    <button type="button" id="btnUbicacionMapa" class="map-secondary">Marcar en el mapa</button>
+                </div>
+                <p id="estadoUbicacion" class="map-status" role="status">Elige desde dónde quieres salir.</p>
+
+                <details class="manual-coords">
+                    <summary>Ingresar coordenadas</summary>
+                    <div class="coordinate-fields">
+                        <div>
+                            <label for="latManual">Latitud</label>
+                            <input type="number" id="latManual" step="any" min="-90" max="90" placeholder="-0.180653">
+                        </div>
+                        <div>
+                            <label for="lngManual">Longitud</label>
+                            <input type="number" id="lngManual" step="any" min="-180" max="180" placeholder="-78.467834">
+                        </div>
                     </div>
-                </article>
-            </c:forEach>
+                    <button type="button" id="btnAplicarManual" class="map-secondary">Aplicar coordenadas</button>
+                </details>
+
+                <div class="map-destination">
+                    <h3>Destino</h3>
+                    <label for="agencia">Agencia</label>
+                    <select id="agencia" required>
+                        <option value="">Elige una agencia</option>
+                    </select>
+                    <button type="button" id="btnRecomendar" class="map-secondary">Recomendar la agencia más conveniente</button>
+                    <div id="recomendacion" class="agencia-box" aria-live="polite"></div>
+                    <div id="datosAgencia" class="agencia-box" aria-live="polite"></div>
+
+                    <label for="criterio">Criterio (rutas y recomendación)</label>
+                    <select id="criterio">
+                        <option value="tiempo">Ruta más rápida</option>
+                        <option value="distancia">Ruta más corta</option>
+                        <option value="equilibrada">Ruta equilibrada</option>
+                    </select>
+                    <button type="button" id="btnRutas">Calcular rutas</button>
+                </div>
+            </section>
+
+            <div class="map-content">
+                <section class="map-card map-preview" aria-labelledby="tituloMapa">
+                    <h3 id="tituloMapa">Mapa de agencias</h3>
+                    <div id="map"></div>
+                </section>
+                <section class="map-card map-results" aria-labelledby="tituloRutas">
+                    <h3 id="tituloRutas">Rutas disponibles</h3>
+                    <p id="estadoRutas" class="map-status" role="status">Las rutas aparecerán aquí al calcular el recorrido.</p>
+                    <div id="resultadosRutas"></div>
+                </section>
+            </div>
         </div>
-    </section>
-</main>
+    </main>
+</div>
+
+<script id="datos-agencias" type="application/json"><c:out value="${empty agenciasJson ? '[]' : agenciasJson}" escapeXml="false"/></script>
 <script>
-const agencias = [
-    <c:forEach var="a" items="${agencias}" varStatus="st">
-    { codigo: "${a.codigo()}", nombre: "${a.nombre()}", direccion: "${a.direccion()}", lat: ${a.latitud()}, lng: ${a.longitud()} }<c:if test="${!st.last}">,</c:if>
-    </c:forEach>
-];
-
-let origen = { lat: -0.220164, lng: -78.512327 };
-const mapa = L.map('mapa-agencias').setView([origen.lat, origen.lng], 12);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap contributors'
-}).addTo(mapa);
-
-let marcadorOrigen = L.marker([origen.lat, origen.lng]).addTo(mapa).bindPopup('Tu ubicación');
-let capaRuta = null;
-
-agencias.forEach(a => {
-    L.marker([a.lat, a.lng]).addTo(mapa)
-        .bindPopup('<strong>' + a.nombre + '</strong><br>' + a.direccion);
-});
-
-document.getElementById('btn-mi-ubicacion').addEventListener('click', () => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(pos => {
-        origen = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        marcadorOrigen.setLatLng([origen.lat, origen.lng]).openPopup();
-        mapa.setView([origen.lat, origen.lng], 13);
-        document.getElementById('ruta-resumen').textContent = 'Ubicación actualizada. Selecciona una agencia para calcular la ruta.';
-    });
-});
-
-async function trazarRuta(destLat, destLng, nombre) {
-    const url = 'https://router.project-osrm.org/route/v1/driving/' +
-        origen.lng + ',' + origen.lat + ';' + destLng + ',' + destLat + '?overview=full&geometries=geojson';
-    try {
-        const res = await fetch(url);
-        const data = await res.json();
-        if (!data.routes || !data.routes.length) return;
-        const route = data.routes[0];
-        if (capaRuta) mapa.removeLayer(capaRuta);
-        capaRuta = L.geoJSON(route.geometry, { style: { color: '#087f7b', weight: 5 } }).addTo(mapa);
-        mapa.fitBounds(capaRuta.getBounds(), { padding: [30, 30] });
-        const km = (route.distance / 1000).toFixed(2);
-        const min = Math.round(route.duration / 60);
-        document.getElementById('ruta-resumen').textContent = 'Ruta hacia ' + nombre + ': ' + km + ' km (~' + min + ' min en auto).';
-    } catch (e) {
-        document.getElementById('ruta-resumen').textContent = 'No se pudo consultar OSRM en este momento.';
-    }
-}
+window.EUREKA_BASE_URL = "${pageContext.request.contextPath}";
 </script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="${pageContext.request.contextPath}/js/mapa.js"></script>
 </body>
 </html>

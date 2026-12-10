@@ -22,6 +22,8 @@ import java.util.List;
 public final class EurekaBankDao implements RepositorioEurekaBank {
     private static final String TIPO_DEPOSITO = "003";
     private static final String EMPLEADO_DEPOSITO = "0001";
+    /** Consultas y altas administrativas con Hibernate/JPA; aquí quedan los movimientos de dinero (JDBC). */
+    private final ec.edu.monster.persistencia.RepositorioJpa jpa = new ec.edu.monster.persistencia.RepositorioJpa();
 
     @Override public boolean autenticar(String usuario, char[] contrasena) throws SQLException {
         if (contrasena == null) return false;
@@ -51,6 +53,67 @@ public final class EurekaBankDao implements RepositorioEurekaBank {
         }
     }
 
+    /** Rol del usuario; si la BD aún no tiene la columna vch_rol (sin migrar) se asume CLIENTE. */
+    @Override public String obtenerRol(String usuario) throws SQLException {
+        try (Connection cn = ConexionDB.getInstancia().getConnection();
+                PreparedStatement ps = cn.prepareStatement("SELECT vch_rol FROM Credenciales WHERE usuario = ?")) {
+            ps.setString(1, usuario);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && "ADMIN".equalsIgnoreCase(String.valueOf(rs.getString(1)).strip()) ? "ADMIN" : "CLIENTE";
+            }
+        } catch (java.sql.SQLSyntaxErrorException columnaAusente) {
+            return "CLIENTE";
+        }
+    }
+
+    @Override public java.util.Map<String, Object> obtenerPerfil(String codigoCliente) {
+        return jpa.obtenerPerfil(codigoCliente);
+    }
+
+    @Override public java.util.Map<String, Object> emitirCodigoQr(int idEstablecimiento) {
+        return jpa.emitirCodigoQr(idEstablecimiento);
+    }
+
+    @Override public List<java.util.Map<String, Object>> listarCodigosQr() {
+        return jpa.listarCodigosQr();
+    }
+
+    @Override public java.util.Map<String, Object> registrarEstablecimiento(EstablecimientoDto d) {
+        return jpa.registrarEstablecimiento(d);
+    }
+
+    @Override public EstablecimientoDto buscarEstablecimientoPorToken(String tokenQr) throws SQLException {
+        String sql = "SELECT e.int_estid, e.vch_estnombre, e.vch_estruc, e.vch_estdireccion, e.vch_esttelefono, e.vch_estcorreo, "
+                + "e.chr_cuencodigo, e.vch_estestado, q.chr_qrtoken FROM CodigoQR q JOIN Establecimiento e ON e.int_estid = q.int_estid "
+                + "WHERE q.chr_qrtoken = ? AND q.vch_qrestado = 'ACTIVO' AND e.vch_estestado = 'ACTIVO' "
+                + "AND (q.dtt_qrexpiracion IS NULL OR q.dtt_qrexpiracion > NOW())";
+        try (Connection cn = ConexionDB.getInstancia().getConnection();
+             PreparedStatement ps = cn.prepareStatement(sql)) {
+            ps.setString(1, limpiarTokenQr(tokenQr));
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return null;
+                return new EstablecimientoDto(rs.getInt("int_estid"), rs.getString("vch_estnombre"), rs.getString("vch_estruc"),
+                        rs.getString("vch_estdireccion"), rs.getString("vch_esttelefono"), rs.getString("vch_estcorreo"),
+                        rs.getString("chr_cuencodigo"), rs.getString("chr_qrtoken"), rs.getString("vch_estestado"));
+            }
+        }
+    }
+
+    @Override public java.util.Map<String, Object> obtenerComprobante(String codigoCliente, String referencia) {
+        return jpa.obtenerComprobante(codigoCliente, referencia);
+    }
+
+    @Override public List<java.util.Map<String, Object>> listarClientes(String filtro) { return jpa.listarClientes(filtro); }
+
+    @Override public java.util.Map<String, Object> obtenerCliente(String codigo) { return jpa.obtenerCliente(codigo); }
+
+    @Override public java.util.Map<String, Object> registrarCliente(java.util.Map<String, String> d, String hashContrasena) {
+        return jpa.registrarCliente(d.get("paterno"), d.get("materno"), d.get("nombre"), d.get("dni"), d.get("ciudad"),
+                d.get("direccion"), d.get("telefono"), d.get("correo"), d.get("usuario"), hashContrasena, d.get("moneda"));
+    }
+
+    private static String texto(String valor) { return valor == null ? "" : valor.strip(); }
+
     @Override public List<CuentaDto> traerCuentas(String codigoCliente) throws SQLException {
         String sql = "SELECT c.chr_cuencodigo numero, c.chr_monecodigo moneda, m.vch_monedescripcion monedaNombre, dec_cuensaldo saldo FROM Cuenta c "
                 + "JOIN Moneda m ON m.chr_monecodigo = c.chr_monecodigo "
@@ -67,7 +130,7 @@ public final class EurekaBankDao implements RepositorioEurekaBank {
 
     @Override public List<Movimiento> traerMovimientos(String cuenta, String codigoCliente) throws SQLException {
         String sql = "SELECT m.int_movinumero numero, m.chr_cuencodigo cuenta, m.dtt_movifecha fecha, "
-                + "t.vch_tipodescripcion tipo, t.vch_tipoaccion accion, m.dec_moviimporte importe "
+                + "t.vch_tipodescripcion tipo, t.vch_tipoaccion accion, m.dec_moviimporte importe, m.chr_cuenreferencia referencia "
                 + "FROM Movimiento m JOIN TipoMovimiento t ON t.chr_tipocodigo = m.chr_tipocodigo "
                 + "JOIN Cuenta c ON c.chr_cuencodigo = m.chr_cuencodigo "
                 + "WHERE m.chr_cuencodigo = ? AND c.chr_cliecodigo = ? AND c.vch_cuenestado = 'ACTIVO' "
@@ -85,6 +148,8 @@ public final class EurekaBankDao implements RepositorioEurekaBank {
                     movimiento.setTipo(rs.getString("tipo"));
                     movimiento.setAccion(rs.getString("accion"));
                     movimiento.setImporte(rs.getBigDecimal("importe"));
+                    String referencia = rs.getString("referencia");
+                    movimiento.setCuentaReferencia(referencia == null ? null : referencia.strip());
                     movimientos.add(movimiento);
                 }
             }
@@ -442,7 +507,12 @@ public final class EurekaBankDao implements RepositorioEurekaBank {
                     throw new SQLException("Saldo insuficiente para realizar el pago QR.");
                 }
 
-                String moneda = "02".equals(origen.moneda()) ? "USD" : "PEN";
+                // El comercio cobra en la moneda de su cuenta: no se mezclan monedas en un pago.
+                if (!origen.moneda().equals(bloqueadas.get(cuentaComercio).moneda())) {
+                    throw new SQLException("El comercio recibe pagos en " + codigoMoneda(bloqueadas.get(cuentaComercio).moneda())
+                            + "; pague desde una cuenta en esa moneda.");
+                }
+                String moneda = codigoMoneda(origen.moneda());
                 String referencia = "QR-" + java.util.UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
                 actualizarSaldo(cn, cuentaOrigen, importe.negate());
@@ -487,29 +557,8 @@ public final class EurekaBankDao implements RepositorioEurekaBank {
     }
 
     @Override
-    public List<PagoQrDto> listarPagosQr(String codigoCliente) throws SQLException {
-        String sql = "SELECT p.vch_pagoreferencia, p.chr_cuenorigen, e.vch_estnombre, "
-                + "p.dec_pagoimporte, p.vch_pagomoneda, p.vch_pagoestado, p.dtt_pagofecha "
-                + "FROM PagoQR p JOIN Establecimiento e ON e.int_estid = p.int_estid "
-                + "WHERE p.chr_cliecodigo = ? ORDER BY p.int_pagoid DESC";
-        List<PagoQrDto> lista = new ArrayList<>();
-        try (Connection cn = ConexionDB.getInstancia().getConnection();
-             PreparedStatement ps = cn.prepareStatement(sql)) {
-            ps.setString(1, codigoCliente);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    lista.add(new PagoQrDto(
-                            rs.getString("vch_pagoreferencia"),
-                            rs.getString("chr_cuenorigen"),
-                            rs.getString("vch_estnombre"),
-                            rs.getBigDecimal("dec_pagoimporte"),
-                            rs.getString("vch_pagomoneda"),
-                            rs.getString("vch_pagoestado"),
-                            rs.getTimestamp("dtt_pagofecha").toLocalDateTime().toString()));
-                }
-            }
-        }
-        return lista;
+    public List<PagoQrDto> listarPagosQr(String codigoCliente) {
+        return jpa.listarPagosQr(codigoCliente);
     }
 
     @Override
@@ -606,6 +655,10 @@ public final class EurekaBankDao implements RepositorioEurekaBank {
         if (tokenQr == null) return "";
         String t = tokenQr.trim();
         return t.startsWith("EUREKABANK|PAY|") ? t.substring("EUREKABANK|PAY|".length()).trim() : t;
+    }
+
+    private static String codigoMoneda(String moneda) {
+        return switch (moneda) { case "02" -> "USD"; case "03" -> "EUR"; default -> "PEN"; };
     }
 
     private record CuentaTransferencia(String codigoCliente, String moneda, BigDecimal saldo) { }

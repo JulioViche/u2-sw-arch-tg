@@ -38,11 +38,10 @@
                         <option value="<c:out value='${c.numero}'/>" data-currency="<c:out value='${c.moneda}'/>" ${c.numero eq (not empty param.origen ? param.origen : cuentaOrigen) ? 'selected' : ''}><c:out value="${c.numero}"/> · <c:out value="${c.nombreMoneda()}"/> · <c:out value="${c.simbolo()}"/> <c:out value="${c.saldoFormateado()}"/></option>
                     </c:forEach>
                 </select>
-                <label for="cuenta-destino">Cuenta de destino · misma moneda</label>
-                <select id="cuenta-destino" name="cuentaDestino" data-selected="<c:out value='${not empty param.destino ? param.destino : cuentaDestino}'/>" required>
-                    <option value="">Seleccione cuenta de origen</option>
-                </select>
-                <p id="resumen-transferencia" class="form-hint" role="status">Elige una cuenta de destino para continuar.</p>
+                <label for="cuenta-destino">Cuenta de destino · 8 dígitos, misma moneda</label>
+                <input id="cuenta-destino" name="cuentaDestino" list="cuentas-sugeridas" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off" placeholder="Ej. 00100003" title="Número de cuenta de 8 dígitos" value="<c:out value='${not empty param.destino ? param.destino : cuentaDestino}'/>" required>
+                <datalist id="cuentas-sugeridas"><c:forEach var="c" items="${cuentas}"><option value="<c:out value='${c.numero}'/>"><c:out value="${c.nombreMoneda()}"/></option></c:forEach></datalist>
+                <p id="resumen-transferencia" class="form-hint" role="status">Escribe el número de la cuenta de destino.</p>
                 <label for="importe-transferencia">Importe en la moneda de la cuenta</label>
                 <input id="importe-transferencia" name="importe" inputmode="decimal" type="number" min="0.01" max="9999999999.99" step="0.01" required>
                 <p class="form-hint">Verifica origen, destino y saldo antes de confirmar.</p>

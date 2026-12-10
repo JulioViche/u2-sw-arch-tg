@@ -83,3 +83,8 @@ tasks.register<Exec>("installAndLaunchDebug") {
         "shell", "monkey", "-p", (android.defaultConfig.applicationId ?: android.namespace).orEmpty(), "1"
     )
 }
+
+
+dependencies {
+    implementation("androidx.core:core:1.13.1")
+}

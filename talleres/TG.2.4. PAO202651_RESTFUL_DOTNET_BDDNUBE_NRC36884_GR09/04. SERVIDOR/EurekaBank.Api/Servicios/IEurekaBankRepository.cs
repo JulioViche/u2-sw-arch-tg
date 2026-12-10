@@ -15,4 +15,10 @@ public interface IEurekaBankRepository
     Task<PagoQrResponse> PagarConQrAsync(string codigoCliente, string cuentaOrigen, string tokenQr, decimal importe, string claveIdempotencia, CancellationToken cancellationToken);
     Task<IReadOnlyList<PagoQrResponse>> ListarPagosQrAsync(string codigoCliente, CancellationToken cancellationToken);
     Task<bool> AnularPagoQrAsync(string codigoCliente, string referencia, CancellationToken cancellationToken);
+    Task<PerfilResponse?> ObtenerPerfilAsync(string codigoCliente, string usuario, string rol, CancellationToken cancellationToken);
+    Task<EstablecimientoResponse> RegistrarEstablecimientoAsync(RegistrarEstablecimientoRequest solicitud, CancellationToken cancellationToken);
+    Task<CodigoQrResponse> EmitirCodigoQrAsync(int idEstablecimiento, CancellationToken cancellationToken);
+    Task<IReadOnlyList<CodigoQrResponse>> ListarCodigosQrAsync(CancellationToken cancellationToken);
+    Task<EstablecimientoResponse?> BuscarEstablecimientoPorTokenAsync(string tokenQr, CancellationToken cancellationToken);
+    Task<ComprobanteQrResponse?> ObtenerComprobanteQrAsync(string codigoCliente, string referencia, CancellationToken cancellationToken);
 }

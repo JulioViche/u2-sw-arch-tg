@@ -1,7 +1,12 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Mismo mapa que el cliente web: escritorio y móvil lo muestran dentro de la app (WebView2 / WebView). -->
+    <EmbeddedResource Include="../04. CLIWEB/wwwroot/js/mapa.js" LogicalName="EurekaBank.Cliente.Mapa.mapa.js" />
+    <EmbeddedResource Include="../04. CLIWEB/wwwroot/css/mapa.css" LogicalName="EurekaBank.Cliente.Mapa.mapa.css" />
+  </ItemGroup>
 </Project>

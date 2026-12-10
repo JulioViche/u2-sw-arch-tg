@@ -34,6 +34,16 @@ public class ServletInicioSesion extends HttpServlet {
                 sesion.setAttribute("usuario", usuario.strip());
                 sesion.setAttribute("token", token);
                 sesion.setAttribute("cuentas", cuentas);
+                // El rol solo decide qué opciones se muestran; el servidor vuelve a validarlo en cada llamada ADMIN.
+                String rol = "CLIENTE";
+                try {
+                    rol = cliente.perfil(token).path("rol").asText("CLIENTE");
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (Exception e) {
+                    // Sin perfil disponible se trata como cliente.
+                }
+                sesion.setAttribute("rol", rol);
                 sesion.setMaxInactiveInterval(30 * 60);
                 response.sendRedirect(request.getContextPath() + "/inicio");
                 return;

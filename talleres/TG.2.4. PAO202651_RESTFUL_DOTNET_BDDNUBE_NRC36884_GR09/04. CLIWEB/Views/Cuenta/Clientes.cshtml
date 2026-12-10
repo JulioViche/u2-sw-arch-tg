@@ -1,0 +1,156 @@
+@{
+    ViewData["Title"] = "Clientes · EurekaBank";
+    var clientes = ViewBag.Clientes as IReadOnlyList<ClienteResumenDto> ?? Array.Empty<ClienteResumenDto>();
+    var detalle = ViewBag.Detalle as ClienteDetalleDto;
+    var previo = ViewBag.Registro as RegistrarClienteRequest;
+    var iconos = Url.Content("~/img/iconos.svg");
+}
+<div class="app-shell">
+    <partial name="_NavMashup" />
+
+    <main class="app-main" id="contenido" tabindex="-1">
+        <header class="page-heading">
+            <h1>Clientes</h1>
+            <p>Administración: consulta los clientes del banco y registra clientes nuevos con su primera cuenta.</p>
+        </header>
+
+        <partial name="_Alertas" />
+
+        <div class="content-grid">
+            <section class="card" aria-labelledby="tituloRegistro">
+                <span class="icon-tile qr-method-icon" aria-hidden="true"><svg class="icon"><use href="@iconos#perfil" /></svg></span>
+                <h2 id="tituloRegistro">Registrar cliente</h2>
+                <form asp-action="RegistrarCliente" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="form-grid">
+                        <div>
+                            <label for="Nombre">Nombres</label>
+                            <input id="Nombre" name="Nombre" maxlength="30" required value="@previo?.Nombre" />
+                        </div>
+                        <div>
+                            <label for="Dni">Documento (8 dígitos)</label>
+                            <input id="Dni" name="Dni" inputmode="numeric" pattern="\d{8}" maxlength="8" required title="8 dígitos" value="@previo?.Dni" />
+                        </div>
+                        <div>
+                            <label for="Paterno">Apellido paterno</label>
+                            <input id="Paterno" name="Paterno" maxlength="25" required value="@previo?.Paterno" />
+                        </div>
+                        <div>
+                            <label for="Materno">Apellido materno</label>
+                            <input id="Materno" name="Materno" maxlength="25" required value="@previo?.Materno" />
+                        </div>
+                        <div>
+                            <label for="Ciudad">Ciudad</label>
+                            <input id="Ciudad" name="Ciudad" maxlength="30" required value="@previo?.Ciudad" />
+                        </div>
+                        <div>
+                            <label for="Direccion">Dirección</label>
+                            <input id="Direccion" name="Direccion" maxlength="50" required value="@previo?.Direccion" />
+                        </div>
+                        <div>
+                            <label for="Telefono">Teléfono</label>
+                            <input id="Telefono" name="Telefono" maxlength="20" inputmode="tel" value="@previo?.Telefono" />
+                        </div>
+                        <div>
+                            <label for="Correo">Correo</label>
+                            <input id="Correo" name="Correo" type="email" maxlength="50" value="@previo?.Correo" />
+                        </div>
+                        <div>
+                            <label for="Usuario">Usuario de acceso</label>
+                            <input id="Usuario" name="Usuario" maxlength="30" pattern="[A-Za-z0-9._\-]{3,30}" required autocomplete="off" value="@previo?.Usuario" />
+                        </div>
+                        <div>
+                            <label for="Contrasena">Contraseña inicial</label>
+                            <input id="Contrasena" name="Contrasena" type="password" minlength="8" maxlength="128" required autocomplete="new-password" title="Al menos 8 caracteres, con letras y dígitos" />
+                        </div>
+                    </div>
+                    <label for="Moneda">Moneda de la primera cuenta</label>
+                    <select id="Moneda" name="Moneda" required>
+                        <option value="01">Soles</option>
+                        <option value="02">Dólares</option>
+                        <option value="03">Euros</option>
+                    </select>
+                    <div class="form-actions">
+                        <button type="submit">Registrar cliente</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="card" aria-labelledby="tituloDetalle">
+                <span class="icon-tile qr-method-icon" aria-hidden="true"><svg class="icon"><use href="@iconos#historial" /></svg></span>
+                <h2 id="tituloDetalle">Datos del cliente</h2>
+                @if (detalle is null)
+                {
+                    <p class="muted">Elige "Ver" en la lista para consultar los datos y cuentas de un cliente.</p>
+                }
+                else
+                {
+                    <dl class="details-list">
+                        <div><dt>Código</dt><dd>@detalle.Codigo</dd></div>
+                        <div><dt>Nombre</dt><dd>@detalle.Nombre @detalle.Paterno @detalle.Materno</dd></div>
+                        <div><dt>Documento</dt><dd>@detalle.Dni</dd></div>
+                        <div><dt>Ciudad</dt><dd>@detalle.Ciudad</dd></div>
+                        <div><dt>Dirección</dt><dd>@detalle.Direccion</dd></div>
+                        <div><dt>Teléfono</dt><dd>@(string.IsNullOrEmpty(detalle.Telefono) ? "—" : detalle.Telefono)</dd></div>
+                        <div><dt>Correo</dt><dd>@(string.IsNullOrEmpty(detalle.Correo) ? "—" : detalle.Correo)</dd></div>
+                        <div><dt>Usuario</dt><dd>@(string.IsNullOrEmpty(detalle.Usuario) ? "Sin acceso" : $"{detalle.Usuario} ({detalle.Rol})")</dd></div>
+                    </dl>
+                    <h3>Cuentas</h3>
+                    @if (detalle.Cuentas.Count == 0)
+                    {
+                        <p class="muted">Sin cuentas.</p>
+                    }
+                    else
+                    {
+                        <table>
+                            <thead><tr><th>Cuenta</th><th>Moneda</th><th>Saldo</th></tr></thead>
+                            <tbody>
+                                @foreach (var c in detalle.Cuentas)
+                                {
+                                    <tr><td>@c.Numero</td><td>@c.NombreMoneda</td><td>@c.Simbolo @c.SaldoFormateado</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                }
+            </section>
+        </div>
+
+        <section class="card" aria-labelledby="tituloLista">
+            <h2 id="tituloLista">Clientes registrados</h2>
+            <form asp-action="Clientes" method="get" class="form-actions" role="search">
+                <label for="filtro">Buscar cliente</label>
+                <input id="filtro" name="filtro" value="@ViewBag.Filtro" placeholder="Código, documento, nombre o apellido" />
+                <button type="submit" class="btn-secondary">Buscar</button>
+            </form>
+            @if (clientes.Count == 0)
+            {
+                <p class="muted">No hay clientes que coincidan.</p>
+            }
+            else
+            {
+                <div class="table-scroll" tabindex="0" role="region" aria-labelledby="tituloLista">
+                    <table>
+                        <thead>
+                            <tr><th>Código</th><th>Nombre</th><th>Documento</th><th>Ciudad</th><th>Usuario</th><th>Cuentas</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var c in clientes)
+                            {
+                                <tr>
+                                    <td>@c.Codigo</td>
+                                    <td>@c.NombreCompleto</td>
+                                    <td>@c.Dni</td>
+                                    <td>@c.Ciudad</td>
+                                    <td>@(string.IsNullOrEmpty(c.Usuario) ? "—" : c.Usuario)</td>
+                                    <td>@c.Cuentas</td>
+                                    <td><a class="btn btn-secondary" asp-action="Clientes" asp-route-codigo="@c.Codigo" asp-route-filtro="@ViewBag.Filtro">Ver</a></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </main>
+</div>

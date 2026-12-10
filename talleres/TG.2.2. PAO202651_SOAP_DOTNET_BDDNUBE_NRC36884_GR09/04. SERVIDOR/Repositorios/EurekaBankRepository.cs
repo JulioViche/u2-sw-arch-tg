@@ -26,11 +26,11 @@ public sealed class EurekaBankRepository(ConexionDb conexiones)
         await using var conexion = conexiones.CrearConexion();
         await conexion.OpenAsync();
         await using var comando = new SqlCommand(
-            "SELECT contrasena, chr_cliecodigo FROM dbo.Credenciales WHERE usuario = @usuario", conexion);
+            "SELECT contrasena, chr_cliecodigo, vch_rol FROM dbo.Credenciales WHERE usuario = @usuario", conexion);
         comando.Parameters.Add("@usuario", SqlDbType.VarChar, 30).Value = usuario;
         await using var lector = await comando.ExecuteReaderAsync();
         return await lector.ReadAsync()
-            ? new CredencialUsuario(lector.GetString(0).Trim(), lector.IsDBNull(1) ? null : lector.GetString(1).TrimEnd())
+            ? new CredencialUsuario(lector.GetString(0).Trim(), lector.IsDBNull(1) ? null : lector.GetString(1).TrimEnd(), lector.GetString(2).Trim())
             : null;
     }
 
@@ -51,7 +51,7 @@ public sealed class EurekaBankRepository(ConexionDb conexiones)
 
     public async Task<List<Movimiento>> TraerMovimientosAsync(string cuenta, string codigoCliente)
     {
-        const string sql = "SELECT m.chr_cuencodigo, m.int_movinumero, m.dtt_movifecha, t.vch_tipodescripcion, t.vch_tipoaccion, m.dec_moviimporte "
+        const string sql = "SELECT m.chr_cuencodigo, m.int_movinumero, m.dtt_movifecha, t.vch_tipodescripcion, t.vch_tipoaccion, m.dec_moviimporte, m.chr_cuenreferencia "
             + "FROM dbo.Movimiento m INNER JOIN dbo.TipoMovimiento t ON t.chr_tipocodigo = m.chr_tipocodigo "
             + "INNER JOIN dbo.Cuenta c ON c.chr_cuencodigo = m.chr_cuencodigo "
             + "WHERE m.chr_cuencodigo = @cuenta AND c.chr_cliecodigo = @cliente AND c.vch_cuenestado = 'ACTIVO' "
@@ -72,7 +72,8 @@ public sealed class EurekaBankRepository(ConexionDb conexiones)
                 Fecha = lector.GetDateTime(2),
                 Tipo = lector.GetString(3),
                 Accion = lector.GetString(4),
-                Importe = lector.GetDecimal(5)
+                Importe = lector.GetDecimal(5),
+                CuentaReferencia = lector.IsDBNull(6) ? null : lector.GetString(6).TrimEnd()
             });
         }
         return movimientos;
@@ -411,14 +412,37 @@ public sealed class EurekaBankRepository(ConexionDb conexiones)
             var existente = await BuscarPagoPorIdempotenciaAsync(conexion, tx, claveIdempotencia);
             if (existente is not null) { await tx.CommitAsync(); return existente; }
 
-            int idQr, idEst;
+            int? idQr = null, idSolicitud = null;
+            int idEst;
             string nombreEst, cuentaComercio;
-            await using (var cmd = new SqlCommand(
-                "SELECT q.int_qrid, e.int_estid, e.vch_estnombre, e.chr_cuencodigo " +
-                "FROM dbo.CodigoQR q JOIN dbo.Establecimiento e ON e.int_estid = q.int_estid " +
-                "WHERE q.chr_qrtoken = @tok AND q.vch_qrestado = 'ACTIVO' AND e.vch_estestado = 'ACTIVO' " +
-                "AND (q.dtt_qrexpiracion IS NULL OR q.dtt_qrexpiracion > SYSDATETIME());", conexion, tx))
+            if (tokenLimpio.Length == LongitudTokenSolicitud)
             {
+                // QR dinámico: el importe lo fija la solicitud en el servidor; el que envía el cliente se ignora.
+                await using var cmd = new SqlCommand(
+                    "SELECT s.int_solid, e.int_estid, e.vch_estnombre, e.chr_cuencodigo, s.dec_solimporte, s.bit_solpagada, " +
+                    "CASE WHEN s.dtt_solexpiracion > SYSDATETIME() THEN 1 ELSE 0 END " +
+                    "FROM dbo.SolicitudPagoQR s WITH (UPDLOCK, HOLDLOCK) JOIN dbo.Establecimiento e ON e.int_estid = s.int_estid " +
+                    "WHERE s.chr_soltoken = @tok AND e.vch_estestado = 'ACTIVO';", conexion, tx);
+                cmd.Parameters.Add("@tok", SqlDbType.Char, LongitudTokenSolicitud).Value = tokenLimpio;
+                await using var r = await cmd.ExecuteReaderAsync();
+                if (!await r.ReadAsync())
+                    throw new InvalidOperationException("La solicitud de pago no existe o el comercio no está activo.");
+                if (r.GetBoolean(5)) throw new InvalidOperationException("Esta solicitud de pago ya fue pagada.");
+                if (r.GetInt32(6) == 0) throw new InvalidOperationException("La solicitud de pago venció; pida al comercio un nuevo código.");
+                idSolicitud = r.GetInt32(0);
+                idEst = r.GetInt32(1);
+                nombreEst = r.GetString(2);
+                cuentaComercio = r.GetString(3).TrimEnd();
+                importe = r.GetDecimal(4);
+            }
+            else
+            {
+                if (importe <= 0m) throw new ArgumentException("El importe debe ser mayor que cero.");
+                await using var cmd = new SqlCommand(
+                    "SELECT q.int_qrid, e.int_estid, e.vch_estnombre, e.chr_cuencodigo " +
+                    "FROM dbo.CodigoQR q JOIN dbo.Establecimiento e ON e.int_estid = q.int_estid " +
+                    "WHERE q.chr_qrtoken = @tok AND q.vch_qrestado = 'ACTIVO' AND e.vch_estestado = 'ACTIVO' " +
+                    "AND (q.dtt_qrexpiracion IS NULL OR q.dtt_qrexpiracion > SYSDATETIME());", conexion, tx);
                 cmd.Parameters.Add("@tok", SqlDbType.Char, 36).Value = tokenLimpio;
                 await using var r = await cmd.ExecuteReaderAsync();
                 if (!await r.ReadAsync())
@@ -443,10 +467,17 @@ public sealed class EurekaBankRepository(ConexionDb conexiones)
             var origen = bloqueadas[cuentaOrigen];
             if (origen.CodigoCliente != codigoCliente)
                 throw new InvalidOperationException("La cuenta origen no pertenece al cliente autenticado.");
+            var comercio = bloqueadas[cuentaComercio];
+            if (origen.Estado != "ACTIVO" || comercio.Estado != "ACTIVO")
+                throw new InvalidOperationException("La cuenta origen o la cuenta del comercio no está activa.");
+            // Sin conversión: el importe se debita y acredita tal cual, así que ambas cuentas deben tener la misma moneda.
+            if (origen.Moneda != comercio.Moneda)
+                throw new InvalidOperationException(
+                    $"El comercio recibe pagos en {CodigoMoneda(comercio.Moneda)}; pague desde una cuenta en esa moneda.");
             if (origen.Saldo < importe)
                 throw new InvalidOperationException("Saldo insuficiente para realizar el pago QR.");
 
-            var moneda = origen.Moneda == "02" ? "USD" : "PEN";
+            var moneda = CodigoMoneda(origen.Moneda);
             var referencia = "QR-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
 
             await ActualizarSaldoAsync(conexion, tx, cuentaOrigen, -importe);
@@ -460,20 +491,29 @@ public sealed class EurekaBankRepository(ConexionDb conexiones)
 
             await using (var cmd = new SqlCommand(
                 "INSERT INTO dbo.PagoQR (vch_pagoreferencia, chr_cliecodigo, chr_cuenorigen, int_estid, int_qrid, " +
-                "dec_pagoimporte, vch_pagomoneda, vch_pagoestado, vch_pagoidempotencia) " +
-                "VALUES (@ref, @cli, @orig, @est, @qr, @imp, @mon, 'PAGADO', @idemp);", conexion, tx))
+                "int_solid, dec_pagoimporte, vch_pagomoneda, vch_pagoestado, vch_pagoidempotencia) OUTPUT INSERTED.int_pagoid " +
+                "VALUES (@ref, @cli, @orig, @est, @qr, @sol, @imp, @mon, 'PAGADO', @idemp);", conexion, tx))
             {
                 cmd.Parameters.Add("@ref", SqlDbType.VarChar, 50).Value = referencia;
                 cmd.Parameters.Add("@cli", SqlDbType.Char, 5).Value = codigoCliente;
                 cmd.Parameters.Add("@orig", SqlDbType.Char, 8).Value = cuentaOrigen;
                 cmd.Parameters.Add("@est", SqlDbType.Int).Value = idEst;
-                cmd.Parameters.Add("@qr", SqlDbType.Int).Value = idQr;
+                cmd.Parameters.Add("@qr", SqlDbType.Int).Value = (object?)idQr ?? DBNull.Value;
+                cmd.Parameters.Add("@sol", SqlDbType.Int).Value = (object?)idSolicitud ?? DBNull.Value;
                 cmd.Parameters.Add("@imp", SqlDbType.Decimal).Value = importe;
                 cmd.Parameters["@imp"].Precision = 12;
                 cmd.Parameters["@imp"].Scale = 2;
                 cmd.Parameters.Add("@mon", SqlDbType.VarChar, 3).Value = moneda;
                 cmd.Parameters.Add("@idemp", SqlDbType.VarChar, 64).Value = claveIdempotencia;
-                await cmd.ExecuteNonQueryAsync();
+                var idPago = (int)(await cmd.ExecuteScalarAsync())!;
+                if (idSolicitud is not null)
+                {
+                    await using var marcar = new SqlCommand(
+                        "UPDATE dbo.SolicitudPagoQR SET bit_solpagada = 1, int_pagoid = @pago WHERE int_solid = @sol;", conexion, tx);
+                    marcar.Parameters.Add("@pago", SqlDbType.Int).Value = idPago;
+                    marcar.Parameters.Add("@sol", SqlDbType.Int).Value = idSolicitud;
+                    await marcar.ExecuteNonQueryAsync();
+                }
             }
 
             await tx.CommitAsync();
@@ -605,6 +645,9 @@ public sealed class EurekaBankRepository(ConexionDb conexiones)
         await cmd.ExecuteNonQueryAsync();
     }
 
+    /// <summary>Token de una SolicitudPagoQR: 32 bytes aleatorios en hexadecimal.</summary>
+    public const int LongitudTokenSolicitud = 64;
+
     private static string LimpiarTokenQr(string tokenQr)
     {
         var t = (tokenQr ?? string.Empty).Trim();
@@ -612,6 +655,14 @@ public sealed class EurekaBankRepository(ConexionDb conexiones)
             ? t["EUREKABANK|PAY|".Length..].Trim()
             : t;
     }
+
+    private static string CodigoMoneda(string codigo) => codigo switch
+    {
+        "01" => "PEN",
+        "02" => "USD",
+        "03" => "EUR",
+        _ => codigo
+    };
 
     private sealed record CuentaTransferencia(string CodigoCliente, string Moneda, decimal Saldo, string Estado);
 }

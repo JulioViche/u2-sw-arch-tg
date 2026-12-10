@@ -53,9 +53,8 @@ public class ServletTransferencia extends HttpServlet {
             BigDecimal importe = new BigDecimal(request.getParameter("importe"));
             UUID.fromString(clave);
             var cuentaOrigen = cuentas.stream().filter(c -> c.numero().equals(origen)).findFirst().orElse(null);
-            var cuentaDestino = cuentas.stream().filter(c -> c.numero().equals(destino)).findFirst().orElse(null);
-            if (cuentaOrigen == null || cuentaDestino == null || origen.equals(destino)
-                    || !cuentaOrigen.moneda().equals(cuentaDestino.moneda())
+            // El destino puede ser de cualquier cliente: existencia, estado y moneda los valida el servidor.
+            if (cuentaOrigen == null || destino == null || !destino.matches("[0-9]{8}") || origen.equals(destino)
                     || importe.signum() <= 0 || importe.scale() > 2 || importe.precision() > 12) {
                 request.setAttribute("mensaje", "Use cuentas distintas de ocho dígitos e importe positivo de hasta dos decimales.");
                 request.setAttribute("error", true);
@@ -70,7 +69,7 @@ public class ServletTransferencia extends HttpServlet {
                     // Conservar estado previo
                 }
             } else {
-                request.setAttribute("mensaje", "Transferencia rechazada. Revise cuentas, moneda, saldo e importe.");
+                request.setAttribute("mensaje", "Transferencia rechazada. Verifique que la cuenta de destino exista, esté activa, sea de la misma moneda y que tenga saldo suficiente.");
                 request.setAttribute("error", true);
             }
         } catch (IllegalArgumentException e) {

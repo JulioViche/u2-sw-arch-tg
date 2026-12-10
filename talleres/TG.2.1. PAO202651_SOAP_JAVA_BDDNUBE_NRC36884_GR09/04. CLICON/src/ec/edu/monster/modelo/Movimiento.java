@@ -9,5 +9,6 @@ public record Movimiento(
         LocalDateTime fecha,
         String tipo,
         String accion,
-        BigDecimal importe) {
+        BigDecimal importe,
+        String cuentaReferencia) { // cuenta del otro lado de una transferencia; vacía en otros movimientos
 }

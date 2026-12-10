@@ -26,4 +26,24 @@ public interface RepositorioEurekaBank {
     }
     default List<PagoQrDto> listarPagosQr(String codigoCliente) throws SQLException { return List.of(); }
     default boolean anularPagoQr(String codigoCliente, String referencia) throws SQLException { return false; }
+    default String obtenerRol(String usuario) throws SQLException { return "CLIENTE"; }
+    default java.util.Map<String, Object> obtenerPerfil(String codigoCliente) throws SQLException { return java.util.Map.of(); }
+    default java.util.Map<String, Object> emitirCodigoQr(int idEstablecimiento) throws SQLException {
+        throw new UnsupportedOperationException("No implementado");
+    }
+    default List<java.util.Map<String, Object>> listarCodigosQr() throws SQLException { return List.of(); }
+    default java.util.Map<String, Object> registrarEstablecimiento(EstablecimientoDto datos) throws SQLException {
+        throw new UnsupportedOperationException("No implementado");
+    }
+    /** Comercio ACTIVO dueño del QR ACTIVO con ese token, o null. */
+    default EstablecimientoDto buscarEstablecimientoPorToken(String tokenQr) throws SQLException { return null; }
+    /** Comprobante de un pago del cliente, o null si no existe o es de otro cliente. */
+    default java.util.Map<String, Object> obtenerComprobante(String codigoCliente, String referencia) throws SQLException { return null; }
+    default List<java.util.Map<String, Object>> listarClientes(String filtro) throws SQLException { return List.of(); }
+    /** Detalle del cliente con sus cuentas, o null si no existe. */
+    default java.util.Map<String, Object> obtenerCliente(String codigo) throws SQLException { return null; }
+    /** Datos validados del cliente nuevo (claves: paterno, materno, nombre, dni, ciudad, direccion, telefono, correo, usuario, moneda). */
+    default java.util.Map<String, Object> registrarCliente(java.util.Map<String, String> datos, String hashContrasena) throws SQLException {
+        throw new UnsupportedOperationException("No implementado");
+    }
 }

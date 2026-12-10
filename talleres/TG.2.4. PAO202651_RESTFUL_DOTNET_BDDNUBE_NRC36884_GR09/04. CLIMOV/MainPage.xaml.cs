@@ -28,6 +28,9 @@ public partial class MainPage : ContentPage
         PanelConversion.IsVisible = false;
         PanelPagosQr.IsVisible = false;
         PanelAgencias.IsVisible = false;
+        PanelPerfil.IsVisible = false;
+        PanelComprobante.IsVisible = false;
+        PanelAdminQr.IsVisible = false;
         MensajeGlobal.Text = "";
     }
 
@@ -60,6 +63,7 @@ public partial class MainPage : ContentPage
             {
                 Contrasena.Text = "";
                 MensajeGlobal.Text = "";
+                BtnAdminQr.IsVisible = _controlador.EsAdmin;
                 MostrarDashboardCuentas();
             }
             else
@@ -341,7 +345,7 @@ public partial class MainPage : ContentPage
 
                     var lblDetalle = new Label
                     {
-                        Text = $"{m.FechaFormateada}  ·  Mov. #{m.Numero}",
+                        Text = $"{m.FechaFormateada}  ·  Mov. #{m.Numero}" + (m.CuentaRelacionada == "—" ? "" : $"  ·  {(m.EsIngreso ? "Desde" : "Hacia")} {m.CuentaReferencia}"),
                         TextColor = Color.FromArgb("#655D74"),
                         FontSize = 12,
                         VerticalOptions = LayoutOptions.Center
@@ -502,7 +506,7 @@ public partial class MainPage : ContentPage
         OcultarTodosLosPaneles();
         TituloSeccion.Text = "Transferir";
         DetalleSeccion.Text = "Transferencia entre cuentas de la misma divisa.";
-        LabelDestinoCompatibilidad.Text = $"Cuenta destino (únicamente divisa compatible: {_cuentaActiva.NombreMoneda})";
+        LabelDestinoCompatibilidad.Text = $"Cuenta destino · 8 dígitos (misma divisa: {_cuentaActiva.NombreMoneda})";
         LabelImporteTransferencia.Text = $"Importe a transferir ({_cuentaActiva.Simbolo})";
         ImporteTransferencia.Text = "";
         MensajeTransferencia.Text = "";
@@ -514,20 +518,11 @@ public partial class MainPage : ContentPage
             .Where(c => c.Numero != _cuentaActiva.Numero && c.Moneda == _cuentaActiva.Moneda)
             .ToList();
 
-        PickerDestinoCompatible.ItemsSource = cuentasCompatibles;
-        if (cuentasCompatibles.Count > 0)
-        {
-            PickerDestinoCompatible.SelectedIndex = 0;
-            PickerDestinoCompatible.IsVisible = true;
-            AvisoNoCuentasCompatibles.IsVisible = false;
-            BtnTransferir.IsEnabled = true;
-        }
-        else
-        {
-            PickerDestinoCompatible.IsVisible = false;
-            AvisoNoCuentasCompatibles.IsVisible = true;
-            BtnTransferir.IsEnabled = false;
-        }
+        // El destino se escribe a mano (puede ser de otro cliente); las cuentas propias de la misma moneda solo se sugieren.
+        EntradaDestino.Text = "";
+        AvisoNoCuentasCompatibles.Text = "Tus otras cuentas en esta divisa: " + string.Join(", ", cuentasCompatibles.Select(c => c.Numero));
+        AvisoNoCuentasCompatibles.IsVisible = cuentasCompatibles.Count > 0;
+        BtnTransferir.IsEnabled = true;
 
         PanelTransferencia.IsVisible = true;
     }
@@ -535,10 +530,11 @@ public partial class MainPage : ContentPage
     private async void Transferir_Clicked(object? sender, EventArgs e)
     {
         if (_cuentaActiva == null) return;
-        if (PickerDestinoCompatible.SelectedItem is not CuentaDto destino)
+        var destino = (EntradaDestino.Text ?? "").Trim();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(destino, "^[0-9]{8}$") || destino == _cuentaActiva.Numero)
         {
             MensajeTransferencia.TextColor = Color.FromArgb("#A33445");
-            MensajeTransferencia.Text = "Seleccione una cuenta destino compatible.";
+            MensajeTransferencia.Text = "Escriba una cuenta de destino de 8 dígitos, distinta de la de origen.";
             return;
         }
 
@@ -554,7 +550,7 @@ public partial class MainPage : ContentPage
 
         try
         {
-            if (await _controlador.TransferirAsync(_cuentaActiva.Numero, destino.Numero, monto))
+            if (await _controlador.TransferirAsync(_cuentaActiva.Numero, destino, monto))
             {
                 await RefrescarSaldosDesdeServidorAsync();
                 MensajeTransferencia.TextColor = Color.FromArgb("#5C35B2");
@@ -564,7 +560,7 @@ public partial class MainPage : ContentPage
             else
             {
                 MensajeTransferencia.TextColor = Color.FromArgb("#A33445");
-                MensajeTransferencia.Text = "El servidor rechazó la transferencia.";
+                MensajeTransferencia.Text = "Transferencia rechazada. Verifique que la cuenta de destino exista, esté activa, sea de la misma moneda y que tenga saldo suficiente.";
             }
         }
         catch (Exception ex)
@@ -654,12 +650,19 @@ public partial class MainPage : ContentPage
             ContenedorPagosQr.Children.Clear();
             foreach (var p in pagos)
             {
-                ContenedorPagosQr.Children.Add(new Label
+                var fila = new Button
                 {
-                    Text = $"• {p.Referencia} | {p.Establecimiento} | {p.Importe:N2} {p.Moneda} ({p.Estado})",
+                    Text = $"{p.Referencia} · {p.Establecimiento}\n{p.Importe:N2} {p.Moneda} · {p.Estado} — ver comprobante",
                     FontSize = 12,
-                    TextColor = Color.FromArgb("#211933")
-                });
+                    BackgroundColor = Colors.White,
+                    TextColor = Color.FromArgb("#211933"),
+                    BorderColor = Color.FromArgb("#E7E0EF"),
+                    BorderWidth = 1,
+                    CornerRadius = 10
+                };
+                var referencia = p.Referencia;
+                fila.Clicked += async (_, _) => await MostrarComprobanteAsync(referencia);
+                ContenedorPagosQr.Children.Add(fila);
             }
         }
         catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
@@ -672,9 +675,8 @@ public partial class MainPage : ContentPage
         {
             var imp = decimal.Parse((ImporteQrEntry.Text ?? "0").Trim().Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture);
             var pago = await _controlador.PagarConQrAsync(_cuentaActiva.Numero, TokenQrEntry.Text?.Trim() ?? "", imp);
-            MensajePagosQr.Text = $"Pago confirmado: {pago.Referencia}";
             await RefrescarSaldosDesdeServidorAsync();
-            await CargarPagosQrAsync();
+            await MostrarComprobanteAsync(pago.Referencia);
         }
         catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
     }
@@ -683,12 +685,13 @@ public partial class MainPage : ContentPage
     {
         OcultarTodosLosPaneles();
         TituloSeccion.Text = "Agencias y Rutas";
-        DetalleSeccion.Text = "Toque una agencia para abrir la ruta en OpenStreetMap.";
+        DetalleSeccion.Text = "Abra el mapa para ver las agencias, su ubicación GPS y las rutas.";
         ContenedorAgencias.Children.Clear();
         PanelAgencias.IsVisible = true;
         try
         {
             var agencias = await _controlador.ListarAgenciasAsync();
+            _agencias = agencias;
             foreach (var a in agencias)
             {
                 var btn = new Button
@@ -698,11 +701,8 @@ public partial class MainPage : ContentPage
                     TextColor = Colors.White,
                     CornerRadius = 10
                 };
-                btn.Clicked += async (_, _) =>
-                {
-                    var uri = $"https://www.openstreetmap.org/directions?to={a.Latitud.ToString(System.Globalization.CultureInfo.InvariantCulture)}%2C{a.Longitud.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
-                    await Launcher.Default.OpenAsync(uri);
-                };
+                var codigo = a.Codigo;
+                btn.Clicked += async (_, _) => await AbrirMapaAsync(agencias, codigo);
                 ContenedorAgencias.Children.Add(btn);
             }
         }

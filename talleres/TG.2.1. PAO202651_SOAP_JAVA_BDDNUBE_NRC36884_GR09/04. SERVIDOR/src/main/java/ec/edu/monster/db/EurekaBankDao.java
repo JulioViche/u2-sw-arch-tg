@@ -74,7 +74,7 @@ public final class EurekaBankDao {
         String sql = "SELECT m.chr_cuencodigo AS cuenta, "
                 + "m.int_movinumero AS nromov, m.dtt_movifecha AS fecha, "
                 + "t.vch_tipodescripcion AS tipo, t.vch_tipoaccion AS accion, "
-                + "m.dec_moviimporte AS importe "
+                + "m.dec_moviimporte AS importe, m.chr_cuenreferencia AS referencia "
                 + "FROM Movimiento m "
                 + "INNER JOIN TipoMovimiento t ON t.chr_tipocodigo = m.chr_tipocodigo "
                 + "INNER JOIN Cuenta c ON c.chr_cuencodigo = m.chr_cuencodigo "
@@ -95,6 +95,8 @@ public final class EurekaBankDao {
                     movimiento.setTipo(rs.getString("tipo"));
                     movimiento.setAccion(rs.getString("accion"));
                     movimiento.setImporte(rs.getBigDecimal("importe"));
+                    String referencia = rs.getString("referencia");
+                    movimiento.setCuentaReferencia(referencia == null ? null : referencia.strip());
                     movimientos.add(movimiento);
                 }
             }
@@ -485,7 +487,12 @@ public final class EurekaBankDao {
                     throw new SQLException("Saldo insuficiente para realizar el pago QR.");
                 }
 
-                String moneda = "02".equals(origen.moneda()) ? "USD" : "PEN";
+                // El comercio cobra en la moneda de su cuenta: no se mezclan monedas en un pago.
+                if (!origen.moneda().equals(bloqueadas.get(cuentaComercio).moneda())) {
+                    throw new SQLException("El comercio recibe pagos en " + codigoMoneda(bloqueadas.get(cuentaComercio).moneda())
+                            + "; pague desde una cuenta en esa moneda.");
+                }
+                String moneda = codigoMoneda(origen.moneda());
                 String referencia = "QR-" + java.util.UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
                 actualizarSaldo(cn, cuentaOrigen, importe.negate());
@@ -535,31 +542,6 @@ public final class EurekaBankDao {
                 throw e;
             }
         }
-    }
-
-    public List<PagoQrDto> listarPagosQr(String codigoCliente) throws SQLException {
-        String sql = "SELECT p.vch_pagoreferencia, p.chr_cuenorigen, e.vch_estnombre, "
-                + "p.dec_pagoimporte, p.vch_pagomoneda, p.vch_pagoestado, p.dtt_pagofecha "
-                + "FROM PagoQR p JOIN Establecimiento e ON e.int_estid = p.int_estid "
-                + "WHERE p.chr_cliecodigo = ? ORDER BY p.int_pagoid DESC";
-        List<PagoQrDto> lista = new ArrayList<>();
-        try (Connection cn = ConexionDB.getInstancia().getConnection();
-             PreparedStatement ps = cn.prepareStatement(sql)) {
-            ps.setString(1, codigoCliente);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    lista.add(new PagoQrDto(
-                            rs.getString("vch_pagoreferencia"),
-                            rs.getString("chr_cuenorigen"),
-                            rs.getString("vch_estnombre"),
-                            rs.getBigDecimal("dec_pagoimporte"),
-                            rs.getString("vch_pagomoneda"),
-                            rs.getString("vch_pagoestado"),
-                            rs.getTimestamp("dtt_pagofecha").toLocalDateTime().toString()));
-                }
-            }
-        }
-        return lista;
     }
 
     public boolean anularPagoQr(String codigoCliente, String referencia) throws SQLException {
@@ -659,6 +641,10 @@ public final class EurekaBankDao {
             return t.substring("EUREKABANK|PAY|".length()).trim();
         }
         return t;
+    }
+
+    private static String codigoMoneda(String moneda) {
+        return switch (moneda) { case "02" -> "USD"; case "03" -> "EUR"; default -> "PEN"; };
     }
 
     private record CuentaTransferencia(String codigoCliente, String moneda, BigDecimal saldo) { }

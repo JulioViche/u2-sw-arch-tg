@@ -11,6 +11,7 @@ public final class ControladorCliente {
     private final ClienteEurekaRest cliente = new ClienteEurekaRest();
     private String usuario;
     private String token;
+    private String rol = "CLIENTE";
     private TransferenciaPendiente transferenciaPendiente;
     private List<Cuenta> cuentas = List.of();
 
@@ -21,6 +22,8 @@ public final class ControladorCliente {
         this.token = token;
         try { cuentas = cliente.traerCuentas(token); }
         catch (IOException e) { this.token = null; this.usuario = null; throw e; }
+        // El rol solo decide qué opciones se muestran; el servidor vuelve a validarlo en cada llamada ADMIN.
+        try { rol = cliente.perfil(token).optString("rol", "CLIENTE"); } catch (Exception e) { rol = "CLIENTE"; }
         return true;
     }
 
@@ -66,6 +69,44 @@ public final class ControladorCliente {
         catch (IOException e) { expirarSiCorresponde(e); throw e; }
         transferenciaPendiente = null;
         return resultado;
+    }
+
+    public boolean esAdmin() { return estaAutenticado() && "ADMIN".equalsIgnoreCase(rol); }
+
+    public org.json.JSONObject perfil() throws IOException {
+        exigirSesion();
+        try { return cliente.perfil(token); }
+        catch (IOException e) { expirarSiCorresponde(e); throw e; }
+    }
+
+    public org.json.JSONArray listarCodigosQr() throws IOException {
+        exigirSesion();
+        try { return cliente.listarCodigosQr(token); }
+        catch (IOException e) { expirarSiCorresponde(e); throw e; }
+    }
+
+    public org.json.JSONObject registrarEstablecimiento(org.json.JSONObject datos) throws IOException {
+        exigirSesion();
+        try { return cliente.registrarEstablecimiento(token, datos); }
+        catch (IOException e) { expirarSiCorresponde(e); throw e; }
+    }
+
+    public org.json.JSONObject leerQr(String imagenBase64) throws IOException {
+        exigirSesion();
+        try { return cliente.leerQr(token, imagenBase64); }
+        catch (IOException e) { expirarSiCorresponde(e); throw e; }
+    }
+
+    public org.json.JSONObject comprobante(String referencia) throws IOException {
+        exigirSesion();
+        try { return cliente.comprobante(token, referencia); }
+        catch (IOException e) { expirarSiCorresponde(e); throw e; }
+    }
+
+    public org.json.JSONObject emitirCodigoQr(int idEstablecimiento) throws IOException {
+        exigirSesion();
+        try { return cliente.emitirCodigoQr(token, idEstablecimiento); }
+        catch (IOException e) { expirarSiCorresponde(e); throw e; }
     }
 
     private void exigirSesion() { if (!estaAutenticado()) throw new IllegalStateException("Inicie sesión para continuar."); }

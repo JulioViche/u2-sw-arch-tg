@@ -188,7 +188,9 @@ CREATE TABLE [dbo].[Credenciales] (
     [usuario] VARCHAR(30) NOT NULL,
     [contrasena] VARCHAR(255) NOT NULL,
     [chr_cliecodigo] CHAR(5) NULL,
-    CONSTRAINT [PK_Credenciales] PRIMARY KEY CLUSTERED ([usuario])
+    [vch_rol] VARCHAR(10) NOT NULL CONSTRAINT [DF_Credenciales_Rol] DEFAULT ('CLIENTE'),
+    CONSTRAINT [PK_Credenciales] PRIMARY KEY CLUSTERED ([usuario]),
+    CONSTRAINT [CK_Credenciales_Rol] CHECK ([vch_rol] IN ('CLIENTE', 'ADMIN'))
 );
 END;
 GO

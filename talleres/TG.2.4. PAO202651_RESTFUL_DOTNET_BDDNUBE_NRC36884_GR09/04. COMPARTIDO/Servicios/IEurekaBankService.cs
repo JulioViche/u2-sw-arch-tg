@@ -23,4 +23,15 @@ public interface IEurekaBankService
     Task<PagoQrDto> PagarConQrAsync(string cuentaOrigen, string tokenQr, decimal importe, string? claveIdempotencia, string token, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PagoQrDto>> ListarPagosQrAsync(string token, CancellationToken cancellationToken = default);
     Task<bool> AnularPagoQrAsync(string referencia, string token, CancellationToken cancellationToken = default);
+    Task<PerfilDto> ObtenerPerfilAsync(string token, CancellationToken cancellationToken = default);
+    Task<EstablecimientoDto> RegistrarEstablecimientoAsync(RegistrarEstablecimientoRequest request, string token, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<CodigoQrDto>> ListarCodigosQrAsync(string token, CancellationToken cancellationToken = default);
+    Task<CodigoQrDto> EmitirCodigoQrAsync(int idEstablecimiento, string token, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ClienteResumenDto>> ListarClientesAsync(string? filtro, string token, CancellationToken cancellationToken = default);
+    Task<ClienteDetalleDto> ObtenerClienteAsync(string codigo, string token, CancellationToken cancellationToken = default);
+    Task<ClienteRegistradoDto> RegistrarClienteAsync(RegistrarClienteRequest solicitud, string token, CancellationToken cancellationToken = default);
+    Task<SolicitudPagoDto> CrearSolicitudPagoAsync(int idEstablecimiento, decimal importe, string token, CancellationToken cancellationToken = default);
+    Task<SolicitudPagoDto> ResolverSolicitudPagoAsync(string tokenSolicitud, string token, CancellationToken cancellationToken = default);
+    Task<LecturaQrDto> LeerQrAsync(byte[] imagen, string token, CancellationToken cancellationToken = default);
+    Task<ComprobanteQrDto> ObtenerComprobanteQrAsync(string referencia, string token, CancellationToken cancellationToken = default);
 }

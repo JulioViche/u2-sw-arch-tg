@@ -10,6 +10,6 @@
     <ProjectReference Include="..\04. COMPARTIDO\EurekaBank.SoapClient.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Resources\login-hero.png" />
+    <Resource Include="Resources\cinta-eureka.png" />
   </ItemGroup>
 </Project>

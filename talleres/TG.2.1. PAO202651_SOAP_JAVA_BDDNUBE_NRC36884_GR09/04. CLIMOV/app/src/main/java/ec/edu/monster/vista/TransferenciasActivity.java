@@ -5,10 +5,8 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.InputType;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.Spinner;
 import android.widget.TextView;
 import ec.edu.monster.controlador.EurekaControlador;
 import ec.edu.monster.modelo.Cuenta;
@@ -22,13 +20,11 @@ public final class TransferenciasActivity extends VistaBaseActivity {
     private Cuenta cuentaActiva;
     private String token;
     private TextView saldoTxt;
-    private Spinner spinnerDestino;
+    private EditText campoDestino;
+    private TextView ayudaDestino;
     private EditText importe;
     private Button enviar;
     private TextView resultado;
-    private final List<Cuenta> cuentasCompatibles = new ArrayList<>();
-    private ArrayAdapter<String> adaptadorDestino;
-    private final List<String> etiquetasDestino = new ArrayList<>();
     private String huellaPendiente;
     private String clavePendiente;
 
@@ -37,25 +33,19 @@ public final class TransferenciasActivity extends VistaBaseActivity {
         token = getIntent().getStringExtra(MenuActivity.TOKEN);
         cuentaActiva = obtenerCuentaActiva();
 
-        encabezado("Transferir", "Transferencia entre cuentas de la misma divisa.");
+        encabezado("Transferir", "Transferencia a cualquier cuenta de la misma divisa.");
 
         // 1. CUENTA ORIGEN: FIJA (Sin desplegable)
         saldoTxt = bannerCuenta(cuentaActiva);
 
-        // 2. CUENTA DESTINO: EL ÚNICO DESPLEGABLE (Filtrado por divisa compatible)
-        TextView labelDestino = new TextView(this);
-        labelDestino.setText("Cuenta destino (únicamente divisa compatible: " + cuentaActiva.nombreMoneda() + ")");
-        labelDestino.setTextColor(texto);
-        labelDestino.setTextSize(14);
-        labelDestino.setTypeface(null, Typeface.BOLD);
-        contenedor().addView(labelDestino, margen(dp(6)));
-
-        spinnerDestino = new Spinner(this);
-        adaptadorDestino = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, etiquetasDestino);
-        adaptadorDestino.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinnerDestino.setAdapter(adaptadorDestino);
-        spinnerDestino.setContentDescription("Seleccionar cuenta destino compatible");
-        contenedor().addView(spinnerDestino, margen(dp(14)));
+        // 2. CUENTA DESTINO: se escribe a mano (puede ser de otro cliente); las propias solo se sugieren.
+        campoDestino = campo("Cuenta destino · 8 dígitos (" + cuentaActiva.nombreMoneda() + ")", InputType.TYPE_CLASS_NUMBER);
+        campoDestino.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(8)});
+        campoDestino.setHint("Ej. 00100003");
+        ayudaDestino = new TextView(this);
+        ayudaDestino.setTextColor(muted);
+        ayudaDestino.setTextSize(12);
+        contenedor().addView(ayudaDestino, margen(dp(14)));
 
         // 3. IMPORTE A TRANSFERIR
         importe = campo("Importe a transferir (" + cuentaActiva.simbolo() + ")", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -82,47 +72,27 @@ public final class TransferenciasActivity extends VistaBaseActivity {
 
     private void cargarCuentasCompatibles() {
         controlador.traerCuentas(token, cuentas -> {
-            cuentasCompatibles.clear();
-            etiquetasDestino.clear();
-
+            List<String> propias = new ArrayList<>();
             for (Cuenta c : cuentas) {
                 if (c.numero().equals(cuentaActiva.numero())) {
                     cuentaActiva = c;
                     saldoTxt.setText("Saldo disponible: " + cuentaActiva.simbolo() + " " + cuentaActiva.saldoFormateado());
                 } else if (c.moneda().equals(cuentaActiva.moneda())) {
-                    // Filtrar SOLO divisas compatibles con la cuenta de origen
-                    cuentasCompatibles.add(c);
-                    etiquetasDestino.add("Cuenta " + c.numero() + " · " + c.nombreMoneda() + " (Saldo: " + c.simbolo() + " " + c.saldoFormateado() + ")");
+                    propias.add(c.numero());
                 }
             }
-
-            if (cuentasCompatibles.isEmpty()) {
-                etiquetasDestino.add("No hay otras cuentas en " + cuentaActiva.nombreMoneda() + " disponibles");
-                spinnerDestino.setEnabled(false);
-                enviar.setEnabled(false);
-                resultado.setText("Aviso: Requiere al menos dos cuentas en la misma divisa (" + cuentaActiva.nombreMoneda() + ") para transferir.");
-            } else {
-                spinnerDestino.setEnabled(true);
-                enviar.setEnabled(true);
-                resultado.setText("");
-            }
-            adaptadorDestino.notifyDataSetChanged();
+            ayudaDestino.setText(propias.isEmpty() ? "Escribe el número de la cuenta de destino."
+                    : "Tus otras cuentas en " + cuentaActiva.nombreMoneda() + ": " + String.join(", ", propias));
         }, null);
     }
 
     private void transferir() {
-        if (cuentasCompatibles.isEmpty()) {
-            resultado.setText("No hay una cuenta destino compatible seleccionada.");
+        String destino = campoDestino.getText().toString().trim();
+        if (!destino.matches("[0-9]{8}") || destino.equals(cuentaActiva.numero())) {
+            resultado.setText("Escriba una cuenta de destino de 8 dígitos, distinta de la de origen.");
             return;
         }
 
-        int pos = spinnerDestino.getSelectedItemPosition();
-        if (pos < 0 || pos >= cuentasCompatibles.size()) {
-            resultado.setText("Seleccione una cuenta destino válida.");
-            return;
-        }
-
-        Cuenta destino = cuentasCompatibles.get(pos);
         String valorTexto = importe.getText().toString().trim();
         if (valorTexto.isEmpty()) {
             resultado.setText("Ingrese el importe a transferir.");
@@ -144,14 +114,15 @@ public final class TransferenciasActivity extends VistaBaseActivity {
             return;
         }
 
-        String huella = cuentaActiva.numero() + "|" + destino.numero() + "|" + valorTexto;
+        String huella = cuentaActiva.numero() + "|" + destino + "|" + valorTexto;
         if (!huella.equals(huellaPendiente)) {
             huellaPendiente = huella;
             clavePendiente = UUID.randomUUID().toString();
         }
 
+        resultado.setText("");
         esperar(enviar);
-        controlador.transferir(token, cuentaActiva.numero(), destino.numero(), valorTexto,
+        controlador.transferir(token, cuentaActiva.numero(), destino, valorTexto,
                 UUID.fromString(clavePendiente), exito -> {
                     listo(enviar, "Transferir");
                     if (exito) {
@@ -160,27 +131,16 @@ public final class TransferenciasActivity extends VistaBaseActivity {
                         clavePendiente = null;
                         mensaje("Transferencia registrada con éxito.");
 
-                        // Actualizar saldos en tiempo real de origen y destinos
-                        controlador.traerCuentas(token, cuentas -> {
-                            cuentasCompatibles.clear();
-                            etiquetasDestino.clear();
-                            for (Cuenta c : cuentas) {
-                                if (c.numero().equals(cuentaActiva.numero())) {
-                                    cuentaActiva = c;
-                                    saldoTxt.setText("Saldo disponible: " + cuentaActiva.simbolo() + " " + cuentaActiva.saldoFormateado());
-                                } else if (c.moneda().equals(cuentaActiva.moneda())) {
-                                    cuentasCompatibles.add(c);
-                                    etiquetasDestino.add("Cuenta " + c.numero() + " · " + c.nombreMoneda() + " (Saldo: " + c.simbolo() + " " + c.saldoFormateado() + ")");
-                                }
-                            }
-                            adaptadorDestino.notifyDataSetChanged();
-                            resultado.setText("¡Transferencia registrada con éxito!\nNuevo saldo origen: " + cuentaActiva.simbolo() + " " + cuentaActiva.saldoFormateado());
-                        }, null);
+                        resultado.setText("¡Transferencia registrada con éxito hacia " + destino + "!");
+                        cargarCuentasCompatibles();
                     } else {
-                        mensaje("El servidor rechazó la transferencia.");
+                        String rechazo = "Transferencia rechazada. Verifique que la cuenta de destino exista, esté activa, sea de la misma moneda y que tenga saldo suficiente.";
+                        resultado.setText(rechazo);
+                        mensaje(rechazo);
                     }
                 }, error -> {
                     listo(enviar, "Transferir");
+                    resultado.setText(error);
                     mensaje(error);
                     if (error.contains("sesión caducó")) {
                         startActivity(new Intent(this, LoginActivity.class));

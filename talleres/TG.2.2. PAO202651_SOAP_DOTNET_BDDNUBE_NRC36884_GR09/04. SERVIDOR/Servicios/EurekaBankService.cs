@@ -20,7 +20,7 @@ public sealed class EurekaBankService(EurekaBankRepository repositorio, Sesiones
             return null;
         var credencial = await repositorio.ObtenerCredencialAsync(usuario.Trim());
         if (credencial is null || !PasswordHasher.Verificar(contrasena, credencial.Hash)) return null;
-        return credencial.CodigoCliente is null ? null : sesiones.Crear(usuario.Trim(), credencial.CodigoCliente);
+        return credencial.CodigoCliente is null ? null : sesiones.Crear(usuario.Trim(), credencial.CodigoCliente, credencial.Rol);
     }
 
     public Task<List<Cuenta>> TraerCuentasAsync(string? token)
@@ -105,7 +105,8 @@ public sealed class EurekaBankService(EurekaBankRepository repositorio, Sesiones
         decimal importe, string? claveIdempotencia)
     {
         var (_, codigoCliente) = ExigirSesion(token);
-        if (string.IsNullOrWhiteSpace(cuentaOrigen) || string.IsNullOrWhiteSpace(tokenQr) || importe <= 0)
+        // Importe 0 es válido solo para una solicitud de cobro (el repositorio toma su importe y exige > 0 en el QR fijo).
+        if (string.IsNullOrWhiteSpace(cuentaOrigen) || string.IsNullOrWhiteSpace(tokenQr) || importe < 0 || importe > 9_999_999_999.99m)
             throw new ArgumentException("Cuenta origen, código QR e importe válido son obligatorios.");
         var idemp = string.IsNullOrWhiteSpace(claveIdempotencia) ? Guid.NewGuid().ToString() : claveIdempotencia.Trim();
         return repositorio.PagarConQrAsync(codigoCliente, cuentaOrigen.Trim(), tokenQr, Math.Round(importe, 2), idemp);

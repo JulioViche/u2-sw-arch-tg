@@ -18,33 +18,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let cuentaActiva = '';
 
+    const sugerencias = document.querySelector('#cuentas-sugeridas');
+    const resumirDestino = () => {
+        if (!resumenTransferencia || !destinoSelect) return;
+        const destino = destinoSelect.value.trim();
+        resumenTransferencia.textContent = !/^[0-9]{8}$/.test(destino)
+            ? 'Escribe el número de la cuenta de destino (8 dígitos).'
+            : destino === cuentaActiva ? 'La cuenta de destino debe ser distinta de la de origen.'
+            : 'Desde ' + cuentaActiva + ' hacia ' + destino;
+    };
+
+    // El destino se escribe a mano; las cuentas propias de la misma moneda solo se sugieren.
     const poblarDestinos = (origenNumero, origenMoneda) => {
         if (!destinoSelect) return;
-        const seleccionado = destinoSelect.dataset.selected || destinoSelect.value;
-        destinoSelect.replaceChildren(new Option('Seleccione cuenta de destino', ''));
-
-        const compatibles = cuentas.filter(cuenta =>
-            cuenta.numero && cuenta.numero !== origenNumero && cuenta.moneda === origenMoneda);
-
-        compatibles.forEach(cuenta => {
-            const opcion = new Option(
-                `${cuenta.numero} · ${cuenta.nombre} (${cuenta.simbolo} ${cuenta.saldo})`,
-                cuenta.numero);
-            if (cuenta.numero === seleccionado) opcion.selected = true;
-            destinoSelect.add(opcion);
-        });
-
-        destinoSelect.disabled = destinoSelect.options.length <= 1;
-
-        if (resumenTransferencia) {
-            if (destinoSelect.disabled) {
-                resumenTransferencia.textContent = 'No tienes otra cuenta activa en la misma moneda.';
-            } else if (destinoSelect.value) {
-                resumenTransferencia.textContent = 'Desde ' + origenNumero + ' hacia ' + destinoSelect.value;
-            } else {
-                resumenTransferencia.textContent = 'Elige una cuenta de destino compatible para continuar.';
-            }
+        if (sugerencias) {
+            sugerencias.replaceChildren(...cuentas
+                .filter(cuenta => cuenta.numero && cuenta.numero !== origenNumero && cuenta.moneda === origenMoneda)
+                .map(cuenta => new Option(`${cuenta.nombre} · ${cuenta.simbolo} ${cuenta.saldo}`, cuenta.numero)));
         }
+        resumirDestino();
     };
 
     const seleccionarCuenta = cuenta => {
@@ -90,15 +82,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    if (destinoSelect) {
-        destinoSelect.addEventListener('change', () => {
-            if (resumenTransferencia) {
-                resumenTransferencia.textContent = destinoSelect.value
-                    ? 'Desde ' + cuentaActiva + ' hacia ' + destinoSelect.value
-                    : 'Elige una cuenta de destino compatible para continuar.';
-            }
-        });
-    }
+    if (destinoSelect) destinoSelect.addEventListener('input', resumirDestino);
 
     const inicial = cuentas.find(cuenta => cuenta.elemento.classList.contains('is-selected')) ?? cuentas[0];
     if (inicial) seleccionarCuenta(inicial);

@@ -10,6 +10,8 @@ public class Movimiento {
     private String tipo;
     private String accion;
     private BigDecimal importe;
+    // Cuenta del otro lado de una transferencia (destino si sale, origen si entra); null en otros movimientos.
+    private String cuentaReferencia;
 
     public Movimiento() {
     }
@@ -60,5 +62,13 @@ public class Movimiento {
 
     public void setImporte(BigDecimal importe) {
         this.importe = importe;
+    }
+
+    public String getCuentaReferencia() {
+        return cuentaReferencia;
+    }
+
+    public void setCuentaReferencia(String cuentaReferencia) {
+        this.cuentaReferencia = cuentaReferencia;
     }
 }

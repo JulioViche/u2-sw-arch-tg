@@ -131,11 +131,10 @@
                                 <span>Cuenta origen: <strong class="chip-value-account">@Model.Cuenta</strong></span>
                                 <span class="chip-currency-account muted"></span>
                             </div>
-                            <label for="cuenta-destino">Cuenta de destino · misma moneda</label>
-                            <select id="cuenta-destino" name="CuentaDestinoTransferencia" data-selected="@Model.CuentaDestinoTransferencia" required>
-                                <option value="">Seleccione cuenta de destino</option>
-                            </select>
-                            <p id="resumen-transferencia" class="muted" role="status">Elige una cuenta de destino para continuar.</p>
+                            <label for="cuenta-destino">Cuenta de destino · 8 dígitos, misma moneda</label>
+                            <input id="cuenta-destino" name="CuentaDestinoTransferencia" value="@Model.CuentaDestinoTransferencia" list="cuentas-sugeridas" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off" placeholder="Ej. 00100003" title="Número de cuenta de 8 dígitos" required />
+                            <datalist id="cuentas-sugeridas"></datalist>
+                            <p id="resumen-transferencia" class="muted" role="status">Escribe el número de la cuenta de destino.</p>
                             <label for="importe-transferencia">Importe a transferir</label>
                             <input id="importe-transferencia" name="ImporteTransferencia" type="number" min="0.01" step="0.01" inputmode="decimal" required placeholder="0.00" />
                             <button type="submit">Confirmar transferencia</button>
@@ -164,6 +163,7 @@
                                 <th>Tipo</th>
                                 <th>Acción</th>
                                 <th>Importe</th>
+                                <th>Cuenta relacionada</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -177,6 +177,7 @@
                                         <span class="badge @(movimiento.EsIngreso ? "badge-ok" : "badge-warn")">@movimiento.Accion</span>
                                     </td>
                                     <td>@movimiento.Signo @movimiento.ImporteFormateado</td>
+                                    <td>@movimiento.CuentaRelacionada</td>
                                 </tr>
                             }
                         </tbody>

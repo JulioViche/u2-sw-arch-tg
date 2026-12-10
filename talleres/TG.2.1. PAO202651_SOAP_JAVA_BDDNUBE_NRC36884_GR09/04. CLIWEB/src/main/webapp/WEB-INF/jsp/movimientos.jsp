@@ -51,6 +51,7 @@
                         <th scope="col">Tipo</th>
                         <th scope="col">Acción</th>
                         <th scope="col">Importe</th>
+                        <th scope="col">Cuenta relacionada</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -61,6 +62,7 @@
                             <td><c:out value="${m.tipo}"/></td>
                             <td><c:out value="${m.accion}"/></td>
                             <td><c:out value="${m.importe}"/></td>
+                            <td><c:out value="${empty m.cuentaReferencia ? '—' : m.cuentaReferencia}"/></td>
                         </tr>
                     </c:forEach>
                 </tbody>

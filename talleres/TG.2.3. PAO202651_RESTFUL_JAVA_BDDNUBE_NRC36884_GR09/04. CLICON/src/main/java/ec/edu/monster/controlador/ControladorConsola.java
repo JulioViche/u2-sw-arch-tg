@@ -68,44 +68,6 @@ public final class ControladorConsola {
         catch (IOException e) { expirarSiCorresponde(e); throw e; }
     }
 
-    public ec.edu.monster.modelo.TasaCambio convertirMoneda(String origen, String destino, BigDecimal monto)
-            throws IOException, InterruptedException {
-        exigirSesion();
-        try { return cliente.convertirMoneda(token, origen, destino, monto); }
-        catch (IOException e) { expirarSiCorresponde(e); throw e; }
-    }
-
-    public List<ec.edu.monster.modelo.Agencia> listarAgencias() throws IOException, InterruptedException {
-        exigirSesion();
-        try { return cliente.listarAgencias(token); }
-        catch (IOException e) { expirarSiCorresponde(e); throw e; }
-    }
-
-    public List<ec.edu.monster.modelo.Establecimiento> listarEstablecimientos() throws IOException, InterruptedException {
-        exigirSesion();
-        try { return cliente.listarEstablecimientos(token); }
-        catch (IOException e) { expirarSiCorresponde(e); throw e; }
-    }
-
-    public ec.edu.monster.modelo.PagoQr pagarConQr(String cuentaOrigen, String tokenQr, BigDecimal importe)
-            throws IOException, InterruptedException {
-        exigirSesion();
-        try { return cliente.pagarConQr(token, cuentaOrigen, tokenQr, importe, java.util.UUID.randomUUID().toString()); }
-        catch (IOException e) { expirarSiCorresponde(e); throw e; }
-    }
-
-    public List<ec.edu.monster.modelo.PagoQr> listarPagosQr() throws IOException, InterruptedException {
-        exigirSesion();
-        try { return cliente.listarPagosQr(token); }
-        catch (IOException e) { expirarSiCorresponde(e); throw e; }
-    }
-
-    public boolean anularPagoQr(String referencia) throws IOException, InterruptedException {
-        exigirSesion();
-        try { return cliente.anularPagoQr(token, referencia); }
-        catch (IOException e) { expirarSiCorresponde(e); throw e; }
-    }
-
     private void exigirSesion() {
         if (!estaAutenticado()) throw new IllegalStateException("Inicie sesión para continuar.");
     }

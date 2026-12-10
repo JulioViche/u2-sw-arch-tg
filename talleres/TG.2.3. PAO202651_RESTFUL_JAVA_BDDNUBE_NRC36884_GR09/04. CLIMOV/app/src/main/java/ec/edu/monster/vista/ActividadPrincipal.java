@@ -1,23 +1,17 @@
 package ec.edu.monster.vista;
 
 import android.app.Activity;
-import android.content.Intent;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
-import android.util.Base64;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -32,22 +26,24 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class ActividadPrincipal extends Activity {
-    private static final int FONDO = Color.rgb(243, 247, 250);
+    private static final int FONDO = Color.rgb(247, 245, 251);
     private static final int PANEL = Color.WHITE;
     private static final int CAMPO = Color.WHITE;
-    private static final int TEXTO = Color.rgb(23, 50, 77);
-    private static final int MUTED = Color.rgb(102, 123, 142);
-    private static final int TURQUESA = Color.rgb(8, 127, 123);
-    private static final int AZUL_OSCURO = Color.rgb(20, 59, 96);
+    private static final int TEXTO = Color.rgb(33, 25, 51);
+    private static final int MUTED = Color.rgb(101, 93, 116);
+    private static final int TURQUESA = Color.rgb(92, 53, 178);
+    private static final int AZUL_OSCURO = Color.rgb(33, 17, 57);
+    private static final int BORDE = Color.rgb(231, 224, 239);
 
     private final ControladorCliente controlador = new ControladorCliente();
     private final ExecutorService tareas = Executors.newSingleThreadExecutor();
     private final Handler principal = new Handler(Looper.getMainLooper());
 
-    private LinearLayout raiz;
+    private PantallasMashup mashup;
+    LinearLayout raiz;
     private EditText usuario;
     private EditText contrasena;
-    private TextView estado;
+    TextView estado;
     private Button botonAccion;
 
     // Estado de la cuenta actualmente seleccionada para operar
@@ -77,9 +73,9 @@ public final class ActividadPrincipal extends Activity {
         hero.setLayoutParams(p);
         tarjeta.addView(hero);
 
-        tarjeta.addView(texto("MONSTER  /  EUREKABANK", 13, TURQUESA, true));
-        tarjeta.addView(texto("Banca personal", 28, TEXTO, true));
-        tarjeta.addView(texto("Acceso seguro a tus cuentas", 14, MUTED, false));
+        tarjeta.addView(texto("EUREKABANK  /  GRUPO 09", 12, TURQUESA, true));
+        tarjeta.addView(texto("Tu banca digital", 28, TEXTO, true));
+        tarjeta.addView(texto("Consulta cuentas, paga con QR y revisa movimientos.", 14, MUTED, false));
 
         usuario = campo("Usuario", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME);
         contrasena = campo("Contraseña", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -134,6 +130,29 @@ public final class ActividadPrincipal extends Activity {
         tarjeta.addView(encabezado);
 
         tarjeta.addView(texto("Sesión de " + controlador.usuarioActual(), 14, MUTED, false));
+        estado = texto("", 14, MUTED, false);
+        tarjeta.addView(estado);
+        tarjeta.addView(texto("MASHUP", 13, TURQUESA, true));
+        mashup = new PantallasMashup(this, controlador, this::mostrarDashboardCuentas);
+        Button divisas = boton("Conversión de divisas", false), qr = boton("Pagar con código QR", false),
+                historial = boton("Historial de pagos QR", false), agencias = boton("Agencias cercanas", false);
+        divisas.setOnClickListener(v -> mashup.conversion());
+        qr.setOnClickListener(v -> mashup.pagarQr());
+        historial.setOnClickListener(v -> mashup.historial());
+        agencias.setOnClickListener(v -> mashup.agencias());
+        tarjeta.addView(divisas);
+        tarjeta.addView(qr);
+        tarjeta.addView(historial);
+        tarjeta.addView(agencias);
+        Button perfil = boton("Mi perfil", false);
+        perfil.setOnClickListener(v -> mashup.perfil());
+        tarjeta.addView(perfil);
+        if (controlador.esAdmin()) {
+            tarjeta.addView(texto("ADMINISTRACIÓN", 13, TURQUESA, true));
+            Button emitir = boton("Comercios y códigos QR", false);
+            emitir.setOnClickListener(v -> mashup.emitirQr());
+            tarjeta.addView(emitir);
+        }
         tarjeta.addView(texto("MIS CUENTAS", 13, TURQUESA, true));
         tarjeta.addView(texto("Selecciona una cuenta para realizar operaciones:", 14, MUTED, false));
 
@@ -211,12 +230,12 @@ public final class ActividadPrincipal extends Activity {
         LinearLayout bannerCuenta = new LinearLayout(this);
         bannerCuenta.setOrientation(LinearLayout.VERTICAL);
         bannerCuenta.setPadding(dp(16), dp(14), dp(16), dp(14));
-        bannerCuenta.setBackground(redondeado(Color.rgb(15, 118, 110), 14));
+        bannerCuenta.setBackground(redondeado(Color.rgb(71, 35, 143), 14));
         LinearLayout.LayoutParams pBanner = new LinearLayout.LayoutParams(-1, -2);
         pBanner.topMargin = dp(12);
         bannerCuenta.setLayoutParams(pBanner);
 
-        bannerCuenta.addView(texto("CUENTA ACTIVA SELECCIONADA", 11, Color.rgb(204, 251, 241), true));
+        bannerCuenta.addView(texto("CUENTA ACTIVA SELECCIONADA", 11, Color.rgb(214, 199, 244), true));
         bannerCuenta.addView(texto(cuentaActiva.numero() + " · " + cuentaActiva.nombreMoneda(), 17, Color.WHITE, true));
         TextView saldoBanner = texto("Saldo disponible: " + cuentaActiva.simbolo() + " " + cuentaActiva.saldoFormateado(), 16, Color.WHITE, false);
         saldoBanner.setTag("saldo-banner");
@@ -296,22 +315,17 @@ public final class ActividadPrincipal extends Activity {
         tarjeta.addView(texto("TRANSFERENCIA ENTRE CUENTAS", 12, TURQUESA, true));
         tarjeta.addView(texto("Origen: " + cuentaActiva.numero() + " (" + cuentaActiva.nombreMoneda() + ")", 13, MUTED, true));
 
-        // Filtrar destinos aptos (misma moneda, diferente cuenta)
+        // El destino se escribe a mano (puede ser de otro cliente); las cuentas propias de la misma moneda solo se sugieren.
         List<Cuenta> destinos = controlador.cuentas().stream()
                 .filter(c -> !c.numero().equals(cuentaActiva.numero()) && c.moneda().equals(cuentaActiva.moneda()))
                 .toList();
-
-        Spinner selectorDestino = new Spinner(this);
-        tarjeta.addView(texto("Cuenta de destino (Misma moneda):", 12, MUTED, false));
-        tarjeta.addView(selectorDestino);
-
-        if (destinos.isEmpty()) {
-            selectorDestino.setEnabled(false);
-            tarjeta.addView(texto("No existen otras cuentas en la misma moneda (" + cuentaActiva.nombreMoneda() + ").", 12, Color.RED, false));
-        } else {
-            var adaptadorDestinos = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, destinos);
-            adaptadorDestinos.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-            selectorDestino.setAdapter(adaptadorDestinos);
+        tarjeta.addView(texto("Cuenta de destino · 8 dígitos (misma moneda):", 12, MUTED, false));
+        EditText campoDestino = campo("Ej. 00100003", InputType.TYPE_CLASS_NUMBER);
+        campoDestino.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(8)});
+        tarjeta.addView(campoDestino);
+        if (!destinos.isEmpty()) {
+            tarjeta.addView(texto("Tus otras cuentas en " + cuentaActiva.nombreMoneda() + ": "
+                    + String.join(", ", destinos.stream().map(Cuenta::numero).toList()), 12, MUTED, false));
         }
 
         EditText importeTransferencia = campo("Importe a transferir", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -320,14 +334,10 @@ public final class ActividadPrincipal extends Activity {
         tarjeta.addView(btnTransferir);
 
         btnTransferir.setOnClickListener(v -> {
-            if (destinos.isEmpty()) {
-                estado.setText("No hay cuenta destino disponible en la misma moneda.");
-                return;
-            }
             botonAccion = btnTransferir;
-            Cuenta destinoSeleccionado = (Cuenta) selectorDestino.getSelectedItem();
-            if (destinoSeleccionado == null) {
-                estado.setText("Seleccione una cuenta de destino válida.");
+            String destino = campoDestino.getText().toString().trim();
+            if (!destino.matches("[0-9]{8}") || destino.equals(cuentaActiva.numero())) {
+                estado.setText("Escriba una cuenta de destino de 8 dígitos, distinta de la de origen.");
                 return;
             }
 
@@ -336,13 +346,13 @@ public final class ActividadPrincipal extends Activity {
             catch (NumberFormatException e) { estado.setText("Ingrese un importe decimal válido."); return; }
             if (valor.signum() <= 0 || valor.scale() > 2) { estado.setText("Use un importe positivo de hasta dos decimales."); return; }
 
-            ejecutar(() -> controlador.transferir(cuentaActiva.numero(), destinoSeleccionado.numero(), valor), res -> {
+            ejecutar(() -> controlador.transferir(cuentaActiva.numero(), destino, valor), res -> {
                 if (Boolean.TRUE.equals(res)) {
                     estado.setText("Transferencia registrada: débito y crédito confirmados.");
                     importeTransferencia.setText("");
                     recargarYActualizarUI(saldoBanner, vistaMovimientos);
                 } else {
-                    estado.setText("Transferencia rechazada. Revise saldo e importe.");
+                    estado.setText("Transferencia rechazada. Verifique que la cuenta de destino exista, esté activa, sea de la misma moneda y que tenga saldo suficiente.");
                 }
             });
         });
@@ -350,104 +360,6 @@ public final class ActividadPrincipal extends Activity {
         // Cargar movimientos iniciales automáticamente
         cargarMovimientos(vistaMovimientos);
 
-        // 5. MASHUP: CONVERSIÓN MONETARIA (FRANKFURTER API)
-        tarjeta.addView(texto("CONVERSIÓN MONETARIA", 12, TURQUESA, true));
-        String[] monedas = {"USD", "EUR", "GBP", "MXN", "COP", "PEN", "BRL", "CHF", "JPY"};
-        Spinner spOrig = new Spinner(this);
-        Spinner spDest = new Spinner(this);
-        ArrayAdapter<String> adaptadorMon = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, monedas);
-        spOrig.setAdapter(adaptadorMon);
-        spDest.setAdapter(adaptadorMon);
-        spDest.setSelection(1);
-        tarjeta.addView(spOrig);
-        tarjeta.addView(spDest);
-        EditText montoConv = campo("Monto a convertir", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        montoConv.setText("100.00");
-        tarjeta.addView(montoConv);
-        TextView txtResConv = texto("", 13, TEXTO, false);
-        Button btnConv = boton("Convertir divisa", false);
-        tarjeta.addView(btnConv);
-        tarjeta.addView(txtResConv);
-        btnConv.setOnClickListener(v -> {
-            try {
-                BigDecimal m = new BigDecimal(montoConv.getText().toString().trim().replace(',', '.'));
-                ejecutar(() -> controlador.convertirMoneda(
-                        (String) spOrig.getSelectedItem(), (String) spDest.getSelectedItem(), m), res -> {
-                    var tc = (ec.edu.monster.modelo.TasaCambio) res;
-                    txtResConv.setText(tc.montoOriginal() + " " + tc.origen() + " = " + tc.montoConvertido()
-                            + " " + tc.destino() + " (Tasa " + tc.tasa() + " · " + tc.fecha() + ")");
-                });
-            } catch (NumberFormatException e) {
-                estado.setText("Ingrese un monto válido para convertir.");
-            }
-        });
-
-        // 6. MASHUP: PAGOS CON QR
-        tarjeta.addView(texto("PAGOS CON CÓDIGO QR", 12, TURQUESA, true));
-        ImageView imgQr = new ImageView(this);
-        imgQr.setAdjustViewBounds(true);
-        LinearLayout.LayoutParams imgLp = new LinearLayout.LayoutParams(dp(160), dp(160));
-        tarjeta.addView(imgQr, imgLp);
-        EditText txtTokenQr = campo("Token QR", InputType.TYPE_CLASS_TEXT);
-        tarjeta.addView(txtTokenQr);
-        EditText txtImporteQr = campo("Importe pago QR", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        txtImporteQr.setText("25.00");
-        tarjeta.addView(txtImporteQr);
-        Button btnPagarQr = boton("Pagar con QR", true);
-        tarjeta.addView(btnPagarQr);
-        TextView txtHistQr = texto("", 12, MUTED, false);
-        tarjeta.addView(txtHistQr);
-
-        ejecutar(() -> controlador.listarEstablecimientos(), res -> {
-            @SuppressWarnings("unchecked") var comercios = (List<ec.edu.monster.modelo.Establecimiento>) res;
-            if (!comercios.isEmpty() && comercios.get(0).tokenQr() != null) {
-                String tok = comercios.get(0).tokenQr();
-                txtTokenQr.setText(tok);
-                ejecutar(() -> controlador.generarQrBase64(tok), b64 -> {
-                    byte[] bytes = Base64.decode((String) b64, Base64.DEFAULT);
-                    Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                    imgQr.setImageBitmap(bmp);
-                });
-            }
-        });
-
-        btnPagarQr.setOnClickListener(v -> {
-            try {
-                BigDecimal imp = new BigDecimal(txtImporteQr.getText().toString().trim().replace(',', '.'));
-                ejecutar(() -> controlador.pagarConQr(cuentaActiva.numero(), txtTokenQr.getText().toString().trim(), imp), res -> {
-                    var pago = (ec.edu.monster.modelo.PagoQr) res;
-                    estado.setText("Pago QR confirmado: " + pago.referencia());
-                    recargarYActualizarUI(saldoBanner, vistaMovimientos);
-                    ejecutar(() -> controlador.listarPagosQr(), hRes -> {
-                        @SuppressWarnings("unchecked") var pagos = (List<ec.edu.monster.modelo.PagoQr>) hRes;
-                        StringBuilder sb = new StringBuilder();
-                        for (var p : pagos) {
-                            sb.append("• ").append(p.referencia()).append(" | ").append(p.establecimiento())
-                              .append(" | ").append(p.importe()).append(" ").append(p.moneda())
-                              .append(" (").append(p.estado()).append(")\n");
-                        }
-                        txtHistQr.setText(sb.toString());
-                    });
-                });
-            } catch (NumberFormatException e) {
-                estado.setText("Ingrese un importe QR válido.");
-            }
-        });
-
-        // 7. MASHUP: LOCALIZADOR DE AGENCIAS
-        tarjeta.addView(texto("LOCALIZADOR DE AGENCIAS", 12, TURQUESA, true));
-        LinearLayout listaAgencias = new LinearLayout(this);
-        listaAgencias.setOrientation(LinearLayout.VERTICAL);
-        tarjeta.addView(listaAgencias);
-        ejecutar(() -> controlador.listarAgencias(), res -> {
-            @SuppressWarnings("unchecked") var agencias = (List<ec.edu.monster.modelo.Agencia>) res;
-            for (var a : agencias) {
-                Button b = boton(a.nombre() + " (" + a.ciudad() + ") - Ver ruta", false);
-                b.setOnClickListener(ev -> startActivity(new Intent(Intent.ACTION_VIEW,
-                        Uri.parse("https://www.openstreetmap.org/directions?to=" + a.latitud() + "%2C" + a.longitud()))));
-                listaAgencias.addView(b);
-            }
-        });
     }
 
     private void cargarMovimientos(LinearLayout contenedorMovimientos) {
@@ -485,7 +397,9 @@ public final class ActividadPrincipal extends Activity {
                 LinearLayout.LayoutParams lpFila2 = new LinearLayout.LayoutParams(-1, -2);
                 lpFila2.topMargin = dp(4);
                 fila2.setLayoutParams(lpFila2);
-                fila2.addView(texto(m.fecha() + "  ·  Mov. #" + m.numero(), 12, MUTED, false), new LinearLayout.LayoutParams(0, -2, 1));
+                fila2.addView(texto(m.fecha() + "  ·  Mov. #" + m.numero()
+                        + (m.cuentaReferencia().isEmpty() ? "" : "  ·  " + (esIngreso ? "Desde " : "Hacia ") + m.cuentaReferencia()),
+                        12, MUTED, false), new LinearLayout.LayoutParams(0, -2, 1));
 
                 TextView badge = texto(m.accion() != null ? m.accion().toUpperCase() : "", 11, esIngreso ? Color.rgb(15, 118, 110) : Color.rgb(185, 28, 28), true);
                 badge.setBackground(redondeado(esIngreso ? Color.rgb(240, 253, 250) : Color.rgb(254, 242, 242), 6));
@@ -515,7 +429,7 @@ public final class ActividadPrincipal extends Activity {
         });
     }
 
-    private void ejecutar(Tarea tarea, java.util.function.Consumer<Object> alCompletar) {
+    void ejecutar(Tarea tarea, java.util.function.Consumer<Object> alCompletar) {
         if (botonAccion != null) botonAccion.setEnabled(false);
         estado.setText("Conectando con EurekaBank…");
         tareas.execute(() -> {
@@ -540,12 +454,12 @@ public final class ActividadPrincipal extends Activity {
         });
     }
 
-    private void iniciarContenido() {
+    void iniciarContenido() {
         raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
         raiz.setPadding(dp(18), dp(24), dp(18), dp(20));
         raiz.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.rgb(243, 247, 250), Color.rgb(232, 241, 243), Color.rgb(243, 247, 250)}));
+                new int[]{Color.rgb(247, 245, 251), Color.rgb(240, 233, 255), Color.rgb(247, 245, 251)}));
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setContentDescription("Pantalla de EurekaBank");
@@ -553,7 +467,7 @@ public final class ActividadPrincipal extends Activity {
         setContentView(scroll);
     }
 
-    private LinearLayout tarjeta() {
+    LinearLayout tarjeta() {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(20), dp(22), dp(20), dp(22));
@@ -562,7 +476,7 @@ public final class ActividadPrincipal extends Activity {
         return panel;
     }
 
-    private EditText campo(String etiqueta, int tipo) {
+    EditText campo(String etiqueta, int tipo) {
         EditText edit = new EditText(this);
         edit.setSingleLine(true);
         edit.setHint(etiqueta);
@@ -579,15 +493,15 @@ public final class ActividadPrincipal extends Activity {
         return edit;
     }
 
-    private Button boton(String titulo, boolean primario) {
+    Button boton(String titulo, boolean primario) {
         Button boton = new Button(this);
         boton.setText(titulo);
         boton.setAllCaps(false);
         boton.setTextSize(15);
         boton.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        boton.setTextColor(primario ? FONDO : TURQUESA);
+        boton.setTextColor(primario ? Color.WHITE : TURQUESA);
         boton.setMinHeight(dp(48));
-        boton.setBackground(redondeado(primario ? AZUL_OSCURO : PANEL, 12));
+        boton.setBackground(redondeado(primario ? TURQUESA : PANEL, 12));
         boton.setContentDescription(titulo);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.topMargin = dp(10);
@@ -595,7 +509,7 @@ public final class ActividadPrincipal extends Activity {
         return boton;
     }
 
-    private TextView texto(String valor, int tamano, int color, boolean negrita) {
+    TextView texto(String valor, int tamano, int color, boolean negrita) {
         TextView texto = new TextView(this);
         texto.setText(valor);
         texto.setTextSize(tamano);
@@ -609,19 +523,32 @@ public final class ActividadPrincipal extends Activity {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(color);
         drawable.setCornerRadius(dp(radio));
-        drawable.setStroke(dp(1), Color.rgb(217, 228, 236));
+        drawable.setStroke(dp(1), BORDE);
         return drawable;
     }
 
-    private int dp(int valor) { return (int) (valor * getResources().getDisplayMetrics().density + 0.5f); }
+    int dp(int valor) { return (int) (valor * getResources().getDisplayMetrics().density + 0.5f); }
+
+    @Override protected void onActivityResult(int solicitud, int resultado, android.content.Intent datos) {
+        super.onActivityResult(solicitud, resultado, datos);
+        if (mashup != null) mashup.alSeleccionarImagen(solicitud, resultado, datos);
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (mashup != null) mashup.alResultadoPermiso(requestCode, grantResults);
+    }
 
     @Override public void onBackPressed() {
-        if (cuentaActiva != null) {
+        if (mashup != null && mashup.enPantalla()) {
+            mashup.salir();
+            mostrarDashboardCuentas();
+        } else if (cuentaActiva != null) {
             mostrarDashboardCuentas();
         } else {
             super.onBackPressed();
         }
     }
     @Override protected void onDestroy() { tareas.shutdownNow(); super.onDestroy(); }
-    @FunctionalInterface private interface Tarea { Object ejecutar() throws Exception; }
+    @FunctionalInterface interface Tarea { Object ejecutar() throws Exception; }
 }

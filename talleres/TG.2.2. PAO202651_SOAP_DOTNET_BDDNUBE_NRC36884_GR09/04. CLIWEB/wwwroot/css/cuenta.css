@@ -1,0 +1,158 @@
+/* Ajustes propios del cliente web sobre el sistema visual de EurekaBank Mashup */
+
+.badge-neutral {
+    background: var(--soft);
+    color: var(--primary-hover);
+}
+
+.account-card[role='button'] {
+    cursor: pointer;
+    transition: border-color var(--motion), box-shadow var(--motion), transform var(--motion);
+}
+
+.account-card[role='button']:hover {
+    border-color: #c9b6e8;
+    transform: translateY(-2px);
+}
+
+.account-card[role='button']:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}
+
+.account-card.is-selected {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px #c7adf65e, var(--shadow);
+}
+
+.account-card .account-link {
+    width: 100%;
+    border-top: 1px solid var(--line);
+    background: transparent;
+    color: var(--primary);
+    cursor: pointer;
+}
+
+.account-card .account-link:hover {
+    text-decoration: underline;
+}
+
+.active-account-banner {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border: 1px solid #d7c7f0;
+    border-radius: var(--control-radius);
+    background: var(--soft);
+    color: var(--primary-hover);
+    font-size: 0.92rem;
+}
+
+.active-account-banner .muted {
+    color: var(--muted);
+}
+
+.operaciones-grid {
+    align-items: start;
+}
+
+.operaciones-grid .card {
+    margin-bottom: 0;
+}
+
+.main-nav form.logout-form {
+    margin-top: auto;
+}
+
+.main-nav button.logout-link {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 11px;
+    border: 0;
+    border-radius: var(--control-radius);
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.91rem;
+    font-weight: 650;
+    text-align: left;
+    cursor: pointer;
+}
+
+.main-nav button.logout-link:hover {
+    background: var(--soft);
+    color: var(--primary-hover);
+}
+
+.currency-result {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 18px;
+    padding: 18px;
+    border: 1px solid #d7c7f0;
+    border-radius: 14px;
+    background: var(--soft);
+}
+
+.currency-result strong {
+    font-size: clamp(1.7rem, 4vw, 2.4rem);
+    line-height: 1.1;
+    letter-spacing: -0.045em;
+    color: var(--primary-hover);
+}
+
+.currency-result small {
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 650;
+}
+
+.qr-item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+}
+
+.qr-item + .qr-item {
+    margin-top: 12px;
+}
+
+.qr-item img {
+    width: 108px;
+    height: 108px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+}
+
+.qr-item h3 {
+    margin: 0 0 4px;
+}
+
+.qr-item p {
+    margin: 0 0 4px;
+}
+
+.qr-token {
+    display: block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    color: var(--muted);
+    font: 0.78rem/1.4 ui-monospace, Consolas, monospace;
+}
+
+@media (max-width: 510px) {
+    .qr-item {
+        grid-template-columns: 1fr;
+    }
+}

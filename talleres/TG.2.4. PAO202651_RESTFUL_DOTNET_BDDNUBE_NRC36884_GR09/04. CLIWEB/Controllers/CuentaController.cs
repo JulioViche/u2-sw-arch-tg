@@ -28,6 +28,9 @@ public sealed class CuentaController(IEurekaBankService servicio) : Controller
 
             HttpContext.Session.SetString("usuario", modelo.Usuario.Trim());
             HttpContext.Session.SetString("token", respuesta.Token);
+            // El rol lo decide el servidor; la sesión web solo lo guarda para mostrar u ocultar el menú ADMIN.
+            try { HttpContext.Session.SetString("rol", (await servicio.ObtenerPerfilAsync(respuesta.Token)).Rol); }
+            catch (HttpRequestException) { HttpContext.Session.SetString("rol", "CLIENTE"); }
             return RedirectToAction(nameof(Index));
         }
         catch (HttpRequestException)
@@ -205,7 +208,7 @@ public sealed class CuentaController(IEurekaBankService servicio) : Controller
                 modelo.CuentaDestinoTransferencia, modelo.ImporteTransferencia, modelo.ClaveOperacion, Token()!);
             modelo.Mensaje = registrada
                 ? $"Transferencia de {modelo.ImporteTransferencia:N2} desde {modelo.CuentaOrigenTransferencia} hacia {modelo.CuentaDestinoTransferencia} registrada exitosamente."
-                : "Transferencia rechazada. Revise cuentas, moneda, saldo e importe.";
+                : "Transferencia rechazada. Verifique que la cuenta de destino exista, esté activa, sea de la misma moneda y que tenga saldo suficiente.";
             modelo.EsError = !registrada;
             modelo.Cuenta = modelo.CuentaOrigenTransferencia;
             modelo.CuentaDeposito = modelo.CuentaOrigenTransferencia;
@@ -292,7 +295,8 @@ public sealed class CuentaController(IEurekaBankService servicio) : Controller
             var val = decimal.Parse((importe ?? "0").Trim().Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture);
             var idemp = string.IsNullOrWhiteSpace(claveIdempotencia) ? Guid.NewGuid().ToString() : claveIdempotencia;
             var pago = await servicio.PagarConQrAsync(cuentaOrigen, tokenQr, val, idemp, Token()!);
-            ViewBag.Mensaje = $"Pago QR registrado con referencia {pago.Referencia}.";
+            TempData["Mensaje"] = $"Pago QR registrado con referencia {pago.Referencia}.";
+            return RedirectToAction(nameof(Comprobante), new { referencia = pago.Referencia });
         }
         catch (HttpRequestException ex) when (Expirada(ex)) { HttpContext.Session.Clear(); return RedirectToAction(nameof(Login)); }
         catch (Exception ex) { ViewBag.Error = true; ViewBag.Mensaje = ex.Message; }
@@ -343,6 +347,181 @@ public sealed class CuentaController(IEurekaBankService servicio) : Controller
         return View();
     }
 
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    public async Task<IActionResult> LeerQrImagen(IFormFile? imagen)
+    {
+        if (!ExigirSesion()) return RedirectToAction(nameof(Login));
+        try
+        {
+            if (imagen is null || imagen.Length == 0) throw new ArgumentException("Seleccione una imagen con el código QR.");
+            using var memoria = new MemoryStream();
+            await imagen.CopyToAsync(memoria);
+            var lectura = await servicio.LeerQrAsync(memoria.ToArray(), Token()!);
+            ViewBag.TokenLeido = lectura.TokenQr;
+            ViewBag.Mensaje = $"QR de {lectura.Establecimiento.Nombre} (RUC {lectura.Establecimiento.Ruc}) leído por el servidor. Ingresa el importe y confirma.";
+        }
+        catch (HttpRequestException ex) when (Expirada(ex)) { HttpContext.Session.Clear(); return RedirectToAction(nameof(Login)); }
+        catch (Exception ex) { ViewBag.Error = true; ViewBag.Mensaje = ex.Message; }
+        await CargarDatosQrAsync();
+        return View(nameof(PagosQr));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Comprobante(string referencia)
+    {
+        if (!ExigirSesion()) return RedirectToAction(nameof(Login));
+        try
+        {
+            ViewBag.Mensaje = TempData["Mensaje"] as string;
+            return View(await servicio.ObtenerComprobanteQrAsync(referencia ?? string.Empty, Token()!));
+        }
+        catch (HttpRequestException ex) when (Expirada(ex)) { HttpContext.Session.Clear(); return RedirectToAction(nameof(Login)); }
+        catch (HttpRequestException ex)
+        {
+            TempData["EsError"] = true;
+            TempData["Mensaje"] = ex.Message;
+            return RedirectToAction(nameof(PagosQr));
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Perfil()
+    {
+        if (!ExigirSesion()) return RedirectToAction(nameof(Login));
+        try
+        {
+            var perfil = await servicio.ObtenerPerfilAsync(Token()!);
+            HttpContext.Session.SetString("rol", perfil.Rol);
+            return View(perfil);
+        }
+        catch (HttpRequestException ex) when (Expirada(ex)) { HttpContext.Session.Clear(); return RedirectToAction(nameof(Login)); }
+        catch (HttpRequestException ex) { ViewBag.Error = true; ViewBag.Mensaje = ex.Message; return View((EurekaBank.Cliente.Modelos.PerfilDto?)null); }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> AdminQr()
+    {
+        if (!ExigirSesion()) return RedirectToAction(nameof(Login));
+        if (!EsAdmin()) return RedirectToAction(nameof(Index));
+        ViewBag.Mensaje ??= TempData["Mensaje"] as string;
+        ViewBag.Error ??= TempData["EsError"] as bool? ?? false;
+        try
+        {
+            ViewBag.Codigos = await servicio.ListarCodigosQrAsync(Token()!);
+            ViewBag.Establecimientos = await servicio.ListarEstablecimientosAsync(Token()!);
+        }
+        catch (HttpRequestException ex) when (Expirada(ex)) { HttpContext.Session.Clear(); return RedirectToAction(nameof(Login)); }
+        catch (HttpRequestException ex)
+        {
+            ViewBag.Error = true;
+            ViewBag.Mensaje = ex.Message;
+            ViewBag.Codigos ??= Array.Empty<EurekaBank.Cliente.Modelos.CodigoQrDto>();
+            ViewBag.Establecimientos ??= Array.Empty<EurekaBank.Cliente.Modelos.EstablecimientoDto>();
+        }
+        return View(nameof(AdminQr));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RegistrarComercio(string nombre, string ruc, string direccion, string? telefono, string? correo, string cuentaReceptora)
+    {
+        if (!ExigirSesion()) return RedirectToAction(nameof(Login));
+        try
+        {
+            var comercio = await servicio.RegistrarEstablecimientoAsync(new EurekaBank.Cliente.Modelos.RegistrarEstablecimientoRequest(
+                nombre?.Trim() ?? "", ruc?.Trim() ?? "", direccion?.Trim() ?? "", telefono?.Trim(), correo?.Trim(), cuentaReceptora?.Trim() ?? ""), Token()!);
+            TempData["Mensaje"] = $"Comercio {comercio.Nombre} registrado con su primer QR activo.";
+        }
+        catch (HttpRequestException ex) when (Expirada(ex)) { HttpContext.Session.Clear(); return RedirectToAction(nameof(Login)); }
+        catch (HttpRequestException ex) { TempData["EsError"] = true; TempData["Mensaje"] = ex.Message; }
+        return RedirectToAction(nameof(AdminQr));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EmitirQr(int idEstablecimiento)
+    {
+        if (!ExigirSesion()) return RedirectToAction(nameof(Login));
+        try
+        {
+            var qr = await servicio.EmitirCodigoQrAsync(idEstablecimiento, Token()!);
+            TempData["Mensaje"] = $"Nuevo QR emitido para {qr.Establecimiento}. El anterior quedó INACTIVO.";
+        }
+        catch (HttpRequestException ex) when (Expirada(ex)) { HttpContext.Session.Clear(); return RedirectToAction(nameof(Login)); }
+        catch (HttpRequestException ex) { TempData["EsError"] = true; TempData["Mensaje"] = ex.Message; }
+        return RedirectToAction(nameof(AdminQr));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CrearCobro(int idEstablecimiento, string importe)
+    {
+        if (!ExigirSesion()) return RedirectToAction(nameof(Login));
+        try
+        {
+            var val = decimal.Parse((importe ?? "0").Trim().Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture);
+            ViewBag.Cobro = await servicio.CrearSolicitudPagoAsync(idEstablecimiento, val, Token()!);
+            ViewBag.Mensaje = "Cobro generado: el cliente debe escanearlo antes de que venza.";
+        }
+        catch (HttpRequestException ex) when (Expirada(ex)) { HttpContext.Session.Clear(); return RedirectToAction(nameof(Login)); }
+        catch (Exception ex) when (ex is HttpRequestException or FormatException) { ViewBag.Error = true; ViewBag.Mensaje = ex.Message; }
+        return await AdminQr();
+    }
+
+    /// <summary>JSON para la página de pago: datos e importe fijo de un cobro QR.</summary>
+    [HttpGet]
+    public async Task<IActionResult> ResolverCobro(string token)
+    {
+        if (!ExigirSesion()) return Unauthorized();
+        if (!EurekaBank.Cliente.Modelos.SolicitudPagoDto.EsTokenSolicitud(token)) return NotFound();
+        try { return Json(await servicio.ResolverSolicitudPagoAsync(token, Token()!)); }
+        catch (HttpRequestException ex) when (Expirada(ex)) { return Unauthorized(); }
+        catch (HttpRequestException ex) { return NotFound(new { error = ex.Message }); }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Clientes(string? filtro, string? codigo)
+    {
+        if (!ExigirSesion()) return RedirectToAction(nameof(Login));
+        if (!EsAdmin()) return RedirectToAction(nameof(Index));
+        ViewBag.Mensaje ??= TempData["Mensaje"] as string;
+        ViewBag.Error ??= TempData["EsError"] as bool? ?? false;
+        ViewBag.Filtro = filtro;
+        try
+        {
+            ViewBag.Clientes = await servicio.ListarClientesAsync(filtro, Token()!);
+            if (!string.IsNullOrWhiteSpace(codigo)) ViewBag.Detalle = await servicio.ObtenerClienteAsync(codigo, Token()!);
+        }
+        catch (HttpRequestException ex) when (Expirada(ex)) { HttpContext.Session.Clear(); return RedirectToAction(nameof(Login)); }
+        catch (HttpRequestException ex)
+        {
+            ViewBag.Error = true;
+            ViewBag.Mensaje = ex.Message;
+            ViewBag.Clientes ??= Array.Empty<EurekaBank.Cliente.Modelos.ClienteResumenDto>();
+        }
+        return View(nameof(Clientes));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RegistrarCliente(EurekaBank.Cliente.Modelos.RegistrarClienteRequest solicitud)
+    {
+        if (!ExigirSesion()) return RedirectToAction(nameof(Login));
+        try
+        {
+            var r = await servicio.RegistrarClienteAsync(solicitud, Token()!);
+            TempData["Mensaje"] = $"Cliente {r.Codigo} ({r.NombreCompleto}) registrado con la cuenta {r.Cuenta} y el usuario {r.Usuario}.";
+            return RedirectToAction(nameof(Clientes), new { codigo = r.Codigo });
+        }
+        catch (HttpRequestException ex) when (Expirada(ex)) { HttpContext.Session.Clear(); return RedirectToAction(nameof(Login)); }
+        catch (HttpRequestException ex) { ViewBag.Error = true; ViewBag.Mensaje = ex.Message; ViewBag.Registro = solicitud; }
+        return await Clientes(null, null);
+    }
+
+    private bool EsAdmin() => HttpContext.Session.GetString("rol") == "ADMIN";
+
     private async Task CargarDatosQrAsync()
     {
         var token = Token()!;
@@ -370,6 +549,9 @@ public sealed class CuentaController(IEurekaBankService servicio) : Controller
         && HttpContext.Session.GetString("token") is not null;
     private async Task<bool> CargarCuentasAsync(CuentaViewModel modelo)
     {
+        // Cada página dibujada lleva una clave nueva: si se reutiliza la enviada (o llega vacía tras un depósito), la siguiente transferencia se rechaza.
+        modelo.ClaveOperacion = Guid.NewGuid();
+        ModelState.Remove(nameof(CuentaViewModel.ClaveOperacion));
         try { modelo.Cuentas = await servicio.ConsultarCuentasAsync(Token()!); }
         catch (HttpRequestException error)
         {

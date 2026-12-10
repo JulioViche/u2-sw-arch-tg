@@ -6,6 +6,7 @@ using ec.edu.monster.Controladores;
 using ec.edu.monster.Repositorios;
 using ec.edu.monster.Seguridad;
 using ec.edu.monster.Servicios;
+using Microsoft.EntityFrameworkCore;
 
 if (args.Length > 0 && args[0] == "--hash-password")
 {
@@ -20,6 +21,9 @@ builder.Services.AddSingleton(_ => ConexionDb.Instancia);
 builder.Services.AddSingleton<SesionesActivas>();
 builder.Services.AddTransient<EurekaBankRepository>();
 builder.Services.AddTransient<EurekaBankService>();
+builder.Services.AddDbContext<ec.edu.monster.Datos.EurekaBankContext>(o =>
+    o.UseSqlServer(ConexionDb.Instancia.CrearConexion().ConnectionString), ServiceLifetime.Transient);
+builder.Services.AddTransient<AdministracionService>();
 builder.Services.AddTransient<ControladorEurekaSoap>();
 builder.Services.AddServiceModelServices().AddServiceModelMetadata();
 builder.Services.AddSingleton<IServiceBehavior, UseRequestHeadersForMetadataAddressBehavior>();

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="MainTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <!-- Debe heredar de un tema AppCompat (el de MAUI); con Theme.Material la app se cierra al abrir. -->
+    <style name="MainTheme" parent="Maui.MainTheme.NoActionBar">
         <item name="android:colorAccent">#5C35B2</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowBackground">#F7F5FB</item>

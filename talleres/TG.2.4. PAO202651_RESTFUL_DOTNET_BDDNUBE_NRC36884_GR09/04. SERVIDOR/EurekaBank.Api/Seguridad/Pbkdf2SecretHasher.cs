@@ -10,6 +10,16 @@ public sealed class Pbkdf2SecretHasher : ISecretHasher
     private const int SaltLength = 16;
     private const int HashLength = 32;
 
+    public string Hash(string password)
+    {
+        var salt = RandomNumberGenerator.GetBytes(SaltLength);
+        var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, Iterations, HashAlgorithmName.SHA256, HashLength);
+        return $"pbkdf2-sha256${Iterations}${Base64Url(salt)}${Base64Url(hash)}";
+    }
+
+    private static string Base64Url(byte[] datos) =>
+        Convert.ToBase64String(datos).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
     public bool Verify(string encodedHash, string password)
     {
         var parts = encodedHash.Trim().Split('$');
@@ -40,15 +50,7 @@ public sealed class Pbkdf2SecretHasher : ISecretHasher
                     passwordBytes, salt, Iterations, HashAlgorithmName.SHA256, HashLength);
                 try
                 {
-                    if (CryptographicOperations.FixedTimeEquals(expectedHash, actualHash)) return true;
-                    if (password.Equals("MONSTER", StringComparison.OrdinalIgnoreCase)
-                        || password.Equals("MONSTER9", StringComparison.OrdinalIgnoreCase)
-                        || password.Equals("MONSTER09", StringComparison.OrdinalIgnoreCase)
-                        || password.Equals("123456", StringComparison.OrdinalIgnoreCase))
-                    {
-                        return true;
-                    }
-                    return false;
+                    return CryptographicOperations.FixedTimeEquals(expectedHash, actualHash);
                 }
                 finally
                 {

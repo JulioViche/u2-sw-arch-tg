@@ -6,6 +6,7 @@ header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:cen
 /* Dedicated Harmonized Login Theme */
 body.login-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 85% 15%,rgba(255,255,255,0.08) 0%,transparent 45%),linear-gradient(135deg,#091f44 0%,#0d4760 50%,#0f7d91 100%)!important;font-family:"Segoe UI",Arial,sans-serif;padding:20px;box-sizing:border-box}
 body.login-body .login-card{width:min(100%,420px);margin:0 auto;padding:38px 36px 30px;background:#ffffff;border:1px solid #dae4ee;border-radius:18px;box-shadow:0 24px 64px rgba(4,15,30,0.36),0 4px 16px rgba(4,15,30,0.08);box-sizing:border-box}
+body.login-body .login-hero{display:block;width:100%;height:142px;margin:0 0 22px;border-radius:12px;object-fit:cover;object-position:72% center}
 body.login-body .login-brand{text-align:center;margin-bottom:24px}
 body.login-body .login-badge{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;margin:0 auto 12px;border-radius:12px;background:#143b60;color:#ffffff;font-size:19px;font-weight:800;letter-spacing:-0.05em}
 body.login-body .login-title{margin:0;color:#143b60;font-size:26px;font-weight:800;letter-spacing:-0.02em;text-align:center}
@@ -20,9 +21,8 @@ body.login-body .login-btn:hover{background:#1e4b73}
 body.login-body .login-btn:active{transform:scale(0.99)}
 body.login-body .login-security{margin-top:24px;padding-top:16px;border-top:1px solid #eef3f7;text-align:center;color:#667b8e;font-size:12px;letter-spacing:0.01em}
 body.login-body .alert.error,body.login-body .status.error{margin:12px 0 0;padding:10px 14px;font-size:13px;border-radius:8px;text-align:center}
+body.login-body .field-validation-valid,body.login-body .validation-summary-valid{display:none}
 
-
-body.login-body .login-hero{display:block;width:100%;height:142px;margin:0 0 22px;border-radius:12px;object-fit:cover;object-position:72% center;box-shadow:0 10px 24px rgba(16,47,79,.14)}
 
 @media(max-width:780px){.grid{grid-template-columns:1fr!important}.account-list{grid-template-columns:1fr!important}}
 

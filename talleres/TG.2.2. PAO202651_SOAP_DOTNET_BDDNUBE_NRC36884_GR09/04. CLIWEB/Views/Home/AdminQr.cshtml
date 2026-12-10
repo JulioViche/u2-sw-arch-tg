@@ -1,0 +1,146 @@
+@{
+    ViewData["Title"] = "Comercios y QR · EurekaBank";
+    var codigos = ViewBag.Codigos as IReadOnlyList<CodigoQrEmitido> ?? Array.Empty<CodigoQrEmitido>();
+    var comercios = ViewBag.Establecimientos as IReadOnlyList<Establecimiento> ?? Array.Empty<Establecimiento>();
+    var cobro = ViewBag.Cobro as SolicitudPago;
+    var iconos = Url.Content("~/img/iconos.svg");
+}
+<div class="app-shell">
+    <partial name="_NavMashup" />
+
+    <main class="app-main" id="contenido" tabindex="-1">
+        <header class="page-heading">
+            <h1>Comercios y códigos QR</h1>
+            <p>Administración: registra comercios afiliados y emite sus códigos QR de cobro.</p>
+        </header>
+
+        <partial name="_Alertas" />
+
+        <div class="content-grid">
+            <section class="card" aria-labelledby="tituloRegistro">
+                <span class="icon-tile qr-method-icon" aria-hidden="true"><svg class="icon"><use href="@iconos#perfil" /></svg></span>
+                <h2 id="tituloRegistro">Registrar comercio</h2>
+                <form asp-action="RegistrarComercio" method="post">
+                    @Html.AntiForgeryToken()
+                    <label for="nombre">Nombre comercial</label>
+                    <input id="nombre" name="nombre" maxlength="120" required />
+                    <label for="ruc">RUC (13 dígitos)</label>
+                    <input id="ruc" name="ruc" inputmode="numeric" pattern="\d{13}" maxlength="13" required title="El RUC debe tener 13 dígitos" />
+                    <label for="direccion">Dirección</label>
+                    <input id="direccion" name="direccion" maxlength="200" required />
+                    <div class="form-grid">
+                        <div>
+                            <label for="telefono">Teléfono</label>
+                            <input id="telefono" name="telefono" maxlength="20" inputmode="tel" />
+                        </div>
+                        <div>
+                            <label for="correo">Correo</label>
+                            <input id="correo" name="correo" type="email" maxlength="120" />
+                        </div>
+                    </div>
+                    <label for="cuentaReceptora">Cuenta receptora (activa)</label>
+                    <input id="cuentaReceptora" name="cuentaReceptora" inputmode="numeric" pattern="\d{8}" maxlength="8" required title="La cuenta tiene 8 dígitos" />
+                    <div class="form-actions">
+                        <button type="submit">Registrar comercio</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="card" aria-labelledby="tituloEmitir">
+                <span class="icon-tile qr-method-icon" aria-hidden="true"><svg class="icon"><use href="@iconos#qr" /></svg></span>
+                <h2 id="tituloEmitir">Emitir nuevo QR</h2>
+                <p class="muted">Cada comercio tiene un solo QR activo: el nuevo reemplaza al anterior.</p>
+                @if (comercios.Count == 0)
+                {
+                    <p class="empty-state">No hay comercios activos.</p>
+                }
+                else
+                {
+                    @foreach (var comercio in comercios)
+                    {
+                        <article class="qr-item">
+                            @if (!string.IsNullOrEmpty(comercio.TokenQr))
+                            {
+                                <img src="@Url.Action("QrImagen", new { tokenQr = comercio.TokenQr })" alt="Código QR activo de @comercio.Nombre" width="108" height="108" />
+                            }
+                            <div>
+                                <h3>@comercio.Nombre</h3>
+                                <p class="muted">RUC: @comercio.Ruc · Cuenta @comercio.CuentaReceptora</p>
+                                <span class="qr-token">@(string.IsNullOrEmpty(comercio.TokenQr) ? "Sin QR activo" : comercio.TokenQr)</span>
+                                <form asp-action="EmitirQr" method="post" class="form-actions" style="margin-top: 10px;">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="idEstablecimiento" value="@comercio.IdEstablecimiento" />
+                                    <button type="submit" class="btn-secondary">Emitir nuevo QR</button>
+                                </form>
+                            </div>
+                        </article>
+                    }
+                }
+            </section>
+        </div>
+
+        <section class="card" aria-labelledby="tituloCobro">
+            <h2 id="tituloCobro">Generar cobro con importe</h2>
+            <p class="muted">QR de un solo uso: el importe lo fija el banco, vence en 10 minutos y no puede pagarse dos veces.</p>
+            <form asp-action="CrearCobro" method="post" class="form-grid">
+                @Html.AntiForgeryToken()
+                <div>
+                    <label for="cobroComercio">Comercio</label>
+                    <select id="cobroComercio" name="idEstablecimiento" required>
+                        @foreach (var comercio in comercios)
+                        {
+                            <option value="@comercio.IdEstablecimiento">@comercio.Nombre</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label for="cobroImporte">Importe</label>
+                    <input id="cobroImporte" name="importe" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="25.00" />
+                </div>
+                <div class="form-actions"><button type="submit">Generar QR de cobro</button></div>
+            </form>
+            @if (cobro is not null)
+            {
+                <article class="qr-item">
+                    <img src="data:image/png;base64,@cobro.QrBase64" alt="QR de cobro de @cobro.Importe.ToString("N2") @cobro.Moneda para @cobro.Establecimiento" width="180" height="180" />
+                    <div>
+                        <h3>@cobro.Establecimiento · @cobro.Importe.ToString("N2") @cobro.Moneda</h3>
+                        <p class="muted">Vence: @cobro.Expira.Replace('T', ' ') (hora del servidor de base de datos)</p>
+                        <span class="qr-token">@cobro.Contenido</span>
+                    </div>
+                </article>
+            }
+        </section>
+
+        <section class="card" aria-labelledby="tituloCodigos">
+            <h2 id="tituloCodigos">Códigos QR emitidos</h2>
+            @if (codigos.Count == 0)
+            {
+                <p class="muted">Aún no hay códigos QR emitidos.</p>
+            }
+            else
+            {
+                <div class="table-scroll" tabindex="0" role="region" aria-labelledby="tituloCodigos">
+                    <table>
+                        <thead>
+                            <tr><th>QR</th><th>Id</th><th>Comercio</th><th>Token</th><th>Estado</th><th>Creación</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var qr in codigos)
+                            {
+                                <tr>
+                                    <td><img src="@Url.Action("QrImagen", new { tokenQr = qr.TokenQr })" alt="QR @qr.IdQr" width="56" height="56" loading="lazy" /></td>
+                                    <td>@qr.IdQr</td>
+                                    <td>@qr.Establecimiento</td>
+                                    <td><span class="qr-token">@qr.TokenQr</span></td>
+                                    <td><span class="badge @(qr.Estado == "ACTIVO" ? "badge-ok" : "badge-warn")">@qr.Estado</span></td>
+                                    <td>@qr.Creacion.Replace('T', ' ')</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </main>
+</div>

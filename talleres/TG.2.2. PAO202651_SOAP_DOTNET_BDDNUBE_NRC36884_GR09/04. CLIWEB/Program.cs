@@ -12,6 +12,8 @@ builder.Services.AddSession(options =>
 });
 
 var app = builder.Build();
+// Ruta legible: http://localhost:<puerto>/eurekabank-soap-dotnet/
+app.UsePathBase("/eurekabank-soap-dotnet");
 app.UseStaticFiles();
 app.UseRouting();
 app.UseSession();

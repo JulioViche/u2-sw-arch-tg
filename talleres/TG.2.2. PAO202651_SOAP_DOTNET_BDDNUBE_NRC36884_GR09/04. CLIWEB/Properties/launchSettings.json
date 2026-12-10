@@ -6,7 +6,8 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
-      "applicationUrl": "https://localhost:56771;http://localhost:56772"
+      "applicationUrl": "http://localhost:5082",
+      "launchUrl": "eurekabank-soap-dotnet"
     }
   }
 }

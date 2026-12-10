@@ -62,4 +62,37 @@ public sealed class EurekaBankService(IEurekaBankApiClient apiClient) : IEurekaB
 
     public Task<bool> AnularPagoQrAsync(string referencia, string token, CancellationToken cancellationToken = default) =>
         apiClient.AnularPagoQrAsync(referencia, token, cancellationToken);
+
+    public Task<PerfilDto> ObtenerPerfilAsync(string token, CancellationToken cancellationToken = default) =>
+        apiClient.ObtenerPerfilAsync(token, cancellationToken);
+
+    public Task<EstablecimientoDto> RegistrarEstablecimientoAsync(RegistrarEstablecimientoRequest request, string token, CancellationToken cancellationToken = default) =>
+        apiClient.RegistrarEstablecimientoAsync(request, token, cancellationToken);
+
+    public Task<IReadOnlyList<CodigoQrDto>> ListarCodigosQrAsync(string token, CancellationToken cancellationToken = default) =>
+        apiClient.ListarCodigosQrAsync(token, cancellationToken);
+
+    public Task<CodigoQrDto> EmitirCodigoQrAsync(int idEstablecimiento, string token, CancellationToken cancellationToken = default) =>
+        apiClient.EmitirCodigoQrAsync(idEstablecimiento, token, cancellationToken);
+
+    public Task<IReadOnlyList<ClienteResumenDto>> ListarClientesAsync(string? filtro, string token, CancellationToken cancellationToken = default) =>
+        apiClient.ListarClientesAsync(filtro, token, cancellationToken);
+
+    public Task<ClienteDetalleDto> ObtenerClienteAsync(string codigo, string token, CancellationToken cancellationToken = default) =>
+        apiClient.ObtenerClienteAsync(codigo, token, cancellationToken);
+
+    public Task<ClienteRegistradoDto> RegistrarClienteAsync(RegistrarClienteRequest solicitud, string token, CancellationToken cancellationToken = default) =>
+        apiClient.RegistrarClienteAsync(solicitud, token, cancellationToken);
+
+    public Task<SolicitudPagoDto> CrearSolicitudPagoAsync(int idEstablecimiento, decimal importe, string token, CancellationToken cancellationToken = default) =>
+        apiClient.CrearSolicitudPagoAsync(idEstablecimiento, importe, token, cancellationToken);
+
+    public Task<SolicitudPagoDto> ResolverSolicitudPagoAsync(string tokenSolicitud, string token, CancellationToken cancellationToken = default) =>
+        apiClient.ResolverSolicitudPagoAsync(tokenSolicitud, token, cancellationToken);
+
+    public Task<LecturaQrDto> LeerQrAsync(byte[] imagen, string token, CancellationToken cancellationToken = default) =>
+        apiClient.LeerQrAsync(imagen, token, cancellationToken);
+
+    public Task<ComprobanteQrDto> ObtenerComprobanteQrAsync(string referencia, string token, CancellationToken cancellationToken = default) =>
+        apiClient.ObtenerComprobanteQrAsync(referencia, token, cancellationToken);
 }

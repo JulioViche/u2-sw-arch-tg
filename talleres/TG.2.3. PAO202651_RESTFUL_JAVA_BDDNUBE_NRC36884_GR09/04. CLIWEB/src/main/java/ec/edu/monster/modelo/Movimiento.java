@@ -10,6 +10,7 @@ public class Movimiento {
     private String tipo;
     private String accion;
     private BigDecimal importe;
+    private String cuentaReferencia;
 
     public Movimiento() { }
     public int getNumero() { return numero; }
@@ -24,4 +25,6 @@ public class Movimiento {
     public void setAccion(String accion) { this.accion = accion; }
     public BigDecimal getImporte() { return importe; }
     public void setImporte(BigDecimal importe) { this.importe = importe; }
+    public String getCuentaReferencia() { return cuentaReferencia; }
+    public void setCuentaReferencia(String cuentaReferencia) { this.cuentaReferencia = cuentaReferencia; }
 }

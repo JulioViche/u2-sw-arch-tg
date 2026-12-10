@@ -69,34 +69,4 @@ public final class EurekaService {
     public int regRetiro(String token, String cuenta, BigDecimal importe) throws java.io.IOException {
         return seguras.regRetiro(token, cuenta, importe);
     }
-
-    public ec.edu.monster.modelo.TasaCambio convertirMoneda(String token, String origen, String destino, BigDecimal monto)
-            throws java.io.IOException {
-        return seguras.convertirMoneda(token, origen, destino, monto);
-    }
-
-    public List<ec.edu.monster.modelo.Agencia> listarAgencias(String token) throws java.io.IOException {
-        return seguras.listarAgencias(token);
-    }
-
-    public List<ec.edu.monster.modelo.Establecimiento> listarEstablecimientos(String token) throws java.io.IOException {
-        return seguras.listarEstablecimientos(token);
-    }
-
-    public String generarQrBase64(String token, String tokenQr) throws java.io.IOException {
-        return seguras.generarQrBase64(token, tokenQr);
-    }
-
-    public ec.edu.monster.modelo.PagoQr pagarConQr(String token, String cuentaOrigen, String tokenQr,
-                                                  BigDecimal importe, String claveIdempotencia) throws java.io.IOException {
-        return seguras.pagarConQr(token, cuentaOrigen, tokenQr, importe, claveIdempotencia);
-    }
-
-    public List<ec.edu.monster.modelo.PagoQr> listarPagosQr(String token) throws java.io.IOException {
-        return seguras.listarPagosQr(token);
-    }
-
-    public boolean anularPagoQr(String token, String referencia) throws java.io.IOException {
-        return seguras.anularPagoQr(token, referencia);
-    }
 }

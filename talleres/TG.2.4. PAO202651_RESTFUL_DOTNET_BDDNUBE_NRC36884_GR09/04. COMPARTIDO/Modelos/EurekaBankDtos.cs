@@ -28,8 +28,11 @@ public sealed record MovimientoDto(
     DateTimeOffset Fecha,
     string Tipo,
     string Accion,
-    decimal Importe)
+    decimal Importe,
+    string? CuentaReferencia = null)
 {
+    // Cuenta del otro lado de una transferencia; "—" en otros movimientos.
+    public string CuentaRelacionada => string.IsNullOrWhiteSpace(CuentaReferencia) ? "—" : CuentaReferencia;
     public bool EsIngreso => Accion.Contains("INGRESO", StringComparison.OrdinalIgnoreCase)
         || Accion.Contains("CREDITO", StringComparison.OrdinalIgnoreCase)
         || Accion.Contains("ABONO", StringComparison.OrdinalIgnoreCase)
@@ -81,3 +84,73 @@ public sealed record PagoQrDto(
     string Moneda,
     string Estado,
     string Fecha);
+
+public sealed record PerfilDto(
+    string CodigoCliente,
+    string Usuario,
+    string Nombre,
+    string Identificacion,
+    string Ciudad,
+    string Direccion,
+    string Telefono,
+    string Correo,
+    string Rol)
+{
+    public bool EsAdmin => Rol == "ADMIN";
+}
+
+public sealed record RegistrarEstablecimientoRequest(
+    string Nombre,
+    string Ruc,
+    string Direccion,
+    string? Telefono,
+    string? Correo,
+    string CuentaReceptora);
+
+public sealed record CodigoQrDto(
+    int IdQr,
+    int IdEstablecimiento,
+    string Establecimiento,
+    string TokenQr,
+    string Estado,
+    string Creacion,
+    string Expiracion);
+
+public sealed record LecturaQrDto(string TokenQr, EstablecimientoDto Establecimiento);
+
+public sealed record ComprobanteQrDto(
+    string Referencia,
+    string Fecha,
+    string Establecimiento,
+    string Ruc,
+    string CuentaOrigen,
+    string CuentaDestino,
+    decimal Importe,
+    string Moneda,
+    string Estado);
+
+public sealed record ClienteResumenDto(
+    string Codigo, string NombreCompleto, string Dni, string Ciudad, string Telefono, string Correo, string Usuario, int Cuentas);
+
+public sealed record ClienteDetalleDto(
+    string Codigo, string Paterno, string Materno, string Nombre, string Dni, string Ciudad, string Direccion,
+    string Telefono, string Correo, string Usuario, string Rol, IReadOnlyList<CuentaDto> Cuentas);
+
+public sealed record RegistrarClienteRequest(
+    string Paterno, string Materno, string Nombre, string Dni, string Ciudad, string Direccion,
+    string? Telefono, string? Correo, string Usuario, string Contrasena, string Moneda);
+
+public sealed record ClienteRegistradoDto(string Codigo, string NombreCompleto, string Cuenta, string Moneda, string Usuario);
+
+/// <summary>Cobro QR con importe fijado por el servidor; Contenido es el texto del QR.</summary>
+public sealed record SolicitudPagoDto(
+    string Token, string Contenido, int IdEstablecimiento, string Establecimiento, string Ruc, decimal Importe,
+    string Moneda, string Expira, bool Pagada, bool Vigente, string? QrBase64)
+{
+    public static bool EsTokenSolicitud(string? texto)
+    {
+        var t = (texto ?? "").Trim();
+        if (t.StartsWith("EUREKABANK|PAY|", StringComparison.Ordinal)) t = t["EUREKABANK|PAY|".Length..];
+        return t.Length == 64 && t.All(Uri.IsHexDigit);
+    }
+}

@@ -92,12 +92,6 @@
                         </StackPanel>
                     </DockPanel>
 
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-                        <Button Content="Conversión monetaria" Click="Conversion_Click" Style="{StaticResource Secundario}" Padding="14,7" Margin="0,0,8,0" />
-                        <Button Content="Pagos con QR" Click="PagosQr_Click" Style="{StaticResource Secundario}" Padding="14,7" Margin="0,0,8,0" />
-                        <Button Content="Agencias y rutas" Click="Agencias_Click" Style="{StaticResource Secundario}" Padding="14,7" />
-                    </StackPanel>
-
                     <!-- Tarjetas de Cuentas Interactivas (Selección de cuenta) -->
                     <ListBox x:Name="ListaTarjetasCuentas"
                              SelectionChanged="ListaTarjetasCuentas_SelectionChanged"
@@ -292,8 +286,8 @@
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
-                                    <TextBlock Text="Cuenta de destino · misma moneda" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4" />
-                                    <ComboBox x:Name="CuentaDestinoBox" DisplayMemberPath="Etiqueta" SelectedValuePath="Numero" Margin="0,0,0,6" SelectionChanged="CuentaDestinoBox_SelectionChanged" />
+                                    <TextBlock Text="Cuenta de destino · 8 dígitos, misma moneda" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4" />
+                                    <ComboBox x:Name="CuentaDestinoBox" IsEditable="True" IsTextSearchEnabled="False" Margin="0,0,0,6" SelectionChanged="CuentaDestinoBox_SelectionChanged" TextBoxBase.TextChanged="CuentaDestinoBox_TextChanged" ToolTip="Escriba el número de cuenta (8 dígitos) o elija una de sus cuentas" />
                                     <TextBlock x:Name="ResumenTransferencia" Text="Elige una cuenta de destino para continuar." Foreground="{StaticResource Muted}" FontSize="11" Margin="0,0,0,8" TextWrapping="Wrap" />
                                     <TextBlock Text="Importe en la moneda de la cuenta" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4" />
                                     <TextBox x:Name="ImporteTransferenciaBox" Margin="0,0,0,12" />
@@ -318,6 +312,7 @@
                                         <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="*" />
                                         <DataGridTextColumn Header="Acción" Binding="{Binding Accion}" Width="130" />
                                         <DataGridTextColumn Header="Importe" Binding="{Binding Importe, StringFormat=N2}" Width="140" />
+                                        <DataGridTextColumn Header="Cuenta relacionada" Binding="{Binding CuentaRelacionada}" Width="150" />
                                     </DataGrid.Columns>
                                 </DataGrid>
                             </StackPanel>

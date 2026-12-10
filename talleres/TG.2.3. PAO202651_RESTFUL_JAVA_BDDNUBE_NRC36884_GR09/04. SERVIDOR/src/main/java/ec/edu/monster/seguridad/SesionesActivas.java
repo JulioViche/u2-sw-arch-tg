@@ -15,11 +15,13 @@ public final class SesionesActivas {
     private SesionesActivas() { }
     public static SesionesActivas getInstancia() { return INSTANCIA; }
 
-    public String crear(String usuario, String codigoCliente) {
+    public String crear(String usuario, String codigoCliente) { return crear(usuario, codigoCliente, "CLIENTE"); }
+
+    public String crear(String usuario, String codigoCliente, String rol) {
         byte[] bytes = new byte[32];
         ALEATORIO.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        sesiones.put(token, new Sesion(usuario, codigoCliente, Instant.now().plusSeconds(DURACION_SEGUNDOS)));
+        sesiones.put(token, new Sesion(usuario, codigoCliente, rol, Instant.now().plusSeconds(DURACION_SEGUNDOS)));
         return token;
     }
 
@@ -38,5 +40,7 @@ public final class SesionesActivas {
         if (token != null) sesiones.remove(token);
     }
 
-    public record Sesion(String usuario, String codigoCliente, Instant expira) { }
+    public record Sesion(String usuario, String codigoCliente, String rol, Instant expira) {
+        public boolean esAdmin() { return "ADMIN".equalsIgnoreCase(rol); }
+    }
 }

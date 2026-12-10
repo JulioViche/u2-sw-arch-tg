@@ -7,14 +7,21 @@
     bool Es(params string[] acciones) => acciones.Contains(accion);
 
     var inicio = Es("Index", "Movimientos", "Depositar", "Retirar", "Transferir");
-    var pagosQr = Es("PagosQr", "AnularPagoQr", "QrImagen");
+    var pagosQr = Es("PagosQr", "AnularPagoQr", "QrImagen", "LeerQrImagen", "Comprobante");
     var conversion = Es("Conversion");
     var agencias = Es("Agencias");
+    var perfil = Es("Perfil");
+    var adminQr = Es("AdminQr", "RegistrarComercio", "EmitirQr", "CrearCobro");
+    var clientes = Es("Clientes", "RegistrarCliente");
+    var esAdmin = Context.Session.GetString("rol") == "ADMIN";
 
     var seccion = inicio ? "Inicio"
         : pagosQr ? "Pagos QR"
         : conversion ? "Conversión monetaria"
         : agencias ? "Agencias y rutas"
+        : perfil ? "Mi perfil"
+        : adminQr ? "Administración QR"
+        : clientes ? "Clientes"
         : "EurekaBank";
 
     string Actual(bool activo) => activo ? "page" : "false";
@@ -54,6 +61,10 @@
                 <svg class="icon" aria-hidden="true"><use href="@iconos#movimientos" /></svg>
                 Movimientos
             </a>
+            <a asp-controller="Cuenta" asp-action="Perfil" aria-current="@Actual(perfil)">
+                <svg class="icon" aria-hidden="true"><use href="@iconos#perfil" /></svg>
+                Mi perfil
+            </a>
         </div>
         <div class="nav-group">
             <p class="nav-label">Servicios</p>
@@ -70,6 +81,20 @@
                 Agencias y rutas
             </a>
         </div>
+        @if (esAdmin)
+        {
+            <div class="nav-group">
+                <p class="nav-label">Administración</p>
+                <a asp-controller="Cuenta" asp-action="AdminQr" aria-current="@Actual(adminQr)">
+                    <svg class="icon" aria-hidden="true"><use href="@iconos#qr" /></svg>
+                    Comercios y QR
+                </a>
+                <a asp-controller="Cuenta" asp-action="Clientes" aria-current="@Actual(clientes)">
+                    <svg class="icon" aria-hidden="true"><use href="@iconos#perfil" /></svg>
+                    Clientes
+                </a>
+            </div>
+        }
         <form class="logout-form" asp-controller="Cuenta" asp-action="Logout" method="post">
             @Html.AntiForgeryToken()
             <button class="logout-link" type="submit">

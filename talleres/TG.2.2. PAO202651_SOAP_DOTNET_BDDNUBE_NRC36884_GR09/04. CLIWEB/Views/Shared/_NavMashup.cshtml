@@ -1,0 +1,105 @@
+@{
+    var accion = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
+    var usuario = Context.Session.GetString("eureka.usuario") ?? "Cliente";
+    var inicial = usuario.Length > 0 ? usuario[..1].ToUpperInvariant() : "?";
+    var iconos = Url.Content("~/img/iconos.svg");
+
+    bool Es(params string[] acciones) => acciones.Contains(accion);
+
+    var inicio = Es("Index", "Movimientos", "Deposito", "Retiro", "Transferencia");
+    var pagosQr = Es("PagosQr", "AnularPagoQr", "QrImagen", "LeerQrImagen", "Comprobante");
+    var conversion = Es("Conversion");
+    var agencias = Es("Agencias");
+    var perfil = Es("Perfil");
+    var adminQr = Es("AdminQr", "RegistrarComercio", "EmitirQr", "CrearCobro");
+    var clientes = Es("Clientes", "RegistrarCliente");
+    var esAdmin = Context.Session.GetString("eureka.rol") == "ADMIN";
+
+    var seccion = inicio ? "Inicio"
+        : pagosQr ? "Pagos QR"
+        : conversion ? "Conversión monetaria"
+        : agencias ? "Agencias y rutas"
+        : perfil ? "Mi perfil"
+        : adminQr ? "Administración QR"
+        : clientes ? "Clientes"
+        : "EurekaBank";
+
+    string Actual(bool activo) => activo ? "page" : "false";
+}
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+<header class="topbar">
+    <a class="brand brand-mobile" asp-controller="Home" asp-action="Index">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="@iconos#marca" /></svg></span>
+        EurekaBank
+    </a>
+    <div class="breadcrumb"><span>Banca digital</span><span aria-hidden="true">/</span><strong>@seccion</strong></div>
+    <div class="topbar-actions">
+        <a class="user-link" asp-controller="Home" asp-action="Index" aria-label="Ir al inicio" aria-current="@Actual(inicio)">
+            <span class="avatar" aria-hidden="true">@inicial</span>
+            <span class="user-name">@usuario</span>
+        </a>
+        <button class="menu-toggle icon-button" type="button" aria-expanded="false" aria-controls="navegacion" aria-label="Abrir menú" hidden>
+            <svg class="icon" aria-hidden="true"><use href="@iconos#menu" /></svg>
+            <svg class="icon" aria-hidden="true"><use href="@iconos#cerrar" /></svg>
+        </button>
+    </div>
+</header>
+
+<aside class="sidebar" id="navegacion">
+    <a class="brand brand-desktop" asp-controller="Home" asp-action="Index">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="@iconos#marca" /></svg></span>
+        EurekaBank
+    </a>
+    <nav class="main-nav" aria-label="Navegación principal">
+        <div class="nav-group">
+            <p class="nav-label">Cuenta</p>
+            <a asp-controller="Home" asp-action="Index" aria-current="@Actual(inicio)">
+                <svg class="icon" aria-hidden="true"><use href="@iconos#inicio" /></svg>
+                Inicio
+            </a>
+            <a asp-controller="Home" asp-action="Index" asp-fragment="movimientos" aria-current="@Actual(inicio)">
+                <svg class="icon" aria-hidden="true"><use href="@iconos#movimientos" /></svg>
+                Movimientos
+            </a>
+            <a asp-controller="Home" asp-action="Perfil" aria-current="@Actual(perfil)">
+                <svg class="icon" aria-hidden="true"><use href="@iconos#perfil" /></svg>
+                Mi perfil
+            </a>
+        </div>
+        <div class="nav-group">
+            <p class="nav-label">Servicios</p>
+            <a asp-controller="Home" asp-action="PagosQr" aria-current="@Actual(pagosQr)">
+                <svg class="icon" aria-hidden="true"><use href="@iconos#qr" /></svg>
+                Pagos QR
+            </a>
+            <a asp-controller="Home" asp-action="Conversion" aria-current="@Actual(conversion)">
+                <svg class="icon" aria-hidden="true"><use href="@iconos#conversion" /></svg>
+                Conversión monetaria
+            </a>
+            <a asp-controller="Home" asp-action="Agencias" aria-current="@Actual(agencias)">
+                <svg class="icon" aria-hidden="true"><use href="@iconos#agencias" /></svg>
+                Agencias y rutas
+            </a>
+        </div>
+        @if (esAdmin)
+        {
+            <div class="nav-group">
+                <p class="nav-label">Administración</p>
+                <a asp-controller="Home" asp-action="AdminQr" aria-current="@Actual(adminQr)">
+                    <svg class="icon" aria-hidden="true"><use href="@iconos#qr" /></svg>
+                    Comercios y QR
+                </a>
+                <a asp-controller="Home" asp-action="Clientes" aria-current="@Actual(clientes)">
+                    <svg class="icon" aria-hidden="true"><use href="@iconos#perfil" /></svg>
+                    Clientes
+                </a>
+            </div>
+        }
+        <form class="logout-form" asp-controller="Home" asp-action="Logout" method="post">
+            @Html.AntiForgeryToken()
+            <button class="logout-link" type="submit">
+                <svg class="icon" aria-hidden="true"><use href="@iconos#salir" /></svg> Cerrar sesión
+            </button>
+        </form>
+    </nav>
+</aside>

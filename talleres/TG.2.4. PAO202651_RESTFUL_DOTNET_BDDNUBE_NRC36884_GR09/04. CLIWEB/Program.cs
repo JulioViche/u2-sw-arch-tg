@@ -19,6 +19,8 @@ builder.Services.AddSingleton<IEurekaBankApiClient, EurekaBankApiClient>();
 builder.Services.AddScoped<IEurekaBankService, EurekaBankService>();
 
 var app = builder.Build();
+// Ruta legible: http://localhost:<puerto>/eurekabank-rest-dotnet/
+app.UsePathBase("/eurekabank-rest-dotnet");
 app.UseStaticFiles();
 app.UseRouting();
 app.UseSession();

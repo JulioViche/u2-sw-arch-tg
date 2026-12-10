@@ -5,53 +5,59 @@ using ec.edu.monster.Servicios;
 
 using var servicio = new EurekaSoapClient();
 var controlador = new EurekaBankController(servicio);
-Console.WriteLine("EurekaBank | Cliente de consola");
+// Paleta EurekaBank (morado), igual que los demás clientes de consola.
+const string Morado = "\u001b[1;95m", MoradoClaro = "\u001b[95m", Verde = "\u001b[32m", Rojo = "\u001b[31m", Tenue = "\u001b[2m", Reset = "\u001b[0m";
+try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch { }
+ColoresConsola.Activar();
+Console.WriteLine($"{Morado}  ╭────────────────────────────────────────────────╮{Reset}");
+Console.WriteLine($"{Morado}  │  EUREKABANK  ·  Banca digital                  │{Reset}");
+Console.WriteLine($"{Morado}  ╰────────────────────────────────────────────────╯{Reset}");
 
 while (true)
 {
     if (!controlador.SesionActiva)
     {
-        Console.Write("Usuario (vacío para salir): ");
+        Console.Write($"{MoradoClaro}Usuario (vacío para salir):{Reset} ");
         var usuario = Console.ReadLine();
         if (string.IsNullOrWhiteSpace(usuario)) break;
-        Console.Write("Contraseña: ");
+        Console.Write($"{MoradoClaro}Contraseña:{Reset} ");
         var contrasena = LeerContrasena();
         try
         {
             if (!await controlador.IniciarSesionAsync(usuario, contrasena))
             {
-                Console.WriteLine("Credenciales inválidas.");
+                Console.WriteLine($"{Rojo}Credenciales inválidas.{Reset}");
                 continue;
             }
-            Console.WriteLine("Sesión iniciada con éxito.");
+            Console.WriteLine($"{Verde}Sesión iniciada con éxito.{Reset}");
         }
         catch (Exception error)
         {
-            Console.WriteLine($"No se pudo iniciar sesión: {error.Message}");
+            Console.WriteLine($"{Rojo}No se pudo iniciar sesión: {error.Message}{Reset}");
             continue;
         }
     }
 
     if (controlador.Cuentas.Count == 0)
     {
-        Console.WriteLine("No hay cuentas activas asignadas.");
+        Console.WriteLine($"{Rojo}No hay cuentas activas asignadas.{Reset}");
         await controlador.CerrarSesionAsync();
         continue;
     }
 
-    Console.WriteLine("\n==================================================");
-    Console.WriteLine("  EUREKABANK  /  SELECCIÓN DE CUENTA PARA OPERAR");
-    Console.WriteLine("==================================================");
+    Console.WriteLine($"\n{Morado}  =================================================={Reset}");
+    Console.WriteLine($"{Morado}    EUREKABANK  /  SELECCIÓN DE CUENTA PARA OPERAR{Reset}");
+    Console.WriteLine($"{Morado}  =================================================={Reset}");
     for (var i = 0; i < controlador.Cuentas.Count; i++)
     {
         var c = controlador.Cuentas[i];
-        Console.WriteLine($"  [{i + 1}] {c.Etiqueta}");
+        Console.WriteLine($"  {MoradoClaro}[{i + 1}]{Reset} {c.Etiqueta}");
     }
-    Console.WriteLine("──────────────────────────────────────────────────");
-    Console.WriteLine($"  [1-{controlador.Cuentas.Count}] Seleccionar cuenta activa");
-    Console.WriteLine("  [C]   Cerrar sesión");
-    Console.WriteLine("  [0]   Salir");
-    Console.Write("Opción: ");
+    Console.WriteLine($"{Tenue}  ──────────────────────────────────────────────────{Reset}");
+    Console.WriteLine($"  {MoradoClaro}[1-{controlador.Cuentas.Count}]{Reset} Seleccionar cuenta activa");
+    Console.WriteLine($"  {MoradoClaro}[C]{Reset}   Cerrar sesión");
+    Console.WriteLine($"  {MoradoClaro}[0]{Reset}   Salir");
+    Console.Write($"{Morado}Opción:{Reset} ");
 
     var entrada = Console.ReadLine()?.Trim();
     if (string.IsNullOrEmpty(entrada) || entrada == "0")
@@ -62,13 +68,13 @@ while (true)
     if (entrada.Equals("c", StringComparison.OrdinalIgnoreCase))
     {
         await controlador.CerrarSesionAsync();
-        Console.WriteLine("Sesión cerrada.");
+        Console.WriteLine($"{Verde}Sesión cerrada.{Reset}");
         continue;
     }
 
     if (!int.TryParse(entrada, out var indice) || indice < 1 || indice > controlador.Cuentas.Count)
     {
-        Console.WriteLine("Opción no válida.");
+        Console.WriteLine($"{Rojo}Opción no válida.{Reset}");
         continue;
     }
 
@@ -80,24 +86,21 @@ while (true)
         var cuentaActiva = controlador.Cuentas.FirstOrDefault(c => c.Numero == numeroCuentaActiva);
         if (cuentaActiva is null)
         {
-            Console.WriteLine("La cuenta seleccionada ya no se encuentra disponible.");
+            Console.WriteLine($"{Rojo}La cuenta seleccionada ya no se encuentra disponible.{Reset}");
             break;
         }
 
-        Console.WriteLine("\n==================================================");
-        Console.WriteLine($"  CUENTA ACTIVA: {cuentaActiva.Numero} ({cuentaActiva.NombreMoneda} - Saldo: {cuentaActiva.Simbolo} {cuentaActiva.SaldoFormateado})");
-        Console.WriteLine("==================================================");
-        Console.WriteLine("  1. Consultar movimientos");
-        Console.WriteLine("  2. Registrar depósito");
-        Console.WriteLine("  3. Registrar retiro");
-        Console.WriteLine("  4. Transferir entre cuentas");
-        Console.WriteLine("  5. Cambiar cuenta");
-        Console.WriteLine("  6. Conversión monetaria (Frankfurter API)");
-        Console.WriteLine("  7. Pagos con código QR");
-        Console.WriteLine("  8. Localizador de agencias");
-        Console.WriteLine("  9. Cerrar sesión");
-        Console.WriteLine("  0. Salir");
-        Console.Write("Opción: ");
+        Console.WriteLine($"\n{Morado}  =================================================={Reset}");
+        Console.WriteLine($"{Morado}    CUENTA ACTIVA:{Reset} {cuentaActiva.Numero} ({cuentaActiva.NombreMoneda} - Saldo: {cuentaActiva.Simbolo} {cuentaActiva.SaldoFormateado})");
+        Console.WriteLine($"{Morado}  =================================================={Reset}");
+        Console.WriteLine($"  {MoradoClaro}1.{Reset} Consultar movimientos");
+        Console.WriteLine($"  {MoradoClaro}2.{Reset} Registrar depósito");
+        Console.WriteLine($"  {MoradoClaro}3.{Reset} Registrar retiro");
+        Console.WriteLine($"  {MoradoClaro}4.{Reset} Transferir entre cuentas");
+        Console.WriteLine($"  {MoradoClaro}5.{Reset} Cambiar cuenta");
+        Console.WriteLine($"  {MoradoClaro}6.{Reset} Cerrar sesión");
+        Console.WriteLine($"  {MoradoClaro}0.{Reset} Salir");
+        Console.Write($"{Morado}Opción:{Reset} ");
 
         var opcion = Console.ReadLine()?.Trim();
         if (opcion == "0")
@@ -112,10 +115,10 @@ while (true)
             break;
         }
 
-        if (opcion == "9")
+        if (opcion == "6")
         {
             await controlador.CerrarSesionAsync();
-            Console.WriteLine("Sesión cerrada.");
+            Console.WriteLine($"{Verde}Sesión cerrada.{Reset}");
             break;
         }
 
@@ -127,7 +130,7 @@ while (true)
                     await controlador.ConsultarMovimientosAsync(cuentaActiva.Numero);
                     MostrarMovimientos(controlador);
                 }
-                catch (Exception error) { Console.WriteLine($"Error al consultar movimientos: {error.Message}"); }
+                catch (Exception error) { Console.WriteLine($"{Rojo}Error al consultar movimientos: {error.Message}{Reset}"); }
                 break;
 
             case "2":
@@ -135,7 +138,7 @@ while (true)
                 if (!decimal.TryParse(Console.ReadLine(), NumberStyles.Number, CultureInfo.CurrentCulture, out var importe)
                     || decimal.Round(importe, 2) != importe || importe <= 0)
                 {
-                    Console.WriteLine("Ingrese un importe positivo con hasta dos decimales.");
+                    Console.WriteLine($"{Rojo}Ingrese un importe positivo con hasta dos decimales.{Reset}");
                     break;
                 }
                 try
@@ -143,15 +146,15 @@ while (true)
                     var registrado = await controlador.RegistrarDepositoAsync(cuentaActiva.Numero, importe);
                     if (registrado)
                     {
-                        Console.WriteLine("Depósito registrado con éxito.");
+                        Console.WriteLine($"{Verde}Depósito registrado con éxito.{Reset}");
                         await RecargarCuentasSeguroAsync(controlador);
                     }
                     else
                     {
-                        Console.WriteLine("No se pudo registrar el depósito.");
+                        Console.WriteLine($"{Rojo}No se pudo registrar el depósito.{Reset}");
                     }
                 }
-                catch (Exception error) { Console.WriteLine($"Error al registrar el depósito: {error.Message}"); }
+                catch (Exception error) { Console.WriteLine($"{Rojo}Error al registrar el depósito: {error.Message}{Reset}"); }
                 break;
 
             case "3":
@@ -159,7 +162,7 @@ while (true)
                 if (!decimal.TryParse(Console.ReadLine(), NumberStyles.Number, CultureInfo.CurrentCulture, out var importeRetiro)
                     || decimal.Round(importeRetiro, 2) != importeRetiro || importeRetiro <= 0)
                 {
-                    Console.WriteLine("Ingrese un importe positivo con hasta dos decimales.");
+                    Console.WriteLine($"{Rojo}Ingrese un importe positivo con hasta dos decimales.{Reset}");
                     break;
                 }
                 try
@@ -167,51 +170,42 @@ while (true)
                     var registrado = await controlador.RegistrarRetiroAsync(cuentaActiva.Numero, importeRetiro);
                     if (registrado)
                     {
-                        Console.WriteLine("Retiro registrado exitosamente.");
+                        Console.WriteLine($"{Verde}Retiro registrado exitosamente.{Reset}");
                         await RecargarCuentasSeguroAsync(controlador);
                     }
                     else
                     {
-                        Console.WriteLine("No se pudo registrar el retiro. Verifique saldo suficiente.");
+                        Console.WriteLine($"{Rojo}No se pudo registrar el retiro. Verifique saldo suficiente.{Reset}");
                     }
                 }
-                catch (Exception error) { Console.WriteLine($"Error al registrar el retiro: {error.Message}"); }
+                catch (Exception error) { Console.WriteLine($"{Rojo}Error al registrar el retiro: {error.Message}{Reset}"); }
                 break;
 
             case "4":
-                var destinosElegibles = controlador.Cuentas
+                // El destino se escribe a mano (puede ser de otro cliente); las cuentas propias de la misma moneda solo se muestran como ayuda.
+                var propias = controlador.Cuentas
                     .Where(c => c.Numero != cuentaActiva.Numero && c.Moneda == cuentaActiva.Moneda)
                     .ToList();
-
-                if (destinosElegibles.Count == 0)
+                if (propias.Count > 0)
                 {
-                    Console.WriteLine($"No existen otras cuentas en la misma moneda ({cuentaActiva.NombreMoneda}) para transferir.");
+                    Console.WriteLine($"\n{Morado}Tus otras cuentas en la misma moneda ({cuentaActiva.NombreMoneda}):{Reset}");
+                    foreach (var propia in propias) Console.WriteLine($"  - {propia.Etiqueta}");
+                }
+
+                Console.Write("Número de la cuenta de destino, 8 dígitos (Enter para cancelar): ");
+                var destinoSeleccionado = Console.ReadLine()?.Trim() ?? "";
+                if (destinoSeleccionado.Length == 0) break;
+                if (!System.Text.RegularExpressions.Regex.IsMatch(destinoSeleccionado, "^[0-9]{8}$") || destinoSeleccionado == cuentaActiva.Numero)
+                {
+                    Console.WriteLine($"{Rojo}La cuenta de destino debe tener 8 dígitos y ser distinta de la de origen.{Reset}");
                     break;
                 }
-
-                Console.WriteLine($"\nCuentas de destino disponibles (Misma moneda: {cuentaActiva.NombreMoneda}):");
-                for (var i = 0; i < destinosElegibles.Count; i++)
-                {
-                    Console.WriteLine($"  [{i + 1}] {destinosElegibles[i].Etiqueta}");
-                }
-
-                Console.Write($"Seleccione cuenta destino [1-{destinosElegibles.Count}] (o Enter para cancelar): ");
-                var selDestinoTexto = Console.ReadLine()?.Trim();
-                if (string.IsNullOrEmpty(selDestinoTexto)) break;
-
-                if (!int.TryParse(selDestinoTexto, out var selDestino) || selDestino < 1 || selDestino > destinosElegibles.Count)
-                {
-                    Console.WriteLine("Selección de destino inválida.");
-                    break;
-                }
-
-                var destinoSeleccionado = destinosElegibles[selDestino - 1].Numero;
 
                 Console.Write("Importe a transferir: ");
                 if (!decimal.TryParse(Console.ReadLine(), NumberStyles.Number, CultureInfo.CurrentCulture, out var importeTransferencia)
                     || importeTransferencia <= 0 || decimal.Round(importeTransferencia, 2) != importeTransferencia)
                 {
-                    Console.WriteLine("Ingrese un importe positivo con hasta dos decimales.");
+                    Console.WriteLine($"{Rojo}Ingrese un importe positivo con hasta dos decimales.{Reset}");
                     break;
                 }
 
@@ -220,96 +214,19 @@ while (true)
                     var transferido = await controlador.TransferirAsync(cuentaActiva.Numero, destinoSeleccionado, importeTransferencia);
                     if (transferido)
                     {
-                        Console.WriteLine("Transferencia registrada: débito y crédito confirmados.");
+                        Console.WriteLine($"{Verde}Transferencia registrada: débito y crédito confirmados.{Reset}");
                         await RecargarCuentasSeguroAsync(controlador);
                     }
                     else
                     {
-                        Console.WriteLine("Transferencia rechazada. Revise saldo e importe.");
+                        Console.WriteLine($"{Rojo}Transferencia rechazada. Verifique que la cuenta de destino exista, esté activa, sea de la misma moneda y que tenga saldo suficiente.{Reset}");
                     }
                 }
-                catch (Exception error) { Console.WriteLine($"Error en transferencia: {error.Message}"); }
-                break;
-
-            case "6":
-                try
-                {
-                    Console.Write("Moneda origen (ej. USD): ");
-                    var orig = Console.ReadLine()?.Trim() ?? "USD";
-                    Console.Write("Moneda destino (ej. EUR): ");
-                    var dest = Console.ReadLine()?.Trim() ?? "EUR";
-                    Console.Write("Monto: ");
-                    if (!decimal.TryParse(Console.ReadLine(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var monto))
-                    {
-                        Console.WriteLine("Monto inválido.");
-                        break;
-                    }
-                    var tc = await controlador.ConvertirMonedaAsync(orig, dest, monto);
-                    Console.WriteLine($"  Tasa ({tc.Fecha}): 1 {tc.Origen} = {tc.Tasa} {tc.Destino}");
-                    Console.WriteLine($"  Resultado: {tc.MontoOriginal:N2} {tc.Origen} = {tc.MontoConvertido:N2} {tc.Destino}");
-                }
-                catch (Exception error) { Console.WriteLine($"Error en conversión: {error.Message}"); }
-                break;
-
-            case "7":
-                try
-                {
-                    var comercios = await controlador.ListarEstablecimientosAsync();
-                    Console.WriteLine("\n  --- Establecimientos afiliados QR ---");
-                    foreach (var c in comercios)
-                        Console.WriteLine($"  [{c.IdEstablecimiento}] {c.Nombre} | Token QR: {c.TokenQr}");
-                    Console.WriteLine("  1) Pagar con QR   2) Historial QR   3) Anular pago QR   0) Volver");
-                    Console.Write("Opción QR: ");
-                    var opQr = Console.ReadLine()?.Trim();
-                    if (opQr == "1")
-                    {
-                        Console.Write("Token QR: ");
-                        var tok = Console.ReadLine()?.Trim() ?? "";
-                        Console.Write("Importe: ");
-                        if (!decimal.TryParse(Console.ReadLine(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var impQr))
-                        {
-                            Console.WriteLine("Importe inválido.");
-                            break;
-                        }
-                        var pago = await controlador.PagarConQrAsync(cuentaActiva.Numero, tok, impQr);
-                        Console.WriteLine($"  Pago QR confirmado [{pago.Referencia}] a {pago.Establecimiento} por {pago.Importe:N2} {pago.Moneda}");
-                        await RecargarCuentasSeguroAsync(controlador);
-                    }
-                    else if (opQr == "2")
-                    {
-                        var pagos = await controlador.ListarPagosQrAsync();
-                        foreach (var p in pagos)
-                            Console.WriteLine($"  {p.Referencia} | {p.Establecimiento} | {p.Importe:N2} {p.Moneda} | {p.Estado} | {p.Fecha}");
-                        if (pagos.Count == 0) Console.WriteLine("  Sin pagos QR registrados.");
-                    }
-                    else if (opQr == "3")
-                    {
-                        Console.Write("Referencia a anular: ");
-                        var refQr = Console.ReadLine()?.Trim() ?? "";
-                        if (await controlador.AnularPagoQrAsync(refQr))
-                        {
-                            Console.WriteLine("  Pago QR anulado.");
-                            await RecargarCuentasSeguroAsync(controlador);
-                        }
-                        else Console.WriteLine("  No se pudo anular el pago QR.");
-                    }
-                }
-                catch (Exception error) { Console.WriteLine($"Error en módulo QR: {error.Message}"); }
-                break;
-
-            case "8":
-                try
-                {
-                    var agencias = await controlador.ListarAgenciasAsync();
-                    Console.WriteLine("\n  --- Agencias EurekaBank Activas ---");
-                    foreach (var a in agencias)
-                        Console.WriteLine($"  [{a.Codigo}] {a.Nombre} ({a.Ciudad}) - {a.Direccion} | Horario: {a.Horario} | Coords: {a.Latitud}, {a.Longitud}");
-                }
-                catch (Exception error) { Console.WriteLine($"Error al consultar agencias: {error.Message}"); }
+                catch (Exception error) { Console.WriteLine($"{Rojo}Error en transferencia: {error.Message}{Reset}"); }
                 break;
 
             default:
-                Console.WriteLine("Opción inválida.");
+                Console.WriteLine($"{Rojo}Opción inválida.{Reset}");
                 break;
         }
     }
@@ -326,10 +243,10 @@ static async Task RecargarCuentasSeguroAsync(EurekaBankController controlador)
 
 static void MostrarMovimientos(EurekaBankController controlador)
 {
-    Console.WriteLine("Cuenta       Fecha       Tipo                 Acción   Importe");
+    Console.WriteLine($"{Morado}Cuenta       Fecha       Tipo                 Acción      Importe  Relacionada{Reset}");
     foreach (var movimiento in controlador.Movimientos)
-        Console.WriteLine($"{movimiento.Cuenta,-12} {movimiento.Fecha:yyyy-MM-dd} {movimiento.Tipo,-20} {movimiento.Accion,-8} {movimiento.Importe,10:N2}");
-    Console.WriteLine($"Saldo calculado: {controlador.Saldo:N2}");
+        Console.WriteLine($"{movimiento.Cuenta,-12} {movimiento.Fecha:yyyy-MM-dd} {movimiento.Tipo,-20} {movimiento.Accion,-8} {movimiento.Importe,10:N2}  {movimiento.CuentaRelacionada}");
+    Console.WriteLine($"{Tenue}Saldo calculado:{Reset} {Verde}{controlador.Saldo:N2}{Reset}");
 }
 
 static string LeerContrasena()
@@ -347,4 +264,19 @@ static string LeerContrasena()
     var contrasena = new string(caracteres.ToArray());
     caracteres.Clear();
     return contrasena;
+}
+
+// La ventana clásica de Windows (conhost) muestra los códigos de color como texto si la app no activa el modo VT.
+static class ColoresConsola
+{
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int n);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool GetConsoleMode(IntPtr h, out uint m);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool SetConsoleMode(IntPtr h, uint m);
+
+    public static void Activar()
+    {
+        if (!OperatingSystem.IsWindows() || Console.IsOutputRedirected) return;
+        var salida = GetStdHandle(-11);
+        if (GetConsoleMode(salida, out var modo)) SetConsoleMode(salida, modo | 0x0004);
+    }
 }

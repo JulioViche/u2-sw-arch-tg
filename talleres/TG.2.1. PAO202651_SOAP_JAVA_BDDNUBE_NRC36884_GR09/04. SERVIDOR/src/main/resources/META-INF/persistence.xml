@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hibernate ORM (JPA) sobre la base MySQL existente: solo mapea tablas, no las crea ni las modifica.
+     URL, usuario y clave se pasan al crear la fábrica (ConexionDB.propiedadesJpa) desde las variables de entorno. -->
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence https://jakarta.ee/xml/ns/persistence/persistence_3_2.xsd"
+             version="3.2">
+    <persistence-unit name="eurekabankPU" transaction-type="RESOURCE_LOCAL">
+        <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+        <class>ec.edu.monster.persistencia.Cliente</class>
+        <class>ec.edu.monster.persistencia.Cuenta</class>
+        <class>ec.edu.monster.persistencia.Credencial</class>
+        <class>ec.edu.monster.persistencia.Contador</class>
+        <class>ec.edu.monster.persistencia.Sucursal</class>
+        <class>ec.edu.monster.persistencia.Establecimiento</class>
+        <class>ec.edu.monster.persistencia.CodigoQr</class>
+        <class>ec.edu.monster.persistencia.Pago</class>
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
+        <properties>
+            <property name="jakarta.persistence.jdbc.driver" value="com.mysql.cj.jdbc.Driver"/>
+            <property name="jakarta.persistence.schema-generation.database.action" value="none"/>
+            <property name="hibernate.connection.pool_size" value="5"/>
+            <property name="hibernate.show_sql" value="false"/>
+            <!-- Payara también arranca esta unidad al desplegar (sin URL): sin mejora de bytecode ni consulta
+                 de metadatos JDBC esa fábrica del contenedor se crea sin conectarse; la aplicación usa la suya (Jpa.java). -->
+            <property name="hibernate.dialect" value="org.hibernate.dialect.MySQLDialect"/>
+            <property name="hibernate.boot.allow_jdbc_metadata_access" value="false"/>
+            <property name="hibernate.enhancer.enableDirtyTracking" value="false"/>
+            <property name="hibernate.enhancer.enableLazyInitialization" value="false"/>
+            <property name="hibernate.enhancer.enableAssociationManagement" value="false"/>
+        </properties>
+    </persistence-unit>
+</persistence>

@@ -28,6 +28,9 @@ public final class MenuPrincipal {
         try (Scanner entrada = new Scanner(System.in)) {
             Console consola = System.console();
             colores = consola != null;
+            System.out.println(estilo("  ╭────────────────────────────────────────────────╮", "1;95"));
+            System.out.println(estilo("  │  EUREKABANK  ·  Banca digital                  │", "1;95"));
+            System.out.println(estilo("  ╰────────────────────────────────────────────────╯", "1;95"));
             if (!autenticar(entrada, consola)) {
                 return;
             }
@@ -83,15 +86,15 @@ public final class MenuPrincipal {
                 return;
             }
 
-            System.out.println("\n" + estilo("  ==================================================", "1;96"));
-            System.out.println(estilo("    EUREKABANK  /  SELECCIÓN DE CUENTA PARA OPERAR", "1;96"));
-            System.out.println(estilo("  ==================================================", "1;96"));
+            System.out.println("\n" + estilo("  ==================================================", "1;95"));
+            System.out.println(estilo("    EUREKABANK  /  SELECCIÓN DE CUENTA PARA OPERAR", "1;95"));
+            System.out.println(estilo("  ==================================================", "1;95"));
             for (int i = 0; i < cuentas.size(); i++) {
                 Cuenta c = cuentas.get(i);
                 System.out.printf("  [%d] Cuenta: %s | Moneda: %-8s | Saldo: %12.2f%n",
                         i + 1, c.numero(), c.moneda(), c.saldo());
             }
-            System.out.println(estilo("  ──────────────────────────────────────────────────", "36"));
+            System.out.println(estilo("  ──────────────────────────────────────────────────", "35"));
             System.out.println("  [1-" + cuentas.size() + "] Seleccionar cuenta activa");
             System.out.println("  [C]   Cerrar sesión");
             System.out.println("  [0]   Salir");
@@ -129,20 +132,17 @@ public final class MenuPrincipal {
                 return;
             }
 
-            System.out.println("\n" + estilo("  ==================================================", "1;32"));
-            System.out.printf(estilo("    CUENTA ACTIVA: %s  (%s - Saldo: %.2f)%n", "1;32"),
+            System.out.println("\n" + estilo("  ==================================================", "1;95"));
+            System.out.printf(estilo("    CUENTA ACTIVA: %s  (%s - Saldo: %.2f)%n", "1;95"),
                     cuentaActiva.numero(), cuentaActiva.moneda(), cuentaActiva.saldo());
-            System.out.println(estilo("  ==================================================", "1;32"));
-            System.out.println("  " + estilo("1", "96") + "  Consultar movimientos");
-            System.out.println("  " + estilo("2", "96") + "  Registrar depósito");
-            System.out.println("  " + estilo("3", "96") + "  Registrar retiro");
-            System.out.println("  " + estilo("4", "96") + "  Transferir entre cuentas");
-            System.out.println("  " + estilo("5", "96") + "  Cambiar cuenta");
-            System.out.println("  " + estilo("6", "96") + "  Conversión monetaria (Frankfurter API)");
-            System.out.println("  " + estilo("7", "96") + "  Pagos con código QR");
-            System.out.println("  " + estilo("8", "96") + "  Localizador de agencias");
-            System.out.println("  " + estilo("9", "96") + "  Cerrar sesión");
-            System.out.println("  " + estilo("0", "96") + "  Salir");
+            System.out.println(estilo("  ==================================================", "1;95"));
+            System.out.println("  " + estilo("1", "95") + "  Consultar movimientos");
+            System.out.println("  " + estilo("2", "95") + "  Registrar depósito");
+            System.out.println("  " + estilo("3", "95") + "  Registrar retiro");
+            System.out.println("  " + estilo("4", "95") + "  Transferir entre cuentas");
+            System.out.println("  " + estilo("5", "95") + "  Cambiar cuenta");
+            System.out.println("  " + estilo("6", "95") + "  Cerrar sesión");
+            System.out.println("  " + estilo("0", "95") + "  Salir");
 
             String opcion = leerLinea(entrada, consola, "Opción: ");
             if (opcion == null || "0".equals(opcion.strip())) {
@@ -157,10 +157,7 @@ public final class MenuPrincipal {
                 case "3" -> registrarRetiro(entrada, consola, cuentaActiva);
                 case "4" -> transferir(entrada, consola, cuentaActiva);
                 case "5" -> { return; } // Volver al listado de cuentas
-                case "6" -> convertirMoneda(entrada, consola);
-                case "7" -> menuPagosQr(entrada, consola, cuentaActiva);
-                case "8" -> listarAgencias();
-                case "9" -> {
+                case "6" -> {
                     cerrarSesionLocal();
                     System.out.println(estilo("  Sesión cerrada.", "32"));
                     System.exit(0);
@@ -205,14 +202,15 @@ public final class MenuPrincipal {
             return;
         }
 
-        System.out.println("\n" + estilo("Movimientos de la cuenta " + cuenta.numero(), "1;96"));
-        System.out.printf("%-12s %-8s %-18s %-12s %-12s %12s%n",
-                "CUENTA", "N°", "FECHA", "TIPO", "ACCIÓN", "IMPORTE");
+        System.out.println("\n" + estilo("Movimientos de la cuenta " + cuenta.numero(), "1;95"));
+        System.out.printf("%-12s %-8s %-18s %-14s %-12s %12s  %-10s%n",
+                "CUENTA", "N°", "FECHA", "TIPO", "ACCIÓN", "IMPORTE", "RELACIONADA");
         for (Movimiento movimiento : movimientos) {
             String fecha = movimiento.fecha() == null ? "-" : movimiento.fecha().format(FORMATO_FECHA);
             String importe = movimiento.importe() == null ? "-" : movimiento.importe().toPlainString();
-            System.out.printf("%-12s %-8d %-18s %-12s %-12s %12s%n",
-                    movimiento.cuenta(), movimiento.numero(), fecha, movimiento.tipo(), movimiento.accion(), importe);
+            String relacionada = movimiento.cuentaReferencia() == null || movimiento.cuentaReferencia().isBlank() ? "-" : movimiento.cuentaReferencia();
+            System.out.printf("%-12s %-8d %-18s %-14s %-12s %12s  %-10s%n",
+                    movimiento.cuenta(), movimiento.numero(), fecha, movimiento.tipo(), movimiento.accion(), importe, relacionada);
         }
     }
 
@@ -275,35 +273,20 @@ public final class MenuPrincipal {
     }
 
     private void transferir(Scanner entrada, Console consola, Cuenta cuentaOrigen) {
-        // Filtrar cuentas destino elegibles: distinta de cuentaOrigen y con la misma moneda
-        List<Cuenta> destinos = controlador.cuentas().stream()
+        // El destino se escribe a mano (puede ser de otro cliente); las cuentas propias de la misma moneda solo se muestran como ayuda.
+        List<Cuenta> propias = controlador.cuentas().stream()
                 .filter(c -> !c.numero().equals(cuentaOrigen.numero()) && c.moneda().equals(cuentaOrigen.moneda()))
                 .toList();
-
-        if (destinos.isEmpty()) {
-            System.out.println(estilo("  No existen otras cuentas en la misma moneda (" + cuentaOrigen.moneda() + ") para transferir.", "33"));
-            return;
+        if (!propias.isEmpty()) {
+            System.out.println("\n" + estilo("  Tus otras cuentas en la misma moneda (" + cuentaOrigen.moneda() + "):", "1;95"));
+            for (Cuenta d : propias) System.out.printf("  - %s | Saldo: %.2f%n", d.numero(), d.saldo());
         }
 
-        System.out.println("\n" + estilo("  Cuentas de destino disponibles (Misma moneda: " + cuentaOrigen.moneda() + "):", "1;96"));
-        for (int i = 0; i < destinos.size(); i++) {
-            Cuenta d = destinos.get(i);
-            System.out.printf("  [%d] Cuenta: %s | Saldo: %.2f%n", i + 1, d.numero(), d.saldo());
-        }
-
-        String opDestino = leerLinea(entrada, consola, "Seleccione cuenta de destino [1-" + destinos.size() + "] (o Enter para cancelar): ");
-        if (opDestino == null || opDestino.isBlank()) return;
-
-        Cuenta cuentaDestino;
-        try {
-            int indice = Integer.parseInt(opDestino.strip());
-            if (indice < 1 || indice > destinos.size()) {
-                System.out.println("Selección de destino fuera de rango.");
-                return;
-            }
-            cuentaDestino = destinos.get(indice - 1);
-        } catch (NumberFormatException e) {
-            System.out.println("Selección inválida.");
+        String destino = leerLinea(entrada, consola, "Número de la cuenta de destino, 8 dígitos (Enter para cancelar): ");
+        if (destino == null || destino.isBlank()) return;
+        destino = destino.strip();
+        if (!destino.matches("[0-9]{8}") || destino.equals(cuentaOrigen.numero())) {
+            System.out.println("La cuenta de destino debe tener 8 dígitos y ser distinta de la de origen.");
             return;
         }
 
@@ -324,93 +307,21 @@ public final class MenuPrincipal {
         }
 
         try {
-            boolean exito = controlador.transferir(cuentaOrigen.numero(), cuentaDestino.numero(), importe);
+            boolean exito = controlador.transferir(cuentaOrigen.numero(), destino, importe);
             if (exito) {
                 System.out.println(estilo("  Transferencia registrada: débito y crédito confirmados.", "32"));
                 refrescarCuentasSeguro();
             } else {
-                System.out.println(estilo("  Transferencia rechazada. Revise saldo e importe.", "31"));
+                System.out.println(estilo("  Transferencia rechazada. Verifique que la cuenta de destino exista, esté activa, sea de la misma moneda y que tenga saldo suficiente.", "31"));
             }
         } catch (java.io.IOException e) {
             System.out.println("No se confirmó el resultado. Reenvíe la misma solicitud.");
         }
     }
 
-    private void convertirMoneda(Scanner entrada, Console consola) {
-        String origen = leerLinea(entrada, consola, "Moneda origen (ej. USD): ");
-        String destino = leerLinea(entrada, consola, "Moneda destino (ej. EUR): ");
-        String montoTxt = leerLinea(entrada, consola, "Monto: ");
-        if (origen == null || destino == null || montoTxt == null) return;
-        try {
-            var res = controlador.convertirMoneda(origen.strip(), destino.strip(), new BigDecimal(montoTxt.strip()));
-            System.out.printf("  Tasa (%s): 1 %s = %s %s%n", res.fecha(), res.origen(), res.tasa(), res.destino());
-            System.out.printf(estilo("  Resultado: %s %s = %s %s%n", "32"),
-                    res.montoOriginal(), res.origen(), res.montoConvertido(), res.destino());
-        } catch (Exception e) {
-            System.out.println(estilo("  Error en conversión: " + e.getMessage(), "31"));
-        }
-    }
-
-    private void menuPagosQr(Scanner entrada, Console consola, Cuenta cuentaOrigen) {
-        try {
-            var comercios = controlador.listarEstablecimientos();
-            System.out.println("\n  --- Establecimientos afiliados QR ---");
-            for (var c : comercios) {
-                System.out.printf("  [%d] %s | Token QR: %s%n", c.idEstablecimiento(), c.nombre(), c.tokenQr());
-            }
-            System.out.println("  1) Pagar con QR   2) Ver historial QR   3) Anular pago QR   0) Volver");
-            String op = leerLinea(entrada, consola, "Opción QR: ");
-            if (op == null || "0".equals(op.strip())) return;
-            switch (op.strip()) {
-                case "1" -> {
-                    String tokenQr = leerLinea(entrada, consola, "Token QR: ");
-                    String importeTxt = leerLinea(entrada, consola, "Importe: ");
-                    if (tokenQr == null || importeTxt == null) return;
-                    var pago = controlador.pagarConQr(cuentaOrigen.numero(), tokenQr.strip(), new BigDecimal(importeTxt.strip()));
-                    System.out.printf(estilo("  Pago QR confirmado [%s] a %s por %s %s%n", "32"),
-                            pago.referencia(), pago.establecimiento(), pago.importe(), pago.moneda());
-                    refrescarCuentasSeguro();
-                }
-                case "2" -> {
-                    var pagos = controlador.listarPagosQr();
-                    for (var p : pagos) {
-                        System.out.printf("  %s | %s | %s %s | %s | %s%n",
-                                p.referencia(), p.establecimiento(), p.importe(), p.moneda(), p.estado(), p.fecha());
-                    }
-                    if (pagos.isEmpty()) System.out.println("  Sin pagos QR registrados.");
-                }
-                case "3" -> {
-                    String ref = leerLinea(entrada, consola, "Referencia a anular: ");
-                    if (ref != null && controlador.anularPagoQr(ref.strip())) {
-                        System.out.println(estilo("  Pago QR anulado.", "32"));
-                        refrescarCuentasSeguro();
-                    } else {
-                        System.out.println(estilo("  No se pudo anular el pago QR.", "31"));
-                    }
-                }
-                default -> System.out.println("Opción no válida.");
-            }
-        } catch (Exception e) {
-            System.out.println(estilo("  Error en módulo QR: " + e.getMessage(), "31"));
-        }
-    }
-
-    private void listarAgencias() {
-        try {
-            var agencias = controlador.listarAgencias();
-            System.out.println("\n  --- Agencias EurekaBank Activas ---");
-            for (var a : agencias) {
-                System.out.printf("  [%s] %s (%s) - %s | Horario: %s | Coords: %s, %s%n",
-                        a.codigo(), a.nombre(), a.ciudad(), a.direccion(), a.horario(), a.latitud(), a.longitud());
-            }
-        } catch (Exception e) {
-            System.out.println(estilo("  Error al consultar agencias: " + e.getMessage(), "31"));
-        }
-    }
-
     private String leerLinea(Scanner entrada, Console consola, String mensaje) {
         if (consola != null) {
-            return consola.readLine(estilo(mensaje, "96"));
+            return consola.readLine(estilo(mensaje, "95"));
         }
         System.out.print(mensaje);
         return entrada.hasNextLine() ? entrada.nextLine() : null;

@@ -230,6 +230,148 @@ public class ControladorEureka {
         }
     }
 
+    @GET
+    @Path("perfil")
+    public Response perfil(@HeaderParam("Authorization") String authorization) {
+        try {
+            return Response.ok(servicio.perfil(extraerToken(authorization))).build();
+        } catch (SecurityException e) {
+            return Response.status(Response.Status.UNAUTHORIZED).build();
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "No se pudo consultar el perfil.", e);
+            return Response.serverError().entity(java.util.Map.of("error", "No se pudo consultar el perfil.")).build();
+        }
+    }
+
+    @GET
+    @Path("qr/codigos")
+    public Response listarCodigosQr(@HeaderParam("Authorization") String authorization) {
+        try {
+            return Response.ok(servicio.listarCodigosQr(extraerToken(authorization))).build();
+        } catch (EurekaBankService.SinPermisoException e) {
+            return Response.status(Response.Status.FORBIDDEN).entity(java.util.Map.of("error", e.getMessage())).build();
+        } catch (SecurityException e) {
+            return Response.status(Response.Status.UNAUTHORIZED).build();
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Error al listar códigos QR.", e);
+            return Response.serverError().entity(List.of()).build();
+        }
+    }
+
+    @POST
+    @Path("qr/emitir")
+    public Response emitirCodigoQr(@HeaderParam("Authorization") String authorization, java.util.Map<String, Object> body) {
+        try {
+            Object id = body == null ? null : body.get("idEstablecimiento");
+            Integer idEstablecimiento = id == null ? null : Integer.valueOf(String.valueOf(id).strip());
+            return Response.ok(servicio.emitirCodigoQr(extraerToken(authorization), idEstablecimiento)).build();
+        } catch (EurekaBankService.SinPermisoException e) {
+            return Response.status(Response.Status.FORBIDDEN).entity(java.util.Map.of("error", e.getMessage())).build();
+        } catch (SecurityException e) {
+            return Response.status(Response.Status.UNAUTHORIZED).build();
+        } catch (IllegalArgumentException e) {
+            return Response.status(Response.Status.BAD_REQUEST).entity(java.util.Map.of("error",
+                    e instanceof NumberFormatException ? "Comercio inválido." : String.valueOf(e.getMessage()))).build();
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "No se pudo emitir el código QR.", e);
+            return Response.serverError().entity(java.util.Map.of("error", "No se pudo emitir el código QR.")).build();
+        }
+    }
+
+    @POST
+    @Path("qr/establecimientos")
+    public Response registrarEstablecimiento(@HeaderParam("Authorization") String authorization,
+                                             ec.edu.monster.modelo.EstablecimientoDto datos) {
+        try {
+            return Response.status(Response.Status.CREATED).entity(servicio.registrarEstablecimiento(extraerToken(authorization), datos)).build();
+        } catch (EurekaBankService.SinPermisoException e) {
+            return Response.status(Response.Status.FORBIDDEN).entity(java.util.Map.of("error", e.getMessage())).build();
+        } catch (SecurityException e) {
+            return Response.status(Response.Status.UNAUTHORIZED).build();
+        } catch (IllegalArgumentException e) {
+            return Response.status(Response.Status.BAD_REQUEST).entity(java.util.Map.of("error", String.valueOf(e.getMessage()))).build();
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "No se pudo registrar el comercio.", e);
+            return Response.serverError().entity(java.util.Map.of("error", "No se pudo registrar el comercio.")).build();
+        }
+    }
+
+    /** Lee un QR desde una imagen: {"imagenBase64": "..."} (acepta también un data URL). */
+    @POST
+    @Path("qr/leer")
+    public Response leerQr(@HeaderParam("Authorization") String authorization, java.util.Map<String, Object> body) {
+        try {
+            Object imagen = body == null ? null : body.get("imagenBase64");
+            return Response.ok(servicio.leerQr(extraerToken(authorization), imagen == null ? null : String.valueOf(imagen))).build();
+        } catch (EurekaBankService.NoEncontradoException e) {
+            return Response.status(Response.Status.NOT_FOUND).entity(java.util.Map.of("error", e.getMessage())).build();
+        } catch (SecurityException e) {
+            return Response.status(Response.Status.UNAUTHORIZED).build();
+        } catch (IllegalArgumentException e) {
+            return Response.status(Response.Status.BAD_REQUEST).entity(java.util.Map.of("error", String.valueOf(e.getMessage()))).build();
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "No se pudo leer el código QR.", e);
+            return Response.serverError().entity(java.util.Map.of("error", "No se pudo leer el código QR.")).build();
+        }
+    }
+
+    @GET
+    @Path("qr/pagos/{referencia}")
+    public Response comprobantePagoQr(@HeaderParam("Authorization") String authorization,
+                                      @jakarta.ws.rs.PathParam("referencia") String referencia) {
+        try {
+            return Response.ok(servicio.comprobante(extraerToken(authorization), referencia)).build();
+        } catch (EurekaBankService.NoEncontradoException e) {
+            return Response.status(Response.Status.NOT_FOUND).entity(java.util.Map.of("error", e.getMessage())).build();
+        } catch (SecurityException e) {
+            return Response.status(Response.Status.UNAUTHORIZED).build();
+        } catch (IllegalArgumentException e) {
+            return Response.status(Response.Status.BAD_REQUEST).entity(java.util.Map.of("error", String.valueOf(e.getMessage()))).build();
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "No se pudo consultar el comprobante.", e);
+            return Response.serverError().entity(java.util.Map.of("error", "No se pudo consultar el comprobante.")).build();
+        }
+    }
+
+    @GET
+    @Path("admin/clientes")
+    public Response listarClientes(@HeaderParam("Authorization") String authorization, @QueryParam("filtro") String filtro) {
+        return admin(() -> Response.ok(servicio.listarClientes(extraerToken(authorization), filtro)).build(), "listar los clientes");
+    }
+
+    @GET
+    @Path("admin/clientes/{codigo}")
+    public Response obtenerCliente(@HeaderParam("Authorization") String authorization, @jakarta.ws.rs.PathParam("codigo") String codigo) {
+        return admin(() -> Response.ok(servicio.obtenerCliente(extraerToken(authorization), codigo)).build(), "consultar el cliente");
+    }
+
+    @POST
+    @Path("admin/clientes")
+    public Response registrarCliente(@HeaderParam("Authorization") String authorization, java.util.Map<String, Object> body) {
+        return admin(() -> Response.status(Response.Status.CREATED)
+                .entity(servicio.registrarCliente(extraerToken(authorization), body)).build(), "registrar el cliente");
+    }
+
+    private interface Operacion { Response ejecutar() throws SQLException; }
+
+    /** Respuestas comunes de las operaciones de administración: 401, 403, 404, 400 o 500. */
+    private static Response admin(Operacion operacion, String accion) {
+        try {
+            return operacion.ejecutar();
+        } catch (EurekaBankService.SinPermisoException e) {
+            return Response.status(Response.Status.FORBIDDEN).entity(java.util.Map.of("error", e.getMessage())).build();
+        } catch (EurekaBankService.NoEncontradoException e) {
+            return Response.status(Response.Status.NOT_FOUND).entity(java.util.Map.of("error", e.getMessage())).build();
+        } catch (SecurityException e) {
+            return Response.status(Response.Status.UNAUTHORIZED).build();
+        } catch (IllegalArgumentException e) {
+            return Response.status(Response.Status.BAD_REQUEST).entity(java.util.Map.of("error", String.valueOf(e.getMessage()))).build();
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "No se pudo " + accion + ".", e);
+            return Response.serverError().entity(java.util.Map.of("error", "No se pudo " + accion + ".")).build();
+        }
+    }
+
     private static String extraerToken(String authorization) {
         return authorization != null && authorization.regionMatches(true, 0, "Bearer ", 0, 7)
                 ? authorization.substring(7).strip() : null;

@@ -48,6 +48,9 @@ public final class PagosQrServlet extends ControladorProtegido {
                 request.setAttribute("mensaje", "Pago QR registrado con referencia " + pago.referencia() + ".");
                 var cuentas = servicio.traerCuentas(token);
                 request.getSession(false).setAttribute("cuentas", cuentas);
+                response.sendRedirect(request.getContextPath() + "/comprobante?pagado=1&ref="
+                        + java.net.URLEncoder.encode(pago.referencia(), java.nio.charset.StandardCharsets.UTF_8));
+                return;
             }
         } catch (Exception e) {
             request.setAttribute("error", true);

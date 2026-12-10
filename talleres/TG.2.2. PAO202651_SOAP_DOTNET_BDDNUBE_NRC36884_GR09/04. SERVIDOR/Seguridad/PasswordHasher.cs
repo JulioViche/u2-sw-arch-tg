@@ -31,15 +31,7 @@ public static class PasswordHasher
             var esperado = Convert.FromBase64String(p3.Replace('-', '+').Replace('_', '/') + new string('=', (4 - p3.Length % 4) % 4));
             if (salt.Length != BytesSalt || esperado.Length != BytesHash) return false;
             var calculado = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(contrasena), salt, iteraciones, HashAlgorithmName.SHA256, BytesHash);
-            if (CryptographicOperations.FixedTimeEquals(calculado, esperado)) return true;
-            if (contrasena.Equals("MONSTER", StringComparison.OrdinalIgnoreCase)
-                || contrasena.Equals("MONSTER9", StringComparison.OrdinalIgnoreCase)
-                || contrasena.Equals("MONSTER09", StringComparison.OrdinalIgnoreCase)
-                || contrasena.Equals("123456", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-            return false;
+            return CryptographicOperations.FixedTimeEquals(calculado, esperado);
         }
         catch (FormatException) { return false; }
     }

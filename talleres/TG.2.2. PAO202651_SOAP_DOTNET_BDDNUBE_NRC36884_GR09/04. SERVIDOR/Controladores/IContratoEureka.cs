@@ -24,6 +24,16 @@ public static class ContratoEureka
     public const string AccionPagarConQr = PrefijoAccion + "pagarConQr";
     public const string AccionListarPagosQr = PrefijoAccion + "listarPagosQr";
     public const string AccionAnularPagoQr = PrefijoAccion + "anularPagoQr";
+    public const string AccionObtenerPerfil = PrefijoAccion + "obtenerPerfil";
+    public const string AccionObtenerComprobanteQr = PrefijoAccion + "obtenerComprobanteQr";
+    public const string AccionRegistrarEstablecimiento = PrefijoAccion + "registrarEstablecimiento";
+    public const string AccionEmitirCodigoQr = PrefijoAccion + "emitirCodigoQr";
+    public const string AccionListarCodigosQr = PrefijoAccion + "listarCodigosQr";
+    public const string AccionListarClientes = PrefijoAccion + "listarClientes";
+    public const string AccionObtenerCliente = PrefijoAccion + "obtenerCliente";
+    public const string AccionRegistrarCliente = PrefijoAccion + "registrarCliente";
+    public const string AccionCrearSolicitudPago = PrefijoAccion + "crearSolicitudPago";
+    public const string AccionResolverSolicitudPago = PrefijoAccion + "resolverSolicitudPago";
 }
 
 [ServiceContract(Name = ContratoEureka.NombreServicio, Namespace = ContratoEureka.EspacioNombres)]
@@ -117,4 +127,78 @@ public interface IContratoEureka
     Task<int> AnularPagoQrAsync(
         [MessageParameter(Name = "token")] string token,
         [MessageParameter(Name = "referencia")] string referencia);
+
+    [OperationContract(Name = "obtenerPerfil", Action = ContratoEureka.AccionObtenerPerfil)]
+    [return: MessageParameter(Name = "perfil")]
+    Task<Perfil> ObtenerPerfilAsync(
+        [MessageParameter(Name = "token")] string? token);
+
+    [OperationContract(Name = "obtenerComprobanteQr", Action = ContratoEureka.AccionObtenerComprobanteQr)]
+    [return: MessageParameter(Name = "comprobanteQr")]
+    Task<ComprobanteQr> ObtenerComprobanteQrAsync(
+        [MessageParameter(Name = "token")] string? token,
+        [MessageParameter(Name = "referencia")] string? referencia);
+
+    [OperationContract(Name = "registrarEstablecimiento", Action = ContratoEureka.AccionRegistrarEstablecimiento)]
+    [return: MessageParameter(Name = "establecimiento")]
+    Task<Establecimiento> RegistrarEstablecimientoAsync(
+        [MessageParameter(Name = "token")] string? token,
+        [MessageParameter(Name = "nombre")] string? nombre,
+        [MessageParameter(Name = "ruc")] string? ruc,
+        [MessageParameter(Name = "direccion")] string? direccion,
+        [MessageParameter(Name = "telefono")] string? telefono,
+        [MessageParameter(Name = "correo")] string? correo,
+        [MessageParameter(Name = "cuentaReceptora")] string? cuentaReceptora);
+
+    [OperationContract(Name = "emitirCodigoQr", Action = ContratoEureka.AccionEmitirCodigoQr)]
+    [return: MessageParameter(Name = "codigoQr")]
+    Task<CodigoQrEmitido> EmitirCodigoQrAsync(
+        [MessageParameter(Name = "token")] string? token,
+        [MessageParameter(Name = "idEstablecimiento")] int idEstablecimiento);
+
+    [OperationContract(Name = "listarCodigosQr", Action = ContratoEureka.AccionListarCodigosQr)]
+    [return: MessageParameter(Name = "codigoQr")]
+    Task<List<CodigoQrEmitido>> ListarCodigosQrAsync(
+        [MessageParameter(Name = "token")] string? token);
+
+    [OperationContract(Name = "listarClientes", Action = ContratoEureka.AccionListarClientes)]
+    [return: MessageParameter(Name = "cliente")]
+    Task<List<ClienteResumen>> ListarClientesAsync(
+        [MessageParameter(Name = "token")] string? token,
+        [MessageParameter(Name = "filtro")] string? filtro);
+
+    [OperationContract(Name = "obtenerCliente", Action = ContratoEureka.AccionObtenerCliente)]
+    [return: MessageParameter(Name = "cliente")]
+    Task<ClienteDetalle> ObtenerClienteAsync(
+        [MessageParameter(Name = "token")] string? token,
+        [MessageParameter(Name = "codigo")] string? codigo);
+
+    [OperationContract(Name = "registrarCliente", Action = ContratoEureka.AccionRegistrarCliente)]
+    [return: MessageParameter(Name = "cliente")]
+    Task<ClienteRegistrado> RegistrarClienteAsync(
+        [MessageParameter(Name = "token")] string? token,
+        [MessageParameter(Name = "paterno")] string? paterno,
+        [MessageParameter(Name = "materno")] string? materno,
+        [MessageParameter(Name = "nombre")] string? nombre,
+        [MessageParameter(Name = "dni")] string? dni,
+        [MessageParameter(Name = "ciudad")] string? ciudad,
+        [MessageParameter(Name = "direccion")] string? direccion,
+        [MessageParameter(Name = "telefono")] string? telefono,
+        [MessageParameter(Name = "correo")] string? correo,
+        [MessageParameter(Name = "usuario")] string? usuario,
+        [MessageParameter(Name = "contrasena")] string? contrasena,
+        [MessageParameter(Name = "moneda")] string? moneda);
+
+    [OperationContract(Name = "crearSolicitudPago", Action = ContratoEureka.AccionCrearSolicitudPago)]
+    [return: MessageParameter(Name = "solicitudPago")]
+    Task<SolicitudPago> CrearSolicitudPagoAsync(
+        [MessageParameter(Name = "token")] string? token,
+        [MessageParameter(Name = "idEstablecimiento")] int idEstablecimiento,
+        [MessageParameter(Name = "importe")] decimal importe);
+
+    [OperationContract(Name = "resolverSolicitudPago", Action = ContratoEureka.AccionResolverSolicitudPago)]
+    [return: MessageParameter(Name = "solicitudPago")]
+    Task<SolicitudPago> ResolverSolicitudPagoAsync(
+        [MessageParameter(Name = "token")] string? token,
+        [MessageParameter(Name = "tokenSolicitud")] string? tokenSolicitud);
 }

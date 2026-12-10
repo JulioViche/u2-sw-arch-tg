@@ -139,7 +139,9 @@ public sealed class EurekaSoapClient : IEurekaSoapClient, IDisposable
     {
         var response = await EnviarAsync("listarAgencias", writer => EscribirParametro(writer, "token", token), cancellationToken);
         return response.Descendants()
-            .Where(e => e.Name.LocalName.Equals("agencia", StringComparison.OrdinalIgnoreCase) && e.Elements().Any())
+            // La respuesta envuelve la lista en otro <agencia>: solo cuentan los que traen sus campos.
+            .Where(e => e.Name.LocalName.Equals("agencia", StringComparison.OrdinalIgnoreCase)
+                        && e.Elements().Any(h => h.Name.LocalName.Equals("codigo", StringComparison.OrdinalIgnoreCase)))
             .Select(el => new Agencia(
                 LeerTexto(el, "codigo"), LeerTexto(el, "nombre"), LeerTexto(el, "direccion"),
                 LeerTexto(el, "ciudad"), LeerTexto(el, "provincia"), LeerTexto(el, "telefono"),
@@ -199,6 +201,115 @@ public sealed class EurekaSoapClient : IEurekaSoapClient, IDisposable
         }, cancellationToken);
         return LeerEntero(response, "resultado", "anularPagoQr", "return");
     }
+
+    public async Task<Perfil> ObtenerPerfilAsync(string token, CancellationToken cancellationToken = default)
+    {
+        var r = await EnviarAsync("obtenerPerfil", w => EscribirParametro(w, "token", token), cancellationToken);
+        var e = Objetos(r, "rol").First();
+        return new Perfil(LeerTexto(e, "codigoCliente"), LeerTexto(e, "usuario"), LeerTexto(e, "nombre"), LeerTexto(e, "identificacion"),
+            LeerTexto(e, "ciudad"), LeerTexto(e, "direccion"), LeerTexto(e, "telefono"), LeerTexto(e, "correo"), LeerTexto(e, "rol"));
+    }
+
+    public async Task<ComprobanteQr> ObtenerComprobanteQrAsync(string token, string referencia, CancellationToken cancellationToken = default)
+    {
+        var r = await EnviarAsync("obtenerComprobanteQr", w => { EscribirParametro(w, "token", token); EscribirParametro(w, "referencia", referencia); }, cancellationToken);
+        var e = Objetos(r, "cuentaDestino").First();
+        return new ComprobanteQr(LeerTexto(e, "referencia"), LeerTexto(e, "fecha"), LeerTexto(e, "establecimiento"), LeerTexto(e, "ruc"),
+            LeerTexto(e, "cuentaOrigen"), LeerTexto(e, "cuentaDestino"), LeerDecimal(e, "importe"), LeerTexto(e, "moneda"), LeerTexto(e, "estado"));
+    }
+
+    public async Task<Establecimiento> RegistrarEstablecimientoAsync(string token, string nombre, string ruc, string direccion,
+        string? telefono, string? correo, string cuentaReceptora, CancellationToken cancellationToken = default)
+    {
+        var r = await EnviarAsync("registrarEstablecimiento", w =>
+        {
+            EscribirParametro(w, "token", token); EscribirParametro(w, "nombre", nombre); EscribirParametro(w, "ruc", ruc);
+            EscribirParametro(w, "direccion", direccion); EscribirParametro(w, "telefono", telefono ?? "");
+            EscribirParametro(w, "correo", correo ?? ""); EscribirParametro(w, "cuentaReceptora", cuentaReceptora);
+        }, cancellationToken);
+        var e = Objetos(r, "idEstablecimiento").First();
+        return new Establecimiento(LeerInt(e, "idEstablecimiento"), LeerTexto(e, "nombre"), LeerTexto(e, "ruc"), LeerTexto(e, "direccion"),
+            LeerTexto(e, "telefono"), LeerTexto(e, "correo"), LeerTexto(e, "cuentaReceptora"), LeerTexto(e, "tokenQr"), LeerTexto(e, "estado"));
+    }
+
+    public async Task<CodigoQrEmitido> EmitirCodigoQrAsync(string token, int idEstablecimiento, CancellationToken cancellationToken = default)
+    {
+        var r = await EnviarAsync("emitirCodigoQr", w =>
+        {
+            EscribirParametro(w, "token", token);
+            EscribirParametro(w, "idEstablecimiento", idEstablecimiento.ToString(CultureInfo.InvariantCulture));
+        }, cancellationToken);
+        return Objetos(r, "idQr").Select(LeerCodigoQr).First();
+    }
+
+    public async Task<IReadOnlyList<CodigoQrEmitido>> ListarCodigosQrAsync(string token, CancellationToken cancellationToken = default)
+    {
+        var r = await EnviarAsync("listarCodigosQr", w => EscribirParametro(w, "token", token), cancellationToken);
+        return Objetos(r, "idQr").Select(LeerCodigoQr).ToArray();
+    }
+
+    public async Task<IReadOnlyList<ClienteResumen>> ListarClientesAsync(string token, string? filtro, CancellationToken cancellationToken = default)
+    {
+        var r = await EnviarAsync("listarClientes", w => { EscribirParametro(w, "token", token); EscribirParametro(w, "filtro", filtro ?? ""); }, cancellationToken);
+        return Objetos(r, "nombreCompleto").Select(e => new ClienteResumen(LeerTexto(e, "codigo"), LeerTexto(e, "nombreCompleto"),
+            LeerTexto(e, "dni"), LeerTexto(e, "ciudad"), LeerTexto(e, "telefono"), LeerTexto(e, "correo"), LeerTexto(e, "usuario"),
+            LeerInt(e, "cuentas"))).ToArray();
+    }
+
+    public async Task<ClienteDetalle> ObtenerClienteAsync(string token, string codigo, CancellationToken cancellationToken = default)
+    {
+        var r = await EnviarAsync("obtenerCliente", w => { EscribirParametro(w, "token", token); EscribirParametro(w, "codigo", codigo); }, cancellationToken);
+        var e = Objetos(r, "paterno").First();
+        var cuentas = e.Descendants().Where(c => c.Elements().Any(h => h.Name.LocalName == "numero"))
+            .Select(c => new Cuenta(LeerTexto(c, "numero"), LeerTexto(c, "moneda"), LeerDecimal(c, "saldo"))).ToArray();
+        return new ClienteDetalle(LeerTexto(e, "codigo"), LeerTexto(e, "paterno"), LeerTexto(e, "materno"), LeerTexto(e, "nombre"),
+            LeerTexto(e, "dni"), LeerTexto(e, "ciudad"), LeerTexto(e, "direccion"), LeerTexto(e, "telefono"), LeerTexto(e, "correo"),
+            LeerTexto(e, "usuario"), LeerTexto(e, "rol"), cuentas);
+    }
+
+    public async Task<ClienteRegistrado> RegistrarClienteAsync(string token, NuevoCliente c, CancellationToken cancellationToken = default)
+    {
+        var r = await EnviarAsync("registrarCliente", w =>
+        {
+            EscribirParametro(w, "token", token); EscribirParametro(w, "paterno", c.Paterno); EscribirParametro(w, "materno", c.Materno);
+            EscribirParametro(w, "nombre", c.Nombre); EscribirParametro(w, "dni", c.Dni); EscribirParametro(w, "ciudad", c.Ciudad);
+            EscribirParametro(w, "direccion", c.Direccion); EscribirParametro(w, "telefono", c.Telefono ?? "");
+            EscribirParametro(w, "correo", c.Correo ?? ""); EscribirParametro(w, "usuario", c.Usuario);
+            EscribirParametro(w, "contrasena", c.Contrasena); EscribirParametro(w, "moneda", c.Moneda);
+        }, cancellationToken);
+        var e = Objetos(r, "nombreCompleto").First();
+        return new ClienteRegistrado(LeerTexto(e, "codigo"), LeerTexto(e, "nombreCompleto"), LeerTexto(e, "cuenta"),
+            LeerTexto(e, "moneda"), LeerTexto(e, "usuario"));
+    }
+
+    public async Task<SolicitudPago> CrearSolicitudPagoAsync(string token, int idEstablecimiento, decimal importe, CancellationToken cancellationToken = default)
+    {
+        var r = await EnviarAsync("crearSolicitudPago", w =>
+        {
+            EscribirParametro(w, "token", token);
+            EscribirParametro(w, "idEstablecimiento", idEstablecimiento.ToString(CultureInfo.InvariantCulture));
+            EscribirParametro(w, "importe", importe.ToString("0.00", CultureInfo.InvariantCulture));
+        }, cancellationToken);
+        return LeerSolicitud(Objetos(r, "contenido").First());
+    }
+
+    public async Task<SolicitudPago> ResolverSolicitudPagoAsync(string token, string tokenSolicitud, CancellationToken cancellationToken = default)
+    {
+        var r = await EnviarAsync("resolverSolicitudPago", w => { EscribirParametro(w, "token", token); EscribirParametro(w, "tokenSolicitud", tokenSolicitud); }, cancellationToken);
+        return LeerSolicitud(Objetos(r, "contenido").First());
+    }
+
+    /// <summary>Elementos de la respuesta que tienen un hijo directo con ese nombre (los objetos devueltos).</summary>
+    private static IEnumerable<XElement> Objetos(XDocument documento, string campo) =>
+        documento.Descendants().Where(e => e.Elements().Any(h => h.Name.LocalName.Equals(campo, StringComparison.OrdinalIgnoreCase)));
+
+    private static CodigoQrEmitido LeerCodigoQr(XElement e) => new(LeerInt(e, "idQr"), LeerInt(e, "idEstablecimiento"),
+        LeerTexto(e, "establecimiento"), LeerTexto(e, "tokenQr"), LeerTexto(e, "estado"), LeerTexto(e, "creacion"), LeerTexto(e, "expiracion"));
+
+    private static SolicitudPago LeerSolicitud(XElement e) => new(LeerTexto(e, "token"), LeerTexto(e, "contenido"),
+        LeerInt(e, "idEstablecimiento"), LeerTexto(e, "establecimiento"), LeerTexto(e, "ruc"), LeerDecimal(e, "importe"),
+        LeerTexto(e, "moneda"), LeerTexto(e, "expira"), LeerTexto(e, "pagada") == "true", LeerTexto(e, "vigente") == "true",
+        LeerTexto(e, "qrBase64"));
 
     private static IReadOnlyList<PagoQr> LeerPagosQr(XDocument response) =>
         response.Descendants()
@@ -266,7 +377,8 @@ public sealed class EurekaSoapClient : IEurekaSoapClient, IDisposable
         Fecha = LeerFecha(elemento, "fecha"),
         Tipo = LeerTexto(elemento, "tipo"),
         Accion = LeerTexto(elemento, "accion"),
-        Importe = LeerDecimal(elemento, "importe")
+        Importe = LeerDecimal(elemento, "importe"),
+        CuentaReferencia = LeerTexto(elemento, "cuentaReferencia")
     };
 
     private static string LeerTexto(XElement elemento, string nombre) => elemento.Elements().FirstOrDefault(hijo => hijo.Name.LocalName.Equals(nombre, StringComparison.OrdinalIgnoreCase))?.Value ?? "";

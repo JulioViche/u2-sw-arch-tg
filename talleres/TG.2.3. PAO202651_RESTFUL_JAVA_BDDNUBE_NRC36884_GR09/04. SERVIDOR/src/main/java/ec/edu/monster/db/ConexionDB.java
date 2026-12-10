@@ -15,9 +15,21 @@ public final class ConexionDB {
 
     private ConexionDB() {
         MysqlDataSource mysql = new MysqlDataSource();
-        String url = getParam("EUREKABANK_DB_URL", URL_POR_DEFECTO);
-        mysql.setURL(url);
+        // Variable propia del taller primero: cada taller tiene su base en BDDNUBE; la genérica queda para uso local.
+        mysql.setURL(url());
         fuente = mysql;
+    }
+
+    private static String url() {
+        return getParam("EUREKABANK_TG23_DB_URL", getParam("EUREKABANK_DB_URL", URL_POR_DEFECTO));
+    }
+
+    /** Conexión de la unidad de persistencia JPA: la misma base y credenciales que el acceso JDBC. */
+    public static java.util.Map<String, String> propiedadesJpa() {
+        return java.util.Map.of(
+                "jakarta.persistence.jdbc.url", url(),
+                "jakarta.persistence.jdbc.user", getParam("EUREKABANK_DB_USER", USER_POR_DEFECTO),
+                "jakarta.persistence.jdbc.password", getParam("EUREKABANK_DB_PASSWORD", PASS_POR_DEFECTO));
     }
 
     public static ConexionDB getInstancia() {

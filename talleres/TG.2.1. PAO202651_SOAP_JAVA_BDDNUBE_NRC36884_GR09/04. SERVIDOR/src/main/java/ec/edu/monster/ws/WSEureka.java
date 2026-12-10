@@ -1,5 +1,6 @@
 package ec.edu.monster.ws;
 
+import ec.edu.monster.modelo.Administracion;
 import ec.edu.monster.modelo.AgenciaDto;
 import ec.edu.monster.modelo.CuentaDto;
 import ec.edu.monster.modelo.EstablecimientoDto;
@@ -247,6 +248,81 @@ public class WSEureka {
         } catch (SQLException | RuntimeException e) {
             LOGGER.log(Level.SEVERE, "Error al anular pago QR.", e);
             return -1;
+        }
+    }
+
+    @WebMethod(operationName = "obtenerPerfil")
+    @WebResult(name = "perfil")
+    public Administracion.Perfil obtenerPerfil(@WebParam(name = "token") String token) {
+        return ejecutar(() -> service.perfil(token), "consultar el perfil");
+    }
+
+    @WebMethod(operationName = "obtenerComprobanteQr")
+    @WebResult(name = "comprobanteQr")
+    public Administracion.Comprobante obtenerComprobanteQr(@WebParam(name = "token") String token,
+                                                          @WebParam(name = "referencia") String referencia) {
+        return ejecutar(() -> service.comprobante(token, referencia), "consultar el comprobante");
+    }
+
+    @WebMethod(operationName = "registrarEstablecimiento")
+    @WebResult(name = "establecimiento")
+    public Administracion.ComercioRegistrado registrarEstablecimiento(@WebParam(name = "token") String token,
+            @WebParam(name = "nombre") String nombre, @WebParam(name = "ruc") String ruc,
+            @WebParam(name = "direccion") String direccion, @WebParam(name = "telefono") String telefono,
+            @WebParam(name = "correo") String correo, @WebParam(name = "cuentaReceptora") String cuentaReceptora) {
+        return ejecutar(() -> service.registrarEstablecimiento(token, nombre, ruc, direccion, telefono, correo, cuentaReceptora),
+                "registrar el comercio");
+    }
+
+    @WebMethod(operationName = "emitirCodigoQr")
+    @WebResult(name = "codigoQr")
+    public Administracion.CodigoQr emitirCodigoQr(@WebParam(name = "token") String token,
+                                                 @WebParam(name = "idEstablecimiento") int idEstablecimiento) {
+        return ejecutar(() -> service.emitirCodigoQr(token, idEstablecimiento), "emitir el código QR");
+    }
+
+    @WebMethod(operationName = "listarCodigosQr")
+    @WebResult(name = "codigoQr")
+    public List<Administracion.CodigoQr> listarCodigosQr(@WebParam(name = "token") String token) {
+        return ejecutar(() -> service.listarCodigosQr(token), "listar los códigos QR");
+    }
+
+    @WebMethod(operationName = "listarClientes")
+    @WebResult(name = "cliente")
+    public List<Administracion.ClienteResumen> listarClientes(@WebParam(name = "token") String token,
+                                                             @WebParam(name = "filtro") String filtro) {
+        return ejecutar(() -> service.listarClientes(token, filtro), "listar los clientes");
+    }
+
+    @WebMethod(operationName = "obtenerCliente")
+    @WebResult(name = "cliente")
+    public Administracion.ClienteDetalle obtenerCliente(@WebParam(name = "token") String token,
+                                                       @WebParam(name = "codigo") String codigo) {
+        return ejecutar(() -> service.obtenerCliente(token, codigo), "consultar el cliente");
+    }
+
+    @WebMethod(operationName = "registrarCliente")
+    @WebResult(name = "cliente")
+    public Administracion.ClienteRegistrado registrarCliente(@WebParam(name = "token") String token,
+            @WebParam(name = "paterno") String paterno, @WebParam(name = "materno") String materno,
+            @WebParam(name = "nombre") String nombre, @WebParam(name = "dni") String dni,
+            @WebParam(name = "ciudad") String ciudad, @WebParam(name = "direccion") String direccion,
+            @WebParam(name = "telefono") String telefono, @WebParam(name = "correo") String correo,
+            @WebParam(name = "usuario") String usuario, @WebParam(name = "contrasena") String contrasena,
+            @WebParam(name = "moneda") String moneda) {
+        return ejecutar(() -> service.registrarCliente(token, paterno, materno, nombre, dni, ciudad, direccion, telefono,
+                correo, usuario, contrasena, moneda), "registrar el cliente");
+    }
+
+    /** Fallas SOAP: sesión, permiso y validación devuelven su mensaje; cualquier otro error, uno genérico. */
+    private static <T> T ejecutar(java.util.function.Supplier<T> operacion, String accion) {
+        try {
+            return operacion.get();
+        } catch (SecurityException | IllegalArgumentException | EurekaService.SinPermisoException e) {
+            throw new WebServiceException(e.getMessage());
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "No se pudo " + accion + ".", e);
+            throw new WebServiceException("No se pudo " + accion + ".");
         }
     }
 }

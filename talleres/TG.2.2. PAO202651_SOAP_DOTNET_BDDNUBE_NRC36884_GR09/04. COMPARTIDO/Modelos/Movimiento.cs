@@ -8,6 +8,9 @@ public sealed class Movimiento
     public string Tipo { get; set; } = "";
     public string Accion { get; set; } = "";
     public decimal Importe { get; set; }
+    // Cuenta del otro lado de una transferencia; vacía en otros movimientos.
+    public string CuentaReferencia { get; set; } = "";
+    public string CuentaRelacionada => string.IsNullOrWhiteSpace(CuentaReferencia) ? "—" : CuentaReferencia;
 
     public bool EsIngreso => Accion.Contains("INGRESO", StringComparison.OrdinalIgnoreCase)
         || Accion.Contains("CREDITO", StringComparison.OrdinalIgnoreCase)

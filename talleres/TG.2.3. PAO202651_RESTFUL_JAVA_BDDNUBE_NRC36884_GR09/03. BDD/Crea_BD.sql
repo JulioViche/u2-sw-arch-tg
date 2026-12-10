@@ -322,7 +322,9 @@ CREATE TABLE Credenciales(
     usuario VARCHAR(30) NOT NULL,
     contrasena VARCHAR(255) NOT NULL,
     chr_cliecodigo CHAR(5) NULL,
+    vch_rol VARCHAR(10) NOT NULL DEFAULT 'CLIENTE',
     CONSTRAINT PK_Credenciales PRIMARY KEY (usuario)
+    ,CONSTRAINT chk_credenciales_rol CHECK (vch_rol IN ('CLIENTE', 'ADMIN'))
     ,CONSTRAINT FK_Credenciales_Cliente FOREIGN KEY (chr_cliecodigo) REFERENCES Cliente (chr_cliecodigo)
 ) ENGINE = INNODB;
 

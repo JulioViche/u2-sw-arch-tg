@@ -52,7 +52,8 @@ final class SoapOperacionesSeguras {
             var fila = (org.w3c.dom.Element) nodos.item(i);
             var fecha = fecha(fila);
             movimientos.add(new Movimiento(texto(fila, "cuenta"), Integer.parseInt(texto(fila, "nromov")), fecha,
-                    texto(fila, "tipo"), texto(fila, "accion"), new BigDecimal(texto(fila, "importe"))));
+                    texto(fila, "tipo"), texto(fila, "accion"), new BigDecimal(texto(fila, "importe")),
+                    textoOpcional(fila, "cuentaReferencia")));
         }
         return java.util.List.copyOf(movimientos);
     }
@@ -197,6 +198,30 @@ final class SoapOperacionesSeguras {
                     textoOpcional(el, "fecha")));
         }
         return java.util.List.copyOf(lista);
+    }
+
+    /**
+     * Operación SOAP de perfil/administración: devuelve cada elemento {@code elemento} de la respuesta como mapa
+     * campo → texto; las listas anidadas de cuentas quedan en "cuentas" como lista de mapas.
+     */
+    java.util.List<Map<String, Object>> registros(String operacion, Map<String, String> parametros, String elemento) throws IOException {
+        NodeList nodos = invocar(operacion, parametros).getElementsByTagNameNS("*", elemento);
+        java.util.List<Map<String, Object>> lista = new java.util.ArrayList<>();
+        for (int i = 0; i < nodos.getLength(); i++) {
+            Map<String, Object> fila = new java.util.LinkedHashMap<>();
+            java.util.List<Map<String, Object>> cuentas = new java.util.ArrayList<>();
+            for (org.w3c.dom.Node h = nodos.item(i).getFirstChild(); h != null; h = h.getNextSibling()) {
+                if (!(h instanceof org.w3c.dom.Element campo)) continue;
+                if ("cuentas".equals(campo.getLocalName()) && campo.getElementsByTagNameNS("*", "numero").getLength() > 0) {
+                    cuentas.add(Map.of("numero", texto(campo, "numero"), "moneda", texto(campo, "moneda"), "saldo", texto(campo, "saldo")));
+                } else {
+                    fila.put(campo.getLocalName(), campo.getTextContent().strip());
+                }
+            }
+            if (!cuentas.isEmpty() || "clienteDetalle".equals(elemento)) fila.put("cuentas", cuentas);
+            lista.add(fila);
+        }
+        return lista;
     }
 
     private static String textoOpcional(org.w3c.dom.Element elemento, String nombre) {

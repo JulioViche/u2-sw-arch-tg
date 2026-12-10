@@ -5,7 +5,7 @@
 const mapa = L.map('map').setView([-0.180653, -78.467834], 12);
 
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap contributors'
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Rutas: <a href="https://project-osrm.org/">OSRM</a>'
 }).addTo(mapa);
 
 let ubicacionCliente = null;
@@ -25,6 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btnAplicarManual').addEventListener('click', aplicarCoordenadasManuales);
     document.getElementById('agencia').addEventListener('change', mostrarAgencia);
     document.getElementById('btnRutas').addEventListener('click', calcularRutas);
+    document.getElementById('btnRecomendar').addEventListener('click', recomendarAgencia);
     document.getElementById('criterio').addEventListener('change', () => {
         if (rutasDisponibles.length > 0) {
             seleccionarMejorRuta(rutasDisponibles);
@@ -203,6 +204,56 @@ function mostrarAgencia() {
     mapa.setView(posicion, 14);
 }
 
+// OSRM Table API: tiempo y distancia por carretera desde el origen hacia todas las agencias en una sola consulta.
+async function recomendarAgencia() {
+    const salida = document.getElementById('recomendacion');
+    if (!ubicacionCliente) {
+        document.getElementById('estadoUbicacion').textContent = 'Primero elige un punto de partida.';
+        document.getElementById('btnUbicacion').focus();
+        return;
+    }
+    if (agencias.length === 0) { salida.textContent = 'No hay agencias activas.'; return; }
+    const puntos = [ubicacionCliente, ...agencias.map((a) => [Number(a.latitud), Number(a.longitud)])];
+    const coordenadas = puntos.map(([lat, lng]) => `${lng},${lat}`).join(';');
+    const url = `https://router.project-osrm.org/table/v1/driving/${coordenadas}?sources=0&annotations=duration,distance`;
+    salida.textContent = 'Comparando agencias…';
+    try {
+        const r = await fetch(url);
+        if (!r.ok) throw new Error('Error de comunicación con OSRM');
+        const datos = await r.json();
+        if (datos.code !== 'Ok') throw new Error(datos.message || 'OSRM no pudo comparar las agencias.');
+        const opciones = agencias.map((a, i) => ({ agencia: a, duracion: datos.durations[0][i + 1], distancia: datos.distances[0][i + 1] }))
+            .filter((o) => o.duracion !== null && o.distancia !== null);
+        if (opciones.length === 0) throw new Error('Ninguna agencia es alcanzable por carretera desde el origen.');
+        const criterio = document.getElementById('criterio').value;
+        const maxDur = Math.max(...opciones.map((o) => o.duracion), 1);
+        const maxDist = Math.max(...opciones.map((o) => o.distancia), 1);
+        const puntaje = (o) => criterio === 'tiempo' ? o.duracion
+            : criterio === 'distancia' ? o.distancia
+            : o.duracion / maxDur * 0.5 + o.distancia / maxDist * 0.5;
+        opciones.sort((x, y) => puntaje(x) - puntaje(y));
+
+        const etiquetaCriterio = { tiempo: 'menor tiempo', distancia: 'menor distancia', equilibrada: 'equilibrio entre tiempo y distancia' }[criterio];
+        salida.replaceChildren();
+        const titulo = document.createElement('strong');
+        titulo.textContent = `Recomendada por ${etiquetaCriterio}:`;
+        const lista = document.createElement('ol');
+        opciones.slice(0, 3).forEach((o) => {
+            const li = document.createElement('li');
+            li.textContent = `${o.agencia.nombre} · ${(o.distancia / 1000).toLocaleString('es-EC', { maximumFractionDigits: 1 })} km · ${Math.round(o.duracion / 60)} min`;
+            lista.appendChild(li);
+        });
+        salida.append(titulo, lista);
+
+        document.getElementById('agencia').value = String(opciones[0].agencia.codigo);
+        mostrarAgencia();
+        await calcularRutas();
+    } catch (error) {
+        console.error(error);
+        salida.textContent = 'No se pudo recomendar una agencia. Inténtalo de nuevo.';
+    }
+}
+
 async function calcularRutas() {
     if (!ubicacionCliente) {
         document.getElementById('estadoUbicacion').textContent = 'Primero elige un punto de partida.';
@@ -308,17 +359,28 @@ function seleccionarRuta(indice, rutas) {
         el.setAttribute('aria-pressed', String(el.dataset.indice === String(indice)));
     });
 
+    // Alternativas en azul debajo; la recomendada/seleccionada en verde encima. Clic en una alternativa la selecciona.
+    rutas.forEach((ruta, i) => {
+        if (i === indice) return;
+        const alterna = L.geoJSON(ruta.geometry, { style: { color: '#2563eb', weight: 5, opacity: 0.6, dashArray: '8 6' } })
+            .bindTooltip(`Alternativa: ruta ${i + 1}`)
+            .on('click', () => seleccionarRuta(i, rutas))
+            .addTo(mapa);
+        rutasDibujadas.push(alterna);
+    });
     const linea = L.geoJSON(rutaSeleccionada.geometry, {
         style: {
-            color: '#0066cc',
-            weight: 6,
-            opacity: 0.85
+            color: '#16a34a',
+            weight: 7,
+            opacity: 0.9
         }
-    }).addTo(mapa);
+    }).bindTooltip(`Ruta ${indice + 1} (seleccionada)`).addTo(mapa);
     rutasDibujadas.push(linea);
     mapa.fitBounds(linea.getBounds(), { padding: [30, 30] });
 
-    document.getElementById('estadoRutas').textContent = `Ruta ${indice + 1} seleccionada en el mapa.`;
+    document.getElementById('estadoRutas').textContent = rutas.length > 1
+        ? `Ruta ${indice + 1} en verde; ${rutas.length - 1} alternativa(s) en azul.`
+        : `Ruta ${indice + 1} en verde (OSRM no devolvió alternativas).`;
 
     mostrarInstrucciones(rutaSeleccionada);
 }

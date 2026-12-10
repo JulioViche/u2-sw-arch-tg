@@ -4,9 +4,10 @@ using ec.edu.monster.Servicios;
 namespace ec.edu.monster.Controladores;
 
 [ServiceBehavior(Name = ContratoEureka.NombreServicio, Namespace = ContratoEureka.EspacioNombres, InstanceContextMode = InstanceContextMode.PerCall)]
-public sealed class ControladorEurekaSoap(EurekaBankService servicio, ILogger<ControladorEurekaSoap> logger) : IContratoEureka
+public sealed class ControladorEurekaSoap(EurekaBankService servicio, AdministracionService admin, ILogger<ControladorEurekaSoap> logger) : IContratoEureka
 {
     private readonly EurekaBankService _servicio = servicio;
+    private readonly AdministracionService _admin = admin;
     private readonly ILogger<ControladorEurekaSoap> _logger = logger;
 
     public async Task<int> LoginAsync(string usuario, string contrasena)
@@ -120,5 +121,51 @@ public sealed class ControladorEurekaSoap(EurekaBankService servicio, ILogger<Co
         try { return await _servicio.AnularPagoQrAsync(token, referencia) ? 1 : -1; }
         catch (UnauthorizedAccessException) { throw new FaultException("Token ausente, inválido o caducado.", new FaultCode("Sender")); }
         catch (Exception ex) { _logger.LogError(ex, "Error al anular pago QR."); return -1; }
+    }
+
+    public Task<ec.edu.monster.Modelos.Perfil> ObtenerPerfilAsync(string? token) =>
+        EjecutarAsync(() => _admin.ObtenerPerfilAsync(token), "obtenerPerfil");
+
+    public Task<ec.edu.monster.Modelos.ComprobanteQr> ObtenerComprobanteQrAsync(string? token, string? referencia) =>
+        EjecutarAsync(() => _admin.ObtenerComprobanteQrAsync(token, referencia), "obtenerComprobanteQr");
+
+    public Task<ec.edu.monster.Modelos.Establecimiento> RegistrarEstablecimientoAsync(string? token, string? nombre, string? ruc, string? direccion, string? telefono, string? correo, string? cuentaReceptora) =>
+        EjecutarAsync(() => _admin.RegistrarEstablecimientoAsync(token, nombre, ruc, direccion, telefono, correo, cuentaReceptora), "registrarEstablecimiento");
+
+    public Task<ec.edu.monster.Modelos.CodigoQrEmitido> EmitirCodigoQrAsync(string? token, int idEstablecimiento) =>
+        EjecutarAsync(() => _admin.EmitirCodigoQrAsync(token, idEstablecimiento), "emitirCodigoQr");
+
+    public Task<List<ec.edu.monster.Modelos.CodigoQrEmitido>> ListarCodigosQrAsync(string? token) =>
+        EjecutarAsync(() => _admin.ListarCodigosQrAsync(token), "listarCodigosQr");
+
+    public Task<List<ec.edu.monster.Modelos.ClienteResumen>> ListarClientesAsync(string? token, string? filtro) =>
+        EjecutarAsync(() => _admin.ListarClientesAsync(token, filtro), "listarClientes");
+
+    public Task<ec.edu.monster.Modelos.ClienteDetalle> ObtenerClienteAsync(string? token, string? codigo) =>
+        EjecutarAsync(() => _admin.ObtenerClienteAsync(token, codigo), "obtenerCliente");
+
+    public Task<ec.edu.monster.Modelos.ClienteRegistrado> RegistrarClienteAsync(string? token, string? paterno, string? materno, string? nombre, string? dni, string? ciudad, string? direccion, string? telefono, string? correo, string? usuario, string? contrasena, string? moneda) =>
+        EjecutarAsync(() => _admin.RegistrarClienteAsync(token, paterno, materno, nombre, dni, ciudad, direccion, telefono, correo, usuario, contrasena, moneda), "registrarCliente");
+
+    public Task<ec.edu.monster.Modelos.SolicitudPago> CrearSolicitudPagoAsync(string? token, int idEstablecimiento, decimal importe) =>
+        EjecutarAsync(() => _admin.CrearSolicitudPagoAsync(token, idEstablecimiento, importe), "crearSolicitudPago");
+
+    public Task<ec.edu.monster.Modelos.SolicitudPago> ResolverSolicitudPagoAsync(string? token, string? tokenSolicitud) =>
+        EjecutarAsync(() => _admin.ResolverSolicitudPagoAsync(token, tokenSolicitud), "resolverSolicitudPago");
+
+    /// <summary>Sin sesión o sin rol → fallo "Sender"; validación → fallo con el motivo; otro error → fallo genérico "Server".</summary>
+    private async Task<T> EjecutarAsync<T>(Func<Task<T>> operacion, string nombre)
+    {
+        try { return await operacion(); }
+        catch (UnauthorizedAccessException) { throw new FaultException("Token ausente, inválido o caducado.", new FaultCode("Sender")); }
+        catch (Exception ex) when (ex is SinPermisoException or ArgumentException or InvalidOperationException)
+        {
+            throw new FaultException(ex.Message, new FaultCode("Sender"));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Falló la operación {Operacion}.", nombre);
+            throw new FaultException("No se pudo completar la operación.", new FaultCode("Server"));
+        }
     }
 }

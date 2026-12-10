@@ -143,7 +143,8 @@ public final class EurekaService {
             Element m = (Element) nodos.item(i);
             resultado.add(new Movimiento(texto(m, "cuenta"),
                     Integer.parseInt(texto(m, "nromov")), texto(m, "fecha"),
-                    texto(m, "tipo"), texto(m, "accion"), new BigDecimal(texto(m, "importe"))));
+                    texto(m, "tipo"), texto(m, "accion"), new BigDecimal(texto(m, "importe")),
+                    textoOpcional(m, "cuentaReferencia")));
         }
         return List.copyOf(resultado);
     }

@@ -12,11 +12,12 @@ public sealed class SqlEurekaBankRepository(ISqlConnectionFactory connectionFact
         await using var connection = connectionFactory.CreateConnection();
         await connection.OpenAsync(cancellationToken);
         await using var command = new SqlCommand(
-            "SELECT contrasena, chr_cliecodigo FROM dbo.Credenciales WHERE usuario = @usuario;", connection);
+            "SELECT contrasena, chr_cliecodigo, vch_rol FROM dbo.Credenciales WHERE usuario = @usuario;", connection);
         command.Parameters.Add("@usuario", SqlDbType.VarChar, 30).Value = usuario;
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         return await reader.ReadAsync(cancellationToken)
-            ? new CredencialUsuario(reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1).TrimEnd())
+            ? new CredencialUsuario(reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1).TrimEnd(),
+                reader.GetString(2).Trim())
             : null;
     }
 
@@ -41,7 +42,7 @@ public sealed class SqlEurekaBankRepository(ISqlConnectionFactory connectionFact
     {
         const string sql = """
             SELECT m.int_movinumero, m.chr_cuencodigo, m.dtt_movifecha,
-                   t.vch_tipodescripcion, t.vch_tipoaccion, m.dec_moviimporte
+                   t.vch_tipodescripcion, t.vch_tipoaccion, m.dec_moviimporte, m.chr_cuenreferencia
             FROM dbo.Movimiento AS m
             INNER JOIN dbo.TipoMovimiento AS t ON t.chr_tipocodigo = m.chr_tipocodigo
             INNER JOIN dbo.Cuenta AS c ON c.chr_cuencodigo = m.chr_cuencodigo
@@ -64,7 +65,8 @@ public sealed class SqlEurekaBankRepository(ISqlConnectionFactory connectionFact
                 new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime(2), DateTimeKind.Utc)),
                 reader.GetString(3),
                 reader.GetString(4),
-                reader.GetDecimal(5)));
+                reader.GetDecimal(5),
+                reader.IsDBNull(6) ? null : reader.GetString(6).TrimEnd()));
         }
 
         return movimientos;
@@ -454,14 +456,37 @@ public sealed class SqlEurekaBankRepository(ISqlConnectionFactory connectionFact
             var existente = await BuscarPagoPorIdempotenciaAsync(connection, tx, claveIdempotencia, cancellationToken);
             if (existente is not null) { await tx.CommitAsync(cancellationToken); return existente; }
 
-            int idQr, idEst;
+            int? idQr = null, idSolicitud = null;
+            int idEst;
             string nombreEst, cuentaComercio;
-            await using (var cmd = new SqlCommand(
-                "SELECT q.int_qrid, e.int_estid, e.vch_estnombre, e.chr_cuencodigo " +
-                "FROM dbo.CodigoQR q JOIN dbo.Establecimiento e ON e.int_estid = q.int_estid " +
-                "WHERE q.chr_qrtoken = @tok AND q.vch_qrestado = 'ACTIVO' AND e.vch_estestado = 'ACTIVO' " +
-                "AND (q.dtt_qrexpiracion IS NULL OR q.dtt_qrexpiracion > SYSDATETIME());", connection, tx))
+            if (tokenLimpio.Length == LongitudTokenSolicitud)
             {
+                // QR dinámico: el importe lo fija la solicitud en el servidor; el que envía el cliente se ignora.
+                await using var cmd = new SqlCommand(
+                    "SELECT s.int_solid, e.int_estid, e.vch_estnombre, e.chr_cuencodigo, s.dec_solimporte, s.bit_solpagada, " +
+                    "CASE WHEN s.dtt_solexpiracion > SYSDATETIME() THEN 1 ELSE 0 END " +
+                    "FROM dbo.SolicitudPagoQR s WITH (UPDLOCK, HOLDLOCK) JOIN dbo.Establecimiento e ON e.int_estid = s.int_estid " +
+                    "WHERE s.chr_soltoken = @tok AND e.vch_estestado = 'ACTIVO';", connection, tx);
+                cmd.Parameters.Add("@tok", SqlDbType.Char, LongitudTokenSolicitud).Value = tokenLimpio;
+                await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+                if (!await r.ReadAsync(cancellationToken))
+                    throw new InvalidOperationException("La solicitud de pago no existe o el comercio no está activo.");
+                if (r.GetBoolean(5)) throw new InvalidOperationException("Esta solicitud de pago ya fue pagada.");
+                if (r.GetInt32(6) == 0) throw new InvalidOperationException("La solicitud de pago venció; pida al comercio un nuevo código.");
+                idSolicitud = r.GetInt32(0);
+                idEst = r.GetInt32(1);
+                nombreEst = r.GetString(2);
+                cuentaComercio = r.GetString(3).TrimEnd();
+                importe = r.GetDecimal(4);
+            }
+            else
+            {
+                if (importe <= 0m) throw new ArgumentException("El importe debe ser mayor que cero.");
+                await using var cmd = new SqlCommand(
+                    "SELECT q.int_qrid, e.int_estid, e.vch_estnombre, e.chr_cuencodigo " +
+                    "FROM dbo.CodigoQR q JOIN dbo.Establecimiento e ON e.int_estid = q.int_estid " +
+                    "WHERE q.chr_qrtoken = @tok AND q.vch_qrestado = 'ACTIVO' AND e.vch_estestado = 'ACTIVO' " +
+                    "AND (q.dtt_qrexpiracion IS NULL OR q.dtt_qrexpiracion > SYSDATETIME());", connection, tx);
                 cmd.Parameters.Add("@tok", SqlDbType.Char, 36).Value = tokenLimpio;
                 await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
                 if (!await r.ReadAsync(cancellationToken))
@@ -486,10 +511,17 @@ public sealed class SqlEurekaBankRepository(ISqlConnectionFactory connectionFact
             var origen = bloqueadas[cuentaOrigen];
             if (origen.CodigoCliente != codigoCliente)
                 throw new InvalidOperationException("La cuenta origen no pertenece al cliente autenticado.");
+            var comercio = bloqueadas[cuentaComercio];
+            if (origen.Estado != "ACTIVO" || comercio.Estado != "ACTIVO")
+                throw new InvalidOperationException("La cuenta origen o la cuenta del comercio no está activa.");
+            // Sin conversión: el importe se debita y acredita tal cual, así que ambas cuentas deben tener la misma moneda.
+            if (origen.Moneda != comercio.Moneda)
+                throw new InvalidOperationException(
+                    $"El comercio recibe pagos en {CodigoMoneda(comercio.Moneda)}; pague desde una cuenta en esa moneda.");
             if (origen.Saldo < importe)
                 throw new InvalidOperationException("Saldo insuficiente para realizar el pago QR.");
 
-            var moneda = origen.Moneda == "02" ? "USD" : "PEN";
+            var moneda = CodigoMoneda(origen.Moneda);
             var referencia = "QR-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
 
             await ActualizarSaldoQrAsync(connection, tx, cuentaOrigen, -importe, cancellationToken);
@@ -503,20 +535,29 @@ public sealed class SqlEurekaBankRepository(ISqlConnectionFactory connectionFact
 
             await using (var cmd = new SqlCommand(
                 "INSERT INTO dbo.PagoQR (vch_pagoreferencia, chr_cliecodigo, chr_cuenorigen, int_estid, int_qrid, " +
-                "dec_pagoimporte, vch_pagomoneda, vch_pagoestado, vch_pagoidempotencia) " +
-                "VALUES (@ref, @cli, @orig, @est, @qr, @imp, @mon, 'PAGADO', @idemp);", connection, tx))
+                "int_solid, dec_pagoimporte, vch_pagomoneda, vch_pagoestado, vch_pagoidempotencia) OUTPUT INSERTED.int_pagoid " +
+                "VALUES (@ref, @cli, @orig, @est, @qr, @sol, @imp, @mon, 'PAGADO', @idemp);", connection, tx))
             {
                 cmd.Parameters.Add("@ref", SqlDbType.VarChar, 50).Value = referencia;
                 cmd.Parameters.Add("@cli", SqlDbType.Char, 5).Value = codigoCliente;
                 cmd.Parameters.Add("@orig", SqlDbType.Char, 8).Value = cuentaOrigen;
                 cmd.Parameters.Add("@est", SqlDbType.Int).Value = idEst;
-                cmd.Parameters.Add("@qr", SqlDbType.Int).Value = idQr;
+                cmd.Parameters.Add("@qr", SqlDbType.Int).Value = (object?)idQr ?? DBNull.Value;
+                cmd.Parameters.Add("@sol", SqlDbType.Int).Value = (object?)idSolicitud ?? DBNull.Value;
                 cmd.Parameters.Add("@imp", SqlDbType.Decimal).Value = importe;
                 cmd.Parameters["@imp"].Precision = 12;
                 cmd.Parameters["@imp"].Scale = 2;
                 cmd.Parameters.Add("@mon", SqlDbType.VarChar, 3).Value = moneda;
                 cmd.Parameters.Add("@idemp", SqlDbType.VarChar, 64).Value = claveIdempotencia;
-                await cmd.ExecuteNonQueryAsync(cancellationToken);
+                var idPago = (int)(await cmd.ExecuteScalarAsync(cancellationToken))!;
+                if (idSolicitud is not null)
+                {
+                    await using var marcar = new SqlCommand(
+                        "UPDATE dbo.SolicitudPagoQR SET bit_solpagada = 1, int_pagoid = @pago WHERE int_solid = @sol;", connection, tx);
+                    marcar.Parameters.Add("@pago", SqlDbType.Int).Value = idPago;
+                    marcar.Parameters.Add("@sol", SqlDbType.Int).Value = idSolicitud;
+                    await marcar.ExecuteNonQueryAsync(cancellationToken);
+                }
             }
 
             await tx.CommitAsync(cancellationToken);
@@ -660,6 +701,9 @@ public sealed class SqlEurekaBankRepository(ISqlConnectionFactory connectionFact
         await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    /// <summary>Token de una SolicitudPagoQR: 32 bytes aleatorios en hexadecimal.</summary>
+    public const int LongitudTokenSolicitud = 64;
+
     private static string LimpiarTokenQr(string tokenQr)
     {
         var t = (tokenQr ?? string.Empty).Trim();
@@ -681,6 +725,202 @@ public sealed class SqlEurekaBankRepository(ISqlConnectionFactory connectionFact
                 reader.GetDecimal(2), reader.GetString(3).TrimEnd())
             : null;
     }
+
+    public async Task<PerfilResponse?> ObtenerPerfilAsync(string codigoCliente, string usuario, string rol, CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT vch_clienombre, vch_cliepaterno, vch_cliematerno, chr_cliedni, vch_clieciudad,
+                   vch_cliedireccion, ISNULL(vch_clietelefono, ''), ISNULL(vch_clieemail, '')
+            FROM dbo.Cliente WHERE chr_cliecodigo = @cli;
+            """;
+        await using var connection = connectionFactory.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        await using var cmd = new SqlCommand(sql, connection);
+        cmd.Parameters.Add("@cli", SqlDbType.Char, 5).Value = codigoCliente;
+        await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+        if (!await r.ReadAsync(cancellationToken)) return null;
+        var nombre = $"{r.GetString(0).Trim()} {r.GetString(1).Trim()} {r.GetString(2).Trim()}".Trim();
+        return new PerfilResponse(codigoCliente, usuario, nombre, r.GetString(3).Trim(), r.GetString(4).Trim(),
+            r.GetString(5).Trim(), r.GetString(6).Trim(), r.GetString(7).Trim(), rol);
+    }
+
+    public async Task<EstablecimientoResponse> RegistrarEstablecimientoAsync(RegistrarEstablecimientoRequest s, CancellationToken cancellationToken)
+    {
+        await using var connection = connectionFactory.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        try
+        {
+            var cuenta = await BloquearCuentaQrAsync(connection, tx, s.CuentaReceptora!, cancellationToken);
+            if (cuenta is null || cuenta.Estado != "ACTIVO")
+                throw new ArgumentException("La cuenta receptora no existe o no está ACTIVA.");
+
+            await using (var cmd = new SqlCommand(
+                "SELECT SUM(CASE WHEN vch_estruc = @ruc THEN 1 ELSE 0 END), SUM(CASE WHEN chr_cuencodigo = @cuenta THEN 1 ELSE 0 END) " +
+                "FROM dbo.Establecimiento WITH (UPDLOCK, HOLDLOCK);", connection, tx))
+            {
+                cmd.Parameters.Add("@ruc", SqlDbType.VarChar, 20).Value = s.Ruc;
+                cmd.Parameters.Add("@cuenta", SqlDbType.Char, 8).Value = s.CuentaReceptora;
+                await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+                await r.ReadAsync(cancellationToken);
+                if (!r.IsDBNull(0) && r.GetInt32(0) > 0) throw new ArgumentException("Ya existe un comercio con ese RUC.");
+                if (!r.IsDBNull(1) && r.GetInt32(1) > 0) throw new ArgumentException("La cuenta receptora ya está asignada a otro comercio.");
+            }
+
+            int idEst;
+            await using (var cmd = new SqlCommand(
+                "INSERT INTO dbo.Establecimiento (vch_estnombre, vch_estruc, vch_estdireccion, vch_esttelefono, vch_estcorreo, chr_cuencodigo, vch_estestado) " +
+                "OUTPUT INSERTED.int_estid VALUES (@nom, @ruc, @dir, @tel, @cor, @cuenta, 'ACTIVO');", connection, tx))
+            {
+                cmd.Parameters.Add("@nom", SqlDbType.VarChar, 120).Value = s.Nombre;
+                cmd.Parameters.Add("@ruc", SqlDbType.VarChar, 20).Value = s.Ruc;
+                cmd.Parameters.Add("@dir", SqlDbType.VarChar, 200).Value = s.Direccion;
+                cmd.Parameters.Add("@tel", SqlDbType.VarChar, 20).Value = string.IsNullOrEmpty(s.Telefono) ? DBNull.Value : s.Telefono;
+                cmd.Parameters.Add("@cor", SqlDbType.VarChar, 120).Value = string.IsNullOrEmpty(s.Correo) ? DBNull.Value : s.Correo;
+                cmd.Parameters.Add("@cuenta", SqlDbType.Char, 8).Value = s.CuentaReceptora;
+                idEst = (int)(await cmd.ExecuteScalarAsync(cancellationToken))!;
+            }
+
+            var token = Guid.NewGuid().ToString();
+            await InsertarCodigoQrAsync(connection, tx, idEst, token, cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+            return new EstablecimientoResponse(idEst, s.Nombre!, s.Ruc!, s.Direccion!, s.Telefono ?? "", s.Correo ?? "",
+                s.CuentaReceptora!, token, "ACTIVO");
+        }
+        catch
+        {
+            await tx.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    public async Task<CodigoQrResponse> EmitirCodigoQrAsync(int idEstablecimiento, CancellationToken cancellationToken)
+    {
+        await using var connection = connectionFactory.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+        try
+        {
+            string nombre;
+            await using (var cmd = new SqlCommand(
+                "SELECT vch_estnombre FROM dbo.Establecimiento WITH (UPDLOCK, HOLDLOCK) WHERE int_estid = @id AND vch_estestado = 'ACTIVO';",
+                connection, tx))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = idEstablecimiento;
+                nombre = await cmd.ExecuteScalarAsync(cancellationToken) as string
+                    ?? throw new ArgumentException("El comercio no existe o no está activo.");
+            }
+
+            // Un comercio tiene un solo QR activo: el nuevo reemplaza al anterior (igual que TG 2.3).
+            await using (var cmd = new SqlCommand(
+                "UPDATE dbo.CodigoQR SET vch_qrestado = 'INACTIVO' WHERE int_estid = @id AND vch_qrestado = 'ACTIVO';", connection, tx))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = idEstablecimiento;
+                await cmd.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            var token = Guid.NewGuid().ToString();
+            var (idQr, creacion) = await InsertarCodigoQrAsync(connection, tx, idEstablecimiento, token, cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+            return new CodigoQrResponse(idQr, idEstablecimiento, nombre, token, "ACTIVO",
+                creacion.ToString("yyyy-MM-ddTHH:mm:ss"), "");
+        }
+        catch
+        {
+            await tx.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    public async Task<IReadOnlyList<CodigoQrResponse>> ListarCodigosQrAsync(CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT q.int_qrid, q.int_estid, e.vch_estnombre, q.chr_qrtoken, q.vch_qrestado, q.dtt_qrcreacion, q.dtt_qrexpiracion
+            FROM dbo.CodigoQR q JOIN dbo.Establecimiento e ON e.int_estid = q.int_estid
+            ORDER BY q.int_qrid DESC;
+            """;
+        var lista = new List<CodigoQrResponse>();
+        await using var connection = connectionFactory.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        await using var cmd = new SqlCommand(sql, connection);
+        await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+        while (await r.ReadAsync(cancellationToken))
+        {
+            lista.Add(new CodigoQrResponse(r.GetInt32(0), r.GetInt32(1), r.GetString(2), r.GetString(3).TrimEnd(),
+                r.GetString(4), r.GetDateTime(5).ToString("yyyy-MM-ddTHH:mm:ss"),
+                r.IsDBNull(6) ? "" : r.GetDateTime(6).ToString("yyyy-MM-ddTHH:mm:ss")));
+        }
+        return lista;
+    }
+
+    public async Task<EstablecimientoResponse?> BuscarEstablecimientoPorTokenAsync(string tokenQr, CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT e.int_estid, e.vch_estnombre, e.vch_estruc, e.vch_estdireccion,
+                   ISNULL(e.vch_esttelefono, ''), ISNULL(e.vch_estcorreo, ''),
+                   e.chr_cuencodigo, q.chr_qrtoken, e.vch_estestado
+            FROM dbo.CodigoQR q JOIN dbo.Establecimiento e ON e.int_estid = q.int_estid
+            WHERE q.chr_qrtoken = @tok AND q.vch_qrestado = 'ACTIVO' AND e.vch_estestado = 'ACTIVO'
+              AND (q.dtt_qrexpiracion IS NULL OR q.dtt_qrexpiracion > SYSDATETIME())
+            UNION ALL
+            SELECT e.int_estid, e.vch_estnombre, e.vch_estruc, e.vch_estdireccion,
+                   ISNULL(e.vch_esttelefono, ''), ISNULL(e.vch_estcorreo, ''),
+                   e.chr_cuencodigo, s.chr_soltoken, e.vch_estestado
+            FROM dbo.SolicitudPagoQR s JOIN dbo.Establecimiento e ON e.int_estid = s.int_estid
+            WHERE s.chr_soltoken = @tok AND e.vch_estestado = 'ACTIVO';
+            """;
+        await using var connection = connectionFactory.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        await using var cmd = new SqlCommand(sql, connection);
+        cmd.Parameters.Add("@tok", SqlDbType.VarChar, LongitudTokenSolicitud).Value = LimpiarTokenQr(tokenQr);
+        await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+        return await r.ReadAsync(cancellationToken)
+            ? new EstablecimientoResponse(r.GetInt32(0), r.GetString(1), r.GetString(2), r.GetString(3),
+                r.GetString(4), r.GetString(5), r.GetString(6).TrimEnd(), r.GetString(7).TrimEnd(), r.GetString(8))
+            : null;
+    }
+
+    public async Task<ComprobanteQrResponse?> ObtenerComprobanteQrAsync(string codigoCliente, string referencia, CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT p.vch_pagoreferencia, p.dtt_pagofecha, e.vch_estnombre, e.vch_estruc, p.chr_cuenorigen,
+                   e.chr_cuencodigo, p.dec_pagoimporte, p.vch_pagomoneda, p.vch_pagoestado
+            FROM dbo.PagoQR p JOIN dbo.Establecimiento e ON e.int_estid = p.int_estid
+            WHERE p.vch_pagoreferencia = @ref AND p.chr_cliecodigo = @cli;
+            """;
+        await using var connection = connectionFactory.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        await using var cmd = new SqlCommand(sql, connection);
+        cmd.Parameters.Add("@ref", SqlDbType.VarChar, 50).Value = referencia;
+        cmd.Parameters.Add("@cli", SqlDbType.Char, 5).Value = codigoCliente;
+        await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+        return await r.ReadAsync(cancellationToken)
+            ? new ComprobanteQrResponse(r.GetString(0), r.GetDateTime(1).ToString("yyyy-MM-ddTHH:mm:ss"),
+                r.GetString(2), r.GetString(3), r.GetString(4).TrimEnd(), r.GetString(5).TrimEnd(),
+                r.GetDecimal(6), r.GetString(7), r.GetString(8))
+            : null;
+    }
+
+    private static async Task<(int IdQr, DateTime Creacion)> InsertarCodigoQrAsync(SqlConnection connection, SqlTransaction tx, int idEstablecimiento,
+        string token, CancellationToken cancellationToken)
+    {
+        await using var cmd = new SqlCommand(
+            "INSERT INTO dbo.CodigoQR (int_estid, chr_qrtoken, vch_qrestado) OUTPUT INSERTED.int_qrid, INSERTED.dtt_qrcreacion VALUES (@id, @tok, 'ACTIVO');",
+            connection, tx);
+        cmd.Parameters.Add("@id", SqlDbType.Int).Value = idEstablecimiento;
+        cmd.Parameters.Add("@tok", SqlDbType.Char, 36).Value = token;
+        await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+        await r.ReadAsync(cancellationToken);
+        return (r.GetInt32(0), r.GetDateTime(1));
+    }
+
+    private static string CodigoMoneda(string codigo) => codigo switch
+    {
+        "01" => "PEN",
+        "02" => "USD",
+        "03" => "EUR",
+        _ => codigo
+    };
 
     private sealed record CuentaTransferencia(string CodigoCliente, string Moneda, decimal Saldo, string Estado);
 }

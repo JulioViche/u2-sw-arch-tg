@@ -83,6 +83,47 @@ public final class ClienteEurekaRest {
         return json.readValue(getJson(token, baseUrl + "/agencias"), new TypeReference<>() { });
     }
 
+    /** Datos del titular de la sesión, incluido su rol (CLIENTE o ADMIN). */
+    public JsonNode perfil(String token) throws IOException, InterruptedException {
+        return json.readTree(getJson(token, baseUrl + "/perfil"));
+    }
+
+    /** ADMIN: códigos QR emitidos, con su comercio y estado. */
+    public JsonNode listarCodigosQr(String token) throws IOException, InterruptedException {
+        return json.readTree(getJson(token, baseUrl + "/qr/codigos"));
+    }
+
+    /** ADMIN: emite un QR nuevo para el comercio; el anterior queda inactivo. */
+    public JsonNode emitirCodigoQr(String token, int idEstablecimiento) throws IOException, InterruptedException {
+        return enviar(token, "POST", "/qr/emitir", Map.of("idEstablecimiento", idEstablecimiento));
+    }
+
+    /** ADMIN: registra un comercio (nombre, ruc, direccion, telefono, correo, cuentaReceptora) y su primer QR. */
+    public JsonNode registrarEstablecimiento(String token, Map<String, String> datos) throws IOException, InterruptedException {
+        return enviar(token, "POST", "/qr/establecimientos", datos);
+    }
+
+    /** ADMIN: clientes del banco (filtro por código, documento o nombre). */
+    public JsonNode listarClientes(String token, String filtro) throws IOException, InterruptedException {
+        String q = filtro == null || filtro.isBlank() ? "" : "?filtro=" + URLEncoder.encode(filtro.strip(), StandardCharsets.UTF_8);
+        return json.readTree(getJson(token, baseUrl + "/admin/clientes" + q));
+    }
+
+    /** ADMIN: datos de un cliente con sus cuentas. */
+    public JsonNode obtenerCliente(String token, String codigo) throws IOException, InterruptedException {
+        return json.readTree(getJson(token, baseUrl + "/admin/clientes/" + URLEncoder.encode(codigo, StandardCharsets.UTF_8)));
+    }
+
+    /** ADMIN: registra un cliente con su primera cuenta y su usuario de acceso. */
+    public JsonNode registrarCliente(String token, Map<String, String> datos) throws IOException, InterruptedException {
+        return enviar(token, "POST", "/admin/clientes", datos);
+    }
+
+    /** Comprobante de un pago QR del cliente. */
+    public JsonNode comprobante(String token, String referencia) throws IOException, InterruptedException {
+        return json.readTree(getJson(token, baseUrl + "/qr/pagos/" + URLEncoder.encode(referencia, StandardCharsets.UTF_8).replace("+", "%20")));
+    }
+
     public List<Establecimiento> listarEstablecimientos(String token) throws IOException, InterruptedException {
         return json.readValue(getJson(token, baseUrl + "/qr/establecimientos"), new TypeReference<>() { });
     }
@@ -132,7 +173,14 @@ public final class ClienteEurekaRest {
         return json.readTree(respuesta.body());
     }
 
-    private static void revisar(HttpResponse<String> respuesta) throws IOException {
-        if (respuesta.statusCode() < 200 || respuesta.statusCode() >= 300) throw new IOException("El servidor respondió HTTP " + respuesta.statusCode() + ".");
+    /** Si el servidor rechaza la petición, usa su mensaje {"error": ...}; los 401 conservan "HTTP 401" para cerrar la sesión local. */
+    private void revisar(HttpResponse<String> respuesta) throws IOException {
+        int estado = respuesta.statusCode();
+        if (estado >= 200 && estado < 300) return;
+        if (estado == 401) throw new IOException("Sesión caducada o no iniciada (HTTP 401).");
+        String detalle = "";
+        try { detalle = json.readTree(respuesta.body()).path("error").asText(""); } catch (IOException | RuntimeException ignorada) { }
+        if (detalle.isBlank()) detalle = estado == 403 ? "No tiene permiso para esta operación (HTTP 403)." : "El servidor respondió HTTP " + estado + ".";
+        throw new IOException(detalle);
     }
 }

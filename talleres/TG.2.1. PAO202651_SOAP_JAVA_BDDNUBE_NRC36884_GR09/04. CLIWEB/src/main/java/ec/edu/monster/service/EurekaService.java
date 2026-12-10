@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URL;
 import java.util.List;
+import java.util.Map;
 
 public final class EurekaService {
     private static final String ENDPOINT_PREDETERMINADO =
@@ -107,5 +108,50 @@ public final class EurekaService {
 
     public boolean anularPagoQr(String token, String referencia) throws java.io.IOException {
         return seguras.anularPagoQr(token, referencia);
+    }
+
+    // --- Perfil, comprobante y administración (operaciones SOAP con respuesta en mapas campo → valor) ---
+
+    public Map<String, Object> obtenerPerfil(String token) throws java.io.IOException {
+        return uno(seguras.registros("obtenerPerfil", Map.of("token", token), "perfil"));
+    }
+
+    public Map<String, Object> obtenerComprobante(String token, String referencia) throws java.io.IOException {
+        return uno(seguras.registros("obtenerComprobanteQr", Map.of("token", token, "referencia", referencia), "comprobanteQr"));
+    }
+
+    public List<Map<String, Object>> listarCodigosQr(String token) throws java.io.IOException {
+        return seguras.registros("listarCodigosQr", Map.of("token", token), "codigoQr");
+    }
+
+    public Map<String, Object> emitirCodigoQr(String token, int idEstablecimiento) throws java.io.IOException {
+        return uno(seguras.registros("emitirCodigoQr", Map.of("token", token, "idEstablecimiento", String.valueOf(idEstablecimiento)), "codigoQr"));
+    }
+
+    /** datos: nombre, ruc, direccion, telefono, correo, cuentaReceptora. */
+    public Map<String, Object> registrarEstablecimiento(String token, Map<String, String> datos) throws java.io.IOException {
+        Map<String, String> p = new java.util.LinkedHashMap<>(datos);
+        p.put("token", token);
+        return uno(seguras.registros("registrarEstablecimiento", p, "establecimiento"));
+    }
+
+    public List<Map<String, Object>> listarClientes(String token, String filtro) throws java.io.IOException {
+        return seguras.registros("listarClientes", Map.of("token", token, "filtro", filtro == null ? "" : filtro), "cliente");
+    }
+
+    public Map<String, Object> obtenerCliente(String token, String codigo) throws java.io.IOException {
+        return uno(seguras.registros("obtenerCliente", Map.of("token", token, "codigo", codigo), "cliente"));
+    }
+
+    /** datos: paterno, materno, nombre, dni, ciudad, direccion, telefono, correo, usuario, contrasena, moneda. */
+    public Map<String, Object> registrarCliente(String token, Map<String, String> datos) throws java.io.IOException {
+        Map<String, String> p = new java.util.LinkedHashMap<>(datos);
+        p.put("token", token);
+        return uno(seguras.registros("registrarCliente", p, "cliente"));
+    }
+
+    private static Map<String, Object> uno(List<Map<String, Object>> lista) throws java.io.IOException {
+        if (lista.isEmpty()) throw new java.io.IOException("Respuesta SOAP vacía.");
+        return lista.get(0);
     }
 }

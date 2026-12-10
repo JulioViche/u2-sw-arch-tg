@@ -14,12 +14,25 @@ public final class ConexionDB {
     private ConexionDB() {
     }
 
+    private static String url() {
+        return getParam("EUREKABANK_TG21_DB_URL", getParam("EUREKABANK_DB_URL", URL_POR_DEFECTO));
+    }
+
+    /** Conexión de la unidad de persistencia JPA: la misma base y credenciales que el acceso JDBC. */
+    public static java.util.Map<String, String> propiedadesJpa() {
+        return java.util.Map.of(
+                "jakarta.persistence.jdbc.url", url(),
+                "jakarta.persistence.jdbc.user", getParam("EUREKABANK_DB_USER", USER_POR_DEFECTO),
+                "jakarta.persistence.jdbc.password", getParam("EUREKABANK_DB_PASSWORD", PASS_POR_DEFECTO));
+    }
+
     public static ConexionDB getInstancia() {
         return INSTANCIA;
     }
 
     public Connection getConnection() throws SQLException {
-        String url = getParam("EUREKABANK_DB_URL", URL_POR_DEFECTO);
+        // Variable propia del taller primero: cada taller tiene su base en BDDNUBE; la genérica queda para uso local.
+        String url = url();
         String user = getParam("EUREKABANK_DB_USER", USER_POR_DEFECTO);
         String pass = getParam("EUREKABANK_DB_PASSWORD", PASS_POR_DEFECTO);
 

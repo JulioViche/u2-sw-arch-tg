@@ -11,12 +11,8 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
-import ec.edu.monster.modelo.Agencia;
-import ec.edu.monster.modelo.Cuenta;
-import ec.edu.monster.modelo.Establecimiento;
 import ec.edu.monster.modelo.Movimiento;
-import ec.edu.monster.modelo.PagoQr;
-import ec.edu.monster.modelo.TasaCambio;
+import ec.edu.monster.modelo.Cuenta;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.stream.XMLOutputFactory;
@@ -52,7 +48,8 @@ final class SoapOperacionesSeguras {
             var fila = (org.w3c.dom.Element) nodos.item(i);
             var fecha = fecha(fila);
             movimientos.add(new Movimiento(texto(fila, "cuenta"), Integer.parseInt(texto(fila, "nromov")), fecha,
-                    texto(fila, "tipo"), texto(fila, "accion"), new BigDecimal(texto(fila, "importe"))));
+                    texto(fila, "tipo"), texto(fila, "accion"), new BigDecimal(texto(fila, "importe")),
+                    textoOpcional(fila, "cuentaReferencia")));
         }
         return java.util.List.copyOf(movimientos);
     }
@@ -83,125 +80,6 @@ final class SoapOperacionesSeguras {
 
     void cerrarSesion(String token) throws IOException {
         invocar("cerrarSesion", Map.of("token", token));
-    }
-
-    TasaCambio convertirMoneda(String token, String origen, String destino, BigDecimal monto) throws IOException {
-        Document doc = invocar("convertirMoneda", Map.of(
-                "token", token, "origen", origen, "destino", destino, "monto", monto.toPlainString()));
-        NodeList nodos = doc.getElementsByTagNameNS("*", "tasaCambio");
-        if (nodos.getLength() == 0) throw new IOException("Respuesta SOAP incompleta: tasaCambio");
-        var el = (org.w3c.dom.Element) nodos.item(0);
-        return new TasaCambio(
-                texto(el, "origen"),
-                texto(el, "destino"),
-                new BigDecimal(texto(el, "tasa")),
-                texto(el, "fecha"),
-                new BigDecimal(texto(el, "montoOriginal")),
-                new BigDecimal(texto(el, "montoConvertido")));
-    }
-
-    java.util.List<Agencia> listarAgencias(String token) throws IOException {
-        Document doc = invocar("listarAgencias", Map.of("token", token));
-        NodeList nodos = doc.getElementsByTagNameNS("*", "agencia");
-        java.util.List<Agencia> lista = new java.util.ArrayList<>(nodos.getLength());
-        for (int i = 0; i < nodos.getLength(); i++) {
-            var el = (org.w3c.dom.Element) nodos.item(i);
-            lista.add(new Agencia(
-                    texto(el, "codigo"),
-                    texto(el, "nombre"),
-                    texto(el, "direccion"),
-                    texto(el, "ciudad"),
-                    texto(el, "provincia"),
-                    textoOpcional(el, "telefono"),
-                    textoOpcional(el, "correo"),
-                    new BigDecimal(texto(el, "latitud")),
-                    new BigDecimal(texto(el, "longitud")),
-                    textoOpcional(el, "horario"),
-                    textoOpcional(el, "servicios"),
-                    texto(el, "estado")));
-        }
-        return java.util.List.copyOf(lista);
-    }
-
-    java.util.List<Establecimiento> listarEstablecimientos(String token) throws IOException {
-        Document doc = invocar("listarEstablecimientos", Map.of("token", token));
-        return parseEstablecimientos(doc);
-    }
-
-    Establecimiento consultarQr(String token, String tokenQr) throws IOException {
-        Document doc = invocar("consultarQr", Map.of("token", token, "tokenQr", tokenQr));
-        var lista = parseEstablecimientos(doc);
-        return lista.isEmpty() ? null : lista.get(0);
-    }
-
-    String generarQrBase64(String token, String tokenQr) throws IOException {
-        return texto(invocar("generarQrBase64", Map.of("token", token, "tokenQr", tokenQr)), "qrBase64");
-    }
-
-    PagoQr pagarConQr(String token, String cuentaOrigen, String tokenQr, BigDecimal importe, String claveIdempotencia)
-            throws IOException {
-        Document doc = invocar("pagarConQr", Map.of(
-                "token", token,
-                "cuentaOrigen", cuentaOrigen,
-                "tokenQr", tokenQr,
-                "importe", importe.toPlainString(),
-                "claveIdempotencia", claveIdempotencia));
-        var lista = parsePagosQr(doc);
-        if (lista.isEmpty()) throw new IOException("Respuesta SOAP incompleta: pagoQr");
-        return lista.get(0);
-    }
-
-    java.util.List<PagoQr> listarPagosQr(String token) throws IOException {
-        Document doc = invocar("listarPagosQr", Map.of("token", token));
-        return parsePagosQr(doc);
-    }
-
-    boolean anularPagoQr(String token, String referencia) throws IOException {
-        String resultado = texto(invocar("anularPagoQr", Map.of("token", token, "referencia", referencia)), "resultado");
-        return "1".equals(resultado);
-    }
-
-    private static java.util.List<Establecimiento> parseEstablecimientos(Document doc) throws IOException {
-        NodeList nodos = doc.getElementsByTagNameNS("*", "establecimiento");
-        java.util.List<Establecimiento> lista = new java.util.ArrayList<>(nodos.getLength());
-        for (int i = 0; i < nodos.getLength(); i++) {
-            var el = (org.w3c.dom.Element) nodos.item(i);
-            if (el.getElementsByTagNameNS("*", "idEstablecimiento").getLength() == 0) continue;
-            lista.add(new Establecimiento(
-                    Integer.parseInt(texto(el, "idEstablecimiento")),
-                    texto(el, "nombre"),
-                    texto(el, "ruc"),
-                    texto(el, "direccion"),
-                    textoOpcional(el, "telefono"),
-                    textoOpcional(el, "correo"),
-                    texto(el, "cuentaReceptora"),
-                    textoOpcional(el, "tokenQr"),
-                    texto(el, "estado")));
-        }
-        return java.util.List.copyOf(lista);
-    }
-
-    private static java.util.List<PagoQr> parsePagosQr(Document doc) throws IOException {
-        NodeList nodos = doc.getElementsByTagNameNS("*", "pagoQr");
-        java.util.List<PagoQr> lista = new java.util.ArrayList<>(nodos.getLength());
-        for (int i = 0; i < nodos.getLength(); i++) {
-            var el = (org.w3c.dom.Element) nodos.item(i);
-            if (el.getElementsByTagNameNS("*", "referencia").getLength() == 0) continue;
-            lista.add(new PagoQr(
-                    texto(el, "referencia"),
-                    texto(el, "cuentaOrigen"),
-                    texto(el, "establecimiento"),
-                    new BigDecimal(texto(el, "importe")),
-                    texto(el, "moneda"),
-                    texto(el, "estado"),
-                    textoOpcional(el, "fecha")));
-        }
-        return java.util.List.copyOf(lista);
-    }
-
-    private static String textoOpcional(org.w3c.dom.Element elemento, String nombre) {
-        NodeList hijos = elemento.getElementsByTagNameNS("*", nombre);
-        return hijos.getLength() == 0 ? "" : hijos.item(0).getTextContent().strip();
     }
 
     private Document invocar(String operacion, Map<String, String> parametros) throws IOException {
@@ -267,6 +145,11 @@ final class SoapOperacionesSeguras {
             return javax.xml.datatype.DatatypeFactory.newInstance().newXMLGregorianCalendar(texto(elemento, "fecha"))
                     .toGregorianCalendar().toZonedDateTime().toLocalDateTime();
         } catch (Exception e) { throw new IOException("Fecha de movimiento SOAP inválida.", e); }
+    }
+
+    private static String textoOpcional(org.w3c.dom.Element elemento, String nombre) {
+        NodeList hijos = elemento.getElementsByTagNameNS("*", nombre);
+        return hijos.getLength() == 0 ? "" : hijos.item(0).getTextContent().strip();
     }
 
     private static String textoOpcional(Document documento, String nombre) {
