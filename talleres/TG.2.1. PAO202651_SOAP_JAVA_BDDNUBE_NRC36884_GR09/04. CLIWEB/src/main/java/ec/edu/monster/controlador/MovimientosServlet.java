@@ -22,7 +22,15 @@ public final class MovimientosServlet extends ControladorProtegido {
         if ("json".equalsIgnoreCase(format) || (accept != null && accept.contains("application/json")) || request.getParameter("cuenta") != null) {
             procesar(request, response);
         } else {
-            response.sendRedirect(request.getContextPath() + "/menu");
+            if (!exigirSesion(request, response)) return;
+            var sesion = request.getSession(false);
+            @SuppressWarnings("unchecked")
+            var cuentas = sesion != null ? (java.util.List<ec.edu.monster.modelo.Cuenta>) sesion.getAttribute("cuentas") : null;
+            if (cuentas != null && !cuentas.isEmpty()) {
+                response.sendRedirect(request.getContextPath() + "/movimientos?cuenta=" + cuentas.get(0).numero());
+            } else {
+                procesar(request, response);
+            }
         }
     }
 
@@ -102,9 +110,10 @@ public final class MovimientosServlet extends ControladorProtegido {
             clave = UUID.randomUUID().toString();
             sesion.setAttribute("transferencia.clave", clave);
         }
+        request.setAttribute("cuentas", sesion.getAttribute("cuentas"));
         request.setAttribute("claveOperacion", clave);
         request.setAttribute("csrf", tokenCsrf(request));
-        request.getRequestDispatcher("/WEB-INF/jsp/menu.jsp").forward(request, response);
+        request.getRequestDispatcher("/WEB-INF/jsp/inicio.jsp").forward(request, response);
     }
 
     private static String escapeJson(String s) {

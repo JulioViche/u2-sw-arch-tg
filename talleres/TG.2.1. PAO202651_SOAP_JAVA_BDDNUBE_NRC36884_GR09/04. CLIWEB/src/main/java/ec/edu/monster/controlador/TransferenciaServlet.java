@@ -17,7 +17,7 @@ public final class TransferenciaServlet extends ControladorProtegido {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        response.sendRedirect(request.getContextPath() + "/menu");
+        response.sendRedirect(request.getContextPath() + "/inicio");
     }
 
     private static String valor(HttpServletRequest request, String nombre) {
@@ -101,7 +101,9 @@ public final class TransferenciaServlet extends ControladorProtegido {
             request.setAttribute("error", true);
         }
 
+        request.setAttribute("cuenta", origen);
+        request.setAttribute("cuentas", sesion.getAttribute("cuentas"));
         request.setAttribute("csrf", tokenCsrf(request));
-        request.getRequestDispatcher("/WEB-INF/jsp/menu.jsp").forward(request, response);
+        request.getRequestDispatcher("/WEB-INF/jsp/inicio.jsp").forward(request, response);
     }
 }

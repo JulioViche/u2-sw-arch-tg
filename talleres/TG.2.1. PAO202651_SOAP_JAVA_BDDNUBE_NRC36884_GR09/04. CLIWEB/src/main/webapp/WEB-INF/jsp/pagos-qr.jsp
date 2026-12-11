@@ -109,6 +109,7 @@
                         <td><c:out value="${p.fecha()}" /></td>
                         <td><span class="badge ${p.estado() eq 'PAGADO' ? 'badge-ok' : 'badge-warn'}"><c:out value="${p.estado()}" /></span></td>
                         <td>
+                            <a class="btn btn-secondary" href="${base}/comprobante?ref=<c:out value='${p.referencia()}'/>">Comprobante</a>
                             <c:if test="${p.estado() eq 'PAGADO'}">
                                 <form class="inline-form" method="POST" action="${base}/pagos-qr">
                                     <input type="hidden" name="_csrf" value="<c:out value='${csrf}'/>">

@@ -1,0 +1,8 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${not empty cuentas}">
+    <button class="text-button balance-toggle" type="button" data-balance-toggle hidden>
+        <svg class="icon" aria-hidden="true"><use href="${icons}#ojo" /></svg>
+        <span class="sr-only">Ocultar saldos</span>
+    </button>
+    <span class="sr-only" role="status" data-balance-status></span>
+</c:if>

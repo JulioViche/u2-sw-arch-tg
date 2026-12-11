@@ -17,7 +17,7 @@ public final class DepositoServlet extends ControladorProtegido {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        response.sendRedirect(request.getContextPath() + "/menu");
+        response.sendRedirect(request.getContextPath() + "/inicio");
     }
 
     @Override
@@ -78,8 +78,9 @@ public final class DepositoServlet extends ControladorProtegido {
             clave = UUID.randomUUID().toString();
             sesion.setAttribute("transferencia.clave", clave);
         }
+        request.setAttribute("cuentas", sesion.getAttribute("cuentas"));
         request.setAttribute("claveOperacion", clave);
         request.setAttribute("csrf", tokenCsrf(request));
-        request.getRequestDispatcher("/WEB-INF/jsp/menu.jsp").forward(request, response);
+        request.getRequestDispatcher("/WEB-INF/jsp/inicio.jsp").forward(request, response);
     }
 }

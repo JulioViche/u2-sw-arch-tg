@@ -8,7 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.UUID;
 
-@WebServlet("/menu")
+@WebServlet({"/inicio", "/menu"})
 public final class MenuServlet extends ControladorProtegido {
     private final EurekaService servicio = new EurekaService();
 
@@ -34,8 +34,9 @@ public final class MenuServlet extends ControladorProtegido {
                 }
                 request.setAttribute("claveOperacion", clave);
             }
+            request.setAttribute("cuentas", sesion != null ? sesion.getAttribute("cuentas") : null);
             request.setAttribute("csrf", tokenCsrf(request));
-            request.getRequestDispatcher("/WEB-INF/jsp/menu.jsp").forward(request, response);
+            request.getRequestDispatcher("/WEB-INF/jsp/inicio.jsp").forward(request, response);
         }
     }
 }

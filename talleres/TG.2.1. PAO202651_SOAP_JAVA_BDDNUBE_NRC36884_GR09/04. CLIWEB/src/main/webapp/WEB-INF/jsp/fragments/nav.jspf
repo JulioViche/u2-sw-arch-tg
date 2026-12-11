@@ -5,7 +5,10 @@
 <c:set var="base" value="${pageContext.request.contextPath}" />
 <c:set var="icons" value="${base}/img/iconos.svg" />
 <c:set var="currentPath" value="${requestScope['jakarta.servlet.forward.servlet_path']}" />
-<c:set var="sectionLabel" value="${currentPath eq '/pagos-qr' ? 'Pagos QR'
+<c:set var="enMovimientos" value="${currentPath eq '/movimientos' or currentPath eq '/depositos' or currentPath eq '/retiros' or currentPath eq '/transferencias'}" />
+<c:set var="primeraCuenta" value="${not empty sessionScope.cuentas ? sessionScope.cuentas[0].numero : ''}" />
+<c:set var="sectionLabel" value="${enMovimientos ? 'Movimientos'
+        : currentPath eq '/pagos-qr' ? 'Pagos QR'
         : currentPath eq '/conversion' ? 'Conversión monetaria'
         : currentPath eq '/agencias' ? 'Agencias y rutas'
         : currentPath eq '/perfil' ? 'Mi perfil'
@@ -15,13 +18,13 @@
 
 <a class="skip-link" href="#contenido">Saltar al contenido</a>
 <header class="topbar">
-    <a class="brand brand-mobile" href="${base}/menu">
+    <a class="brand brand-mobile" href="${base}/inicio">
         <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="${icons}#marca" /></svg></span>
         EurekaBank
     </a>
     <div class="breadcrumb"><span>Banca digital</span><span aria-hidden="true">/</span><strong><c:out value="${sectionLabel}" /></strong></div>
     <div class="topbar-actions">
-        <a class="user-link" href="${base}/menu" aria-label="Ir al inicio">
+        <a class="user-link" href="${base}/perfil" aria-label="Mi perfil" aria-current="${currentPath eq '/perfil' ? 'page' : 'false'}">
             <span class="avatar" aria-hidden="true"><c:out value="${fn:toUpperCase(fn:substring(usuario, 0, 1))}" /></span>
             <span class="user-name"><c:out value="${usuario}" /></span>
         </a>
@@ -33,17 +36,17 @@
 </header>
 
 <aside class="sidebar" id="navegacion">
-    <a class="brand brand-desktop" href="${base}/menu">
+    <a class="brand brand-desktop" href="${base}/inicio">
         <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="${icons}#marca" /></svg></span>
         EurekaBank
     </a>
     <nav class="main-nav" aria-label="Navegación principal">
         <div class="nav-group">
             <p class="nav-label">Cuenta</p>
-            <a href="${base}/menu" aria-current="${currentPath eq '/menu' ? 'page' : 'false'}">
+            <a href="${base}/inicio" aria-current="${currentPath eq '/inicio' or currentPath eq '/menu' ? 'page' : 'false'}">
                 <svg class="icon" aria-hidden="true"><use href="${icons}#inicio" /></svg> Inicio
             </a>
-            <a href="${base}/menu#movimientos">
+            <a href="${base}/movimientos?cuenta=${primeraCuenta}" aria-current="${enMovimientos ? 'page' : 'false'}">
                 <svg class="icon" aria-hidden="true"><use href="${icons}#movimientos" /></svg> Movimientos
             </a>
         </div>
