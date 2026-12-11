@@ -102,7 +102,6 @@ public sealed class HomeController(IEurekaSoapClient servicio) : Controller
                 // El rol decide si se muestran las páginas de administración (el servidor vuelve a exigirlo).
                 try { HttpContext.Session.SetString(ClaveRol, (await _servicio.ObtenerPerfilAsync(token)).Rol); }
                 catch (InvalidOperationException) { HttpContext.Session.SetString(ClaveRol, "CLIENTE"); }
-                TempData["Mensaje"] = "Sesión iniciada.";
                 return RedirectToAction(nameof(Index));
             }
             TempData["Mensaje"] = "Usuario o contraseña incorrectos.";
@@ -129,7 +128,7 @@ public sealed class HomeController(IEurekaSoapClient servicio) : Controller
         TempData["CuentaDeposito"] = cta;
         TempData["CuentaRetiro"] = cta;
         TempData["CuentaOrigen"] = cta;
-        TempData["Mensaje"] = "Movimientos consultados.";
+        TempData["Mensaje"] = "Consulta completada.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -358,6 +357,32 @@ public sealed class HomeController(IEurekaSoapClient servicio) : Controller
             TempData["Mensaje"] = ex.Message;
         }
         return RedirectToAction(nameof(PagosQr));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    public async Task<IActionResult> LeerQrImagen(IFormFile? imagen)
+    {
+        if (!TieneSesion()) return RedirigirSinSesion();
+        var token = HttpContext.Session.GetString(ClaveToken)!;
+        try
+        {
+            if (imagen is null || imagen.Length == 0) throw new ArgumentException("Seleccione una imagen con el código QR.");
+            using var memoria = new MemoryStream();
+            await imagen.CopyToAsync(memoria);
+            var tokenLeido = await _servicio.LeerQrAsync(token, Convert.ToBase64String(memoria.ToArray()));
+            ViewBag.TokenLeido = tokenLeido;
+            ViewBag.Mensaje = "QR leído por el servidor. Ingresa el importe y confirma.";
+        }
+        catch (Exception ex)
+        {
+            if (Expirada(ex)) { HttpContext.Session.Clear(); return RedirigirSinSesion(); }
+            ViewBag.Error = true;
+            ViewBag.Mensaje = ex.Message;
+        }
+        await CargarDatosQrAsync();
+        return View(nameof(PagosQr));
     }
 
     [HttpGet]

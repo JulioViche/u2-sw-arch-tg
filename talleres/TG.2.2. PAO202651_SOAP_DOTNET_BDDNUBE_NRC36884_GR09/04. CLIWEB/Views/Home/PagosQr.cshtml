@@ -34,7 +34,7 @@
                         }
                     </select>
                     <label for="tokenQr">Código del establecimiento</label>
-                    <input id="tokenQr" name="tokenQr" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required value="@(establecimientos.FirstOrDefault()?.TokenQr ?? string.Empty)" />
+                    <input id="tokenQr" name="tokenQr" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required value="@(ViewBag.TokenLeido as string ?? establecimientos.FirstOrDefault()?.TokenQr ?? string.Empty)" />
                     <label for="importe">Importe a pagar</label>
                     <input id="importe" name="importe" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="25.00" />
                     <p id="datosCobro" class="muted" role="status"></p>
@@ -45,8 +45,14 @@
                 </form>
                 <div id="qr-reader" class="qr-reader"></div>
                 <p id="mensajeEscaner" class="muted" role="status"></p>
-                <label for="imagenQr">¿Tienes el QR como imagen? Se lee en tu navegador</label>
-                <input id="imagenQr" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" />
+                <form asp-action="LeerQrImagen" method="post" enctype="multipart/form-data">
+                    @Html.AntiForgeryToken()
+                    <label for="imagenQr">¿Tienes el QR como imagen? El servidor lo lee por ti</label>
+                    <input id="imagenQr" name="imagen" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" required />
+                    <div class="form-actions">
+                        <button type="submit" class="btn-secondary">Leer imagen QR</button>
+                    </div>
+                </form>
             </section>
 
             <section class="card" aria-labelledby="tituloComercios">
@@ -158,20 +164,6 @@
         }
         campoToken.addEventListener('change', revisarCobro);
         revisarCobro();
-
-        document.getElementById('imagenQr')?.addEventListener('change', async (evento) => {
-            const archivo = evento.target.files?.[0];
-            const mensaje = document.getElementById('mensajeEscaner');
-            if (!archivo) return;
-            if (typeof Html5Qrcode === 'undefined') { mensaje.textContent = 'No se pudo cargar el lector de QR.'; return; }
-            try {
-                campoToken.value = await new Html5Qrcode('qr-reader').scanFile(archivo, false);
-                mensaje.textContent = 'Código leído de la imagen. Revisa el importe y confirma el pago.';
-                revisarCobro();
-            } catch {
-                mensaje.textContent = 'No se encontró un código QR legible en la imagen.';
-            }
-        });
 
         document.getElementById('btn-escanear-qr')?.addEventListener('click', () => {
             const contenedor = document.getElementById('qr-reader');
