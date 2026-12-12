@@ -15,7 +15,7 @@ Tabla: ECUD Convertir moneda.
 | Meta | Mostrar el monto convertido, la tasa aplicada y su fecha de referencia. |
 | Estado | Aprobado |
 | Versión | 1.0 |
-| Autores | Grupo 09 · NRC 36884 |
+| Autores | Julio Enrique Viche Castillo y Gabriel Omar Murillo Medina |
 | Fecha creación | 10/12/2026 |
 | Fecha modificación | 10/12/2026 |
 | Precondiciones | Existe una sesión activa del usuario bancario y el servidor tiene salida a Internet hacia api.frankfurter.dev. |
@@ -56,7 +56,7 @@ Tabla: ECUD Pagar con código QR.
 | Meta | Registrar el pago una sola vez y entregar su comprobante. |
 | Estado | Aprobado |
 | Versión | 1.0 |
-| Autores | Grupo 09 · NRC 36884 |
+| Autores | Julio Enrique Viche Castillo y Gabriel Omar Murillo Medina |
 | Fecha creación | 10/12/2026 |
 | Fecha modificación | 10/12/2026 |
 | Precondiciones | Existe una sesión activa. La cuenta de origen pertenece al titular, está activa y tiene saldo. El comercio y su código QR están activos. |
@@ -99,7 +99,7 @@ Tabla: ECUD Consultar comprobante e historial QR.
 | Meta | Mostrar referencia, fecha, comercio, RUC, cuenta de origen, importe y estado del pago. |
 | Estado | Aprobado |
 | Versión | 1.0 |
-| Autores | Grupo 09 · NRC 36884 |
+| Autores | Julio Enrique Viche Castillo y Gabriel Omar Murillo Medina |
 | Fecha creación | 10/12/2026 |
 | Fecha modificación | 10/12/2026 |
 | Precondiciones | Existe una sesión activa. Para el comprobante, la referencia pertenece a un pago del titular. |
@@ -140,7 +140,7 @@ Tabla: ECUD Localizar agencias y calcular ruta.
 | Meta | Recomendar la agencia más cercana por tiempo de viaje y mostrar la ruta. |
 | Estado | Aprobado |
 | Versión | 1.0 |
-| Autores | Grupo 09 · NRC 36884 |
+| Autores | Julio Enrique Viche Castillo y Gabriel Omar Murillo Medina |
 | Fecha creación | 10/12/2026 |
 | Fecha modificación | 10/12/2026 |
 | Precondiciones | Existe una sesión activa, hay acceso a Internet para las teselas y OSRM, y el usuario concede la ubicación o ingresa coordenadas. |
@@ -182,7 +182,7 @@ Tabla: ECUD Consultar perfil.
 | Meta | Permitir que el titular verifique los datos registrados por el banco. |
 | Estado | Aprobado |
 | Versión | 1.0 |
-| Autores | Grupo 09 · NRC 36884 |
+| Autores | Julio Enrique Viche Castillo y Gabriel Omar Murillo Medina |
 | Fecha creación | 10/12/2026 |
 | Fecha modificación | 10/12/2026 |
 | Precondiciones | Existe una sesión activa. |
@@ -221,7 +221,7 @@ Tabla: ECUD Administrar comercios y códigos QR.
 | Meta | Mantener comercios y códigos QR válidos para los pagos. |
 | Estado | Aprobado |
 | Versión | 1.0 |
-| Autores | Grupo 09 · NRC 36884 |
+| Autores | Julio Enrique Viche Castillo y Gabriel Omar Murillo Medina |
 | Fecha creación | 10/12/2026 |
 | Fecha modificación | 10/12/2026 |
 | Precondiciones | Existe una sesión con rol ADMIN. La cuenta receptora existe y no está asociada a otro comercio. |
@@ -262,7 +262,7 @@ Tabla: ECUD Administrar clientes.
 | Meta | Dar de alta clientes con datos completos y una credencial protegida. |
 | Estado | Aprobado |
 | Versión | 1.0 |
-| Autores | Grupo 09 · NRC 36884 |
+| Autores | Julio Enrique Viche Castillo y Gabriel Omar Murillo Medina |
 | Fecha creación | 10/12/2026 |
 | Fecha modificación | 10/12/2026 |
 | Precondiciones | Existe una sesión con rol ADMIN. |

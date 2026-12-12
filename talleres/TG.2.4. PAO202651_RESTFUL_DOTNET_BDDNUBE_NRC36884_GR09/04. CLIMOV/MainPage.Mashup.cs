@@ -9,6 +9,24 @@ public partial class MainPage
 {
     private IReadOnlyList<AgenciaDto> _agencias = [];
 
+    // Cobro con QR dinámico: el importe lo fija el comercio en el servidor; se muestra y se bloquea antes de confirmar.
+    private async void TokenQrEntry_TextChanged(object? sender, TextChangedEventArgs e)
+    {
+        ImporteQrEntry.IsEnabled = true;
+        var codigo = e.NewTextValue?.Trim() ?? "";
+        if (!SolicitudPagoDto.EsTokenSolicitud(codigo)) return;
+        try
+        {
+            var s = await _controlador.ResolverSolicitudPagoAsync(codigo);
+            if ((TokenQrEntry.Text?.Trim() ?? "") != codigo) return; // el usuario ya cambió el código
+            ImporteQrEntry.Text = s.Importe.ToString("0.00", CultureInfo.InvariantCulture);
+            ImporteQrEntry.IsEnabled = false;
+            MensajePagosQr.Text = $"{s.Establecimiento} cobra {s.Moneda} {ImporteQrEntry.Text} — "
+                + (s.Pagada ? "ya fue pagado." : s.Vigente ? $"vence {s.Expira.Replace('T', ' ')}." : "venció; pida un código nuevo.");
+        }
+        catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
+    }
+
     private static readonly Color ColorTexto = Color.FromArgb("#211933");
     private static readonly Color ColorMuted = Color.FromArgb("#655D74");
     private static readonly Color ColorAcento = Color.FromArgb("#5C35B2");
@@ -81,24 +99,16 @@ public partial class MainPage
         {
             var texto = await EscaneoQrPage.EscanearAsync(Navigation);
             if (texto is null) return;
-            TokenQrEntry.Text = EscaneoQrPage.ExtraerToken(texto);
+            var codigo = EscaneoQrPage.ExtraerToken(texto);
+            if (string.IsNullOrWhiteSpace(codigo)) return;
             MensajePagosQr.Text = "Código QR leído.";
+            TokenQrEntry.Text = codigo;
+            await ActualizarVistaQrAsync(codigo, null);
         }
         catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
     }
 
     // RF13: la foto (cámara o galería) se envía al servidor, que decodifica el QR.
-    private async void EscanearQrCamara_Clicked(object? sender, EventArgs e)
-    {
-        if (!MediaPicker.Default.IsCaptureSupported) { MensajePagosQr.Text = "Este dispositivo no tiene cámara disponible."; return; }
-        if (await Permissions.RequestAsync<Permissions.Camera>() != PermissionStatus.Granted)
-        {
-            MensajePagosQr.Text = "Se necesita permiso de cámara para escanear el QR.";
-            return;
-        }
-        await LeerQrAsync(() => MediaPicker.Default.CapturePhotoAsync(OpcionesFoto()));
-    }
-
     private async void ElegirImagenQr_Clicked(object? sender, EventArgs e) =>
         await LeerQrAsync(async () =>
         {
@@ -120,15 +130,17 @@ public partial class MainPage
             var foto = await obtenerFoto();
             if (foto is null) return;
             MensajePagosQr.Text = "Leyendo el código QR en el servidor…";
+            var revision = ++_revisionVistaQr;
             using var flujo = await foto.OpenReadAsync();
             using var memoria = new MemoryStream();
             await flujo.CopyToAsync(memoria);
-            var lectura = await _controlador.LeerQrAsync(memoria.ToArray());
-            TokenQrEntry.Text = lectura.TokenQr;
-            var b64 = await _controlador.GenerarQrBase64Async(lectura.TokenQr);
-            var bytes = Convert.FromBase64String(b64);
-            ImagenQrComercio.Source = ImageSource.FromStream(() => new MemoryStream(bytes));
-            MensajePagosQr.Text = $"QR de {lectura.Establecimiento.Nombre} (RUC {lectura.Establecimiento.Ruc}). Ingrese el importe y confirme.";
+            var bytes = memoria.ToArray();
+            var lectura = await _controlador.LeerQrAsync(bytes);
+            var codigo = lectura.TokenQr;
+            if (revision != _revisionVistaQr || !PanelPagosQr.IsVisible || string.IsNullOrWhiteSpace(codigo)) return;
+            MensajePagosQr.Text = "Código QR leído.";
+            TokenQrEntry.Text = codigo;
+            await ActualizarVistaQrAsync(codigo, lectura.Establecimiento.Nombre, bytes);
         }
         catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
     }
@@ -174,6 +186,10 @@ public partial class MainPage
                         catch (Exception ex) { MensajeAdminQr.Text = $"Error: {ex.Message}"; }
                     };
                     info.Children.Add(emitir);
+                    var descargar = new Button { Text = "Descargar QR", Style = (Style)Application.Current!.Resources["BotonSecundario"] };
+                    var archivo = ArchivoQr.Nombre(q.Establecimiento, q.TokenQr);
+                    descargar.Clicked += async (_, _) => MensajeAdminQr.Text = await GaleriaQr.GuardarAsync(bytes, archivo);
+                    info.Children.Add(descargar);
                 }
                 fila.Add(info, 1);
                 ContenedorCodigosQr.Children.Add(new Border { Style = (Style)Application.Current!.Resources["Tarjeta"], Content = fila });
@@ -197,36 +213,34 @@ public partial class MainPage
         catch (Exception ex) { MensajeAdminQr.Text = $"Error: {ex.Message}"; }
     }
 
-    private async void AbrirMapa_Clicked(object? sender, EventArgs e) => await AbrirMapaAsync(_agencias, null);
+    /// <summary>Carga el mapa del cliente web dentro del panel de agencias (sin ventana modal).</summary>
+    private void MostrarMapaAgencias(IReadOnlyList<AgenciaDto> agencias) =>
+        MapaAgenciasWebView.Source = new HtmlWebViewSource { Html = MapaAgenciasHtml.Generar(agencias, ubicacionNativa: true, alturaNativa: true) };
 
-    /// <summary>Mapa dentro de la app (WebView): Leaflet + marcadores + ficha + GPS o ubicación manual + rutas OSRM.</summary>
-    private async Task AbrirMapaAsync(IReadOnlyList<AgenciaDto> agencias, string? codigoAgencia)
+    /// <summary>Selecciona la agencia en el mapa embebido, igual que el combo del cliente web.</summary>
+    private async Task SeleccionarAgenciaEnMapaAsync(string codigo) =>
+        await MapaAgenciasWebView.EvaluateJavaScriptAsync($"document.getElementById('agencia').value='{codigo}';mostrarAgencia();");
+
+    private async void MapaAgenciasWebView_Navigating(object? sender, WebNavigatingEventArgs args)
     {
-        var web = new WebView
+        if (args.Url.StartsWith(MapaAgenciasHtml.UrlAltura, StringComparison.OrdinalIgnoreCase))
         {
-            Source = new HtmlWebViewSource { Html = MapaAgenciasHtml.Generar(agencias, ubicacionNativa: true) },
-            VerticalOptions = LayoutOptions.Fill
-        };
-        web.Navigating += async (_, args) =>
-        {
-            if (!args.Url.StartsWith(MapaAgenciasHtml.UrlUbicacionNativa, StringComparison.OrdinalIgnoreCase)) return;
+            // La página informa su alto: el WebView crece con su contenido y el scroll lo hace el ScrollView de la pantalla.
             args.Cancel = true;
-            await EnviarUbicacionGpsAsync(web);
-        };
-        if (codigoAgencia is not null)
-        {
-            web.Navigated += async (_, _) => await web.EvaluateJavaScriptAsync(
-                $"document.getElementById('agencia').value='{codigoAgencia}';mostrarAgencia();");
+            var partes = args.Url.Split("?h=");
+            if (partes.Length == 2 && int.TryParse(partes[1], out var alto)) MapaAgenciasWebView.HeightRequest = alto;
+            return;
         }
-        var cerrar = new Button { Text = "‹ Cerrar mapa", Style = (Style)Application.Current!.Resources["BotonSecundario"], Margin = new Thickness(12, 8) };
-        var pagina = new ContentPage
+        if (args.Url.StartsWith("https://www.google.com/maps/", StringComparison.OrdinalIgnoreCase))
         {
-            BackgroundColor = Color.FromArgb("#F7F5FB"),
-            Content = new Grid { RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) }, Children = { cerrar } }
-        };
-        ((Grid)pagina.Content).Add(web, 0, 1);
-        cerrar.Clicked += async (_, _) => await Navigation.PopModalAsync();
-        await Navigation.PushModalAsync(pagina);
+            // Navegación hasta la agencia: se abre la app de mapas del teléfono, no dentro del WebView.
+            args.Cancel = true;
+            await Launcher.Default.OpenAsync(args.Url);
+            return;
+        }
+        if (!args.Url.StartsWith(MapaAgenciasHtml.UrlUbicacionNativa, StringComparison.OrdinalIgnoreCase)) return;
+        args.Cancel = true;
+        await EnviarUbicacionGpsAsync(MapaAgenciasWebView);
     }
 
     private static async Task EnviarUbicacionGpsAsync(WebView web)

@@ -30,17 +30,16 @@ import ec.edu.monster.modelo.PagoQr;
 import ec.edu.monster.modelo.TasaCambio;
 import com.journeyapps.barcodescanner.ScanIntentResult;
 import com.journeyapps.barcodescanner.ScanOptions;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.List;
 
 /** Pantallas del Mashup en el móvil: conversión, pagos QR, historial y agencias con mapa. */
 final class PantallasMashup {
     private static final int SELECCIONAR_IMAGEN = 41;
-    private static final int TOMAR_FOTO = 42;
     private static final int PERMISO_UBICACION = 43;
-    private static final int PERMISO_CAMARA = 44, PERMISO_CAMARA_VIVO = 45, ESCANEAR_VIVO = 46;
+    private static final int PERMISO_CAMARA_VIVO = 45, ESCANEAR_VIVO = 46, PERMISO_GALERIA = 47;
     private static final int TEXTO = Color.rgb(33, 25, 51), MUTED = Color.rgb(101, 93, 116), TURQUESA = Color.rgb(92, 53, 178);
-    private static final double LAT_ESPE = -0.3126, LON_ESPE = -78.4458;
     private static final String[] MONEDAS = {"USD", "EUR", "GBP", "MXN", "COP", "PEN", "BRL", "CHF", "JPY"};
 
     private final ActividadPrincipal a;
@@ -51,7 +50,11 @@ final class PantallasMashup {
     private Runnable alPermisoUbicacion = () -> { };
     private EditText contenidoQr;
     private TextView comercioLeido;
-    private android.net.Uri fotoUri;
+    private EditText importeQr;
+    private byte[] qrPng;
+    private ImageView imagenQr;
+    private int revisionQr;
+    private String qrNombre, qrToken;
 
     PantallasMashup(ActividadPrincipal actividad, ControladorCliente controlador, Runnable volver) {
         this.a = actividad;
@@ -60,16 +63,19 @@ final class PantallasMashup {
     }
 
     boolean enPantalla() { return enPantalla; }
-    void salir() { enPantalla = false; }
+    void regresar() {
+        enPantalla = false;
+        volver.run();
+    }
 
     void conversion() {
-        LinearLayout t = pantalla("Conversión de divisas", "Tasa de referencia de Frankfurter; no mueve dinero.");
+        LinearLayout t = pantalla("Conversión Monetaria", "Tasa de referencia de Frankfurter; no mueve dinero.");
         Spinner origen = monedas(t, 0), destino = monedas(t, 1);
         EditText importe = a.campo("Importe", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         importe.setText("100.00");
         t.addView(importe);
         TextView resultado = a.texto("", 20, TEXTO, true);
-        Button consultar = a.boton("Consultar conversión", true);
+        Button consultar = a.boton("Convertir divisa", true);
         consultar.setOnClickListener(v -> {
             BigDecimal monto = importe(importe);
             if (monto == null) return;
@@ -85,34 +91,31 @@ final class PantallasMashup {
     }
 
     void pagarQr() {
-        LinearLayout t = pantalla("Pagar con código QR", "Escanee con la cámara, elija una imagen, un comercio afiliado o pegue el código.");
-        ImageView imagenQr = new ImageView(a);
+        LinearLayout t = pantalla("Pagos con QR", "Escanee con la cámara, elija una imagen, un comercio afiliado o pegue el código.");
+        imagenQr = new ImageView(a);
+        revisionQr++;
         imagenQr.setAdjustViewBounds(true);
         LinearLayout.LayoutParams lpQr = new LinearLayout.LayoutParams(a.dp(180), a.dp(180));
         lpQr.gravity = android.view.Gravity.CENTER_HORIZONTAL;
         imagenQr.setLayoutParams(lpQr);
-        EditText contenidoQr = a.campo("Token del código QR", InputType.TYPE_CLASS_TEXT);
+        qrPng = null;
+        Button descargar = a.boton("Descargar QR", false);
+        descargar.setOnClickListener(v -> descargarQr());
+        EditText contenidoQr = a.campo("Token QR del comercio", InputType.TYPE_CLASS_TEXT);
         this.contenidoQr = contenidoQr;
         TextView comercio = a.texto("", 16, TEXTO, true);
-        LinearLayout fila = new LinearLayout(a);
-        fila.setOrientation(LinearLayout.HORIZONTAL);
-        Button camara = a.boton("Tomar foto", false), galeria = a.boton("Galería", false);
-        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, -2, 1); p1.rightMargin = a.dp(6);
-        camara.setLayoutParams(p1);
-        galeria.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-        fila.addView(camara);
-        fila.addView(galeria);
+        Button galeria = a.boton("Elegir imagen", false);
         Button vivo = a.boton("Escanear QR en vivo", false);
         vivo.setOnClickListener(v -> escanearEnVivo());
         t.addView(vivo);
-        t.addView(fila);
-        camara.setOnClickListener(v -> abrirCamara());
+        t.addView(galeria);
         galeria.setOnClickListener(v -> a.startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT)
                 .setType("image/*").addCategory(android.content.Intent.CATEGORY_OPENABLE), SELECCIONAR_IMAGEN));
         LinearLayout comercios = new LinearLayout(a);
         comercios.setOrientation(LinearLayout.VERTICAL);
         t.addView(comercios);
         t.addView(imagenQr);
+        t.addView(descargar);
         t.addView(contenidoQr);
         t.addView(comercio);
         this.comercioLeido = comercio;
@@ -123,12 +126,9 @@ final class PantallasMashup {
                 Button b = a.boton(e.nombre(), false);
                 b.setOnClickListener(v -> {
                     contenidoQr.setText(e.tokenQr());
+                    importeQr.setEnabled(true);
                     comercio.setText(e.nombre() + "\nRUC " + e.ruc() + " - " + e.direccion());
-                    a.ejecutar(() -> controlador.generarQrBase64(e.tokenQr()), b64 -> {
-                        byte[] bytes = Base64.decode((String) b64, Base64.DEFAULT);
-                        Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                        imagenQr.setImageBitmap(bmp);
-                    });
+                    actualizarVistaQr(e.tokenQr(), e.nombre(), null);
                 });
                 comercios.addView(b);
             }
@@ -137,8 +137,12 @@ final class PantallasMashup {
         Spinner cuenta = cuentas(t);
         EditText importe = a.campo("Importe a pagar", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         t.addView(importe);
-        Button pagar = a.boton("Confirmar pago", true);
+        this.importeQr = importe;
+        Button pagar = a.boton("Confirmar pago QR", true);
         t.addView(pagar);
+        Button verHistorial = a.boton("Ver historial de pagos", false);
+        verHistorial.setOnClickListener(v -> historial());
+        t.addView(verHistorial);
         pagar.setOnClickListener(v -> {
             Cuenta origen = (Cuenta) cuenta.getSelectedItem();
             String contenido = contenidoQr.getText().toString().trim();
@@ -156,6 +160,61 @@ final class PantallasMashup {
         });
     }
 
+    /** Guarda en la galería (Imágenes/EurekaBank) el PNG tal como lo generó el servidor. */
+    private void descargarQr() {
+        if (qrPng == null) {
+            a.estado.setText("Elija un comercio para ver su código QR.");
+            return;
+        }
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q
+                && a.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            a.requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, PERMISO_GALERIA);
+            return;
+        }
+        byte[] png = qrPng;
+        String archivo = Establecimiento.nombreArchivoQr(qrNombre, qrToken);
+        a.ejecutar(() -> {
+            try {
+                guardarEnGaleria(png, archivo);
+            } catch (java.io.IOException | RuntimeException e) {
+                throw new java.io.IOException("No se pudo guardar el QR: " + e.getMessage(), e);
+            }
+            return archivo;
+        }, r -> a.estado.setText("QR guardado en la galería."));
+    }
+
+    private void guardarEnGaleria(byte[] png, String archivo) throws java.io.IOException {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            android.content.ContentResolver cr = a.getContentResolver();
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, archivo);
+            v.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+            v.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/EurekaBank");
+            v.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);
+            android.net.Uri uri = cr.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) throw new java.io.IOException("la galería no aceptó el archivo.");
+            try (java.io.OutputStream salida = cr.openOutputStream(uri)) {
+                if (salida == null) throw new java.io.IOException("no se pudo abrir el archivo.");
+                salida.write(png);
+            } catch (java.io.IOException e) {
+                cr.delete(uri, null, null);
+                throw e;
+            }
+            v.clear();
+            v.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
+            cr.update(uri, v, null, null);
+        } else {
+            java.io.File dir = new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(
+                    android.os.Environment.DIRECTORY_PICTURES), "EurekaBank");
+            if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("no se pudo crear la carpeta de imágenes.");
+            java.io.File archivoQr = new java.io.File(dir, archivo);
+            try (java.io.FileOutputStream salida = new java.io.FileOutputStream(archivoQr)) {
+                salida.write(png);
+            }
+            android.media.MediaScannerConnection.scanFile(a, new String[]{archivoQr.getAbsolutePath()}, new String[]{"image/png"}, null);
+        }
+    }
+
     /** Abre la vista previa de la cámara; el QR se detecta solo y llena el token. */
     private void escanearEnVivo() {
         if (a.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
@@ -167,50 +226,77 @@ final class PantallasMashup {
                 .setOrientationLocked(true).createScanIntent(a), ESCANEAR_VIVO);
     }
 
-    private void abrirCamara() {
-        // Con CAMERA declarado en el manifiesto, ACTION_IMAGE_CAPTURE exige el permiso concedido.
-        if (a.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            a.requestPermissions(new String[]{Manifest.permission.CAMERA}, PERMISO_CAMARA);
-            return;
-        }
-        try {
-            java.io.File dir = new java.io.File(a.getCacheDir(), "images");
-            if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("No se pudo preparar la carpeta de fotos.");
-            java.io.File foto = java.io.File.createTempFile("qr_", ".jpg", dir);
-            fotoUri = androidx.core.content.FileProvider.getUriForFile(a, a.getPackageName() + ".fileprovider", foto);
-            android.content.Intent i = new android.content.Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
-            i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, fotoUri);
-            i.addFlags(android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION | android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            a.startActivityForResult(i, TOMAR_FOTO);
-        } catch (Exception e) {
-            a.estado.setText("No se pudo abrir la cámara: " + e.getMessage());
-        }
-    }
-
     void alSeleccionarImagen(int solicitud, int resultado, android.content.Intent datos) {
         if (resultado != Activity.RESULT_OK) return;
         if (solicitud == ESCANEAR_VIVO) {
             String leido = ScanIntentResult.parseActivityResult(resultado, datos).getContents();
             if (leido == null || contenidoQr == null) return;
-            contenidoQr.setText(PagoQr.tokenDeQr(leido));
-            comercioLeido.setText("");
-            a.estado.setText("Código QR leído. Elija la cuenta y el importe, y confirme.");
+            String codigo = PagoQr.tokenDeQr(leido);
+            actualizarVistaQr(codigo, null, null);
+            usarCodigo(codigo, "");
             return;
         }
-        android.net.Uri imagen = solicitud == TOMAR_FOTO ? fotoUri
-                : solicitud == SELECCIONAR_IMAGEN && datos != null ? datos.getData() : null;
+        android.net.Uri imagen = solicitud == SELECCIONAR_IMAGEN && datos != null ? datos.getData() : null;
         if (imagen == null || contenidoQr == null) return;
         a.estado.setText("Enviando la imagen al banco para leer el QR…");
-        a.ejecutar(() -> controlador.leerQr(imagenBase64(imagen)), r -> {
-            org.json.JSONObject leido = (org.json.JSONObject) r, e = leido.optJSONObject("establecimiento");
-            contenidoQr.setText(leido.optString("tokenQr"));
-            if (e != null) comercioLeido.setText(e.optString("nombre") + "\nRUC " + e.optString("ruc") + " - " + e.optString("direccion"));
-            a.estado.setText("QR leído por el servidor. Elija la cuenta y el importe, y confirme.");
+        int revision = ++revisionQr;
+        a.ejecutar(() -> {
+            byte[] foto = leerImagen(imagen);
+            var leido = controlador.leerQr(Base64.encodeToString(foto, Base64.NO_WRAP));
+            return new LecturaImagen(leido, foto);
+        }, r -> {
+            if (revision != revisionQr) return;
+            LecturaImagen lectura = (LecturaImagen) r;
+            var establecimiento = lectura.datos().optJSONObject("establecimiento");
+            String codigo = PagoQr.tokenDeQr(lectura.datos().optString("tokenQr"));
+            actualizarVistaQr(codigo, establecimiento == null ? null : establecimiento.optString("nombre"), lectura.foto());
+            usarCodigo(codigo, establecimiento == null ? "" : establecimiento.optString("nombre") + "\nRUC "
+                    + establecimiento.optString("ruc") + " - " + establecimiento.optString("direccion"));
         });
     }
 
-    /** Reduce la foto y la codifica en Base64 (JPEG) para que el servidor decodifique el QR (POST /qr/leer). */
-    private String imagenBase64(android.net.Uri imagen) throws java.io.IOException {
+    private record LecturaImagen(org.json.JSONObject datos, byte[] foto) {}
+
+    private void actualizarVistaQr(String codigo, String nombre, byte[] foto) {
+        if (codigo.isBlank()) return;
+        int revision = ++revisionQr;
+        qrPng = null;
+        imagenQr.setImageBitmap(foto == null ? null : BitmapFactory.decodeByteArray(foto, 0, foto.length));
+        a.ejecutar(() -> controlador.generarQrBase64(codigo), b64 -> {
+            if (revision != revisionQr) return;
+            byte[] bytes = Base64.decode((String) b64, Base64.DEFAULT);
+            qrPng = bytes;
+            qrNombre = nombre;
+            qrToken = codigo;
+            if (foto == null) imagenQr.setImageBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.length));
+        });
+    }
+
+    /** QR estático: el cliente escribe el importe. Cobro dinámico (64 hex): el importe lo fija el servidor y se bloquea. */
+    private void usarCodigo(String codigo, String datosComercio) {
+        contenidoQr.setText(codigo);
+        comercioLeido.setText(datosComercio);
+        importeQr.setEnabled(true);
+        if (!codigo.matches("[0-9A-Fa-f]{64}")) {
+            a.estado.setText("Código QR leído. Elija la cuenta y el importe, y confirme.");
+            return;
+        }
+        a.ejecutar(() -> controlador.resolverSolicitudPago(codigo), r -> {
+            if (!codigo.equals(contenidoQr.getText().toString())) return;
+            org.json.JSONObject s = (org.json.JSONObject) r;
+            String importe = new BigDecimal(s.optString("importe", "0")).setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString();
+            importeQr.setText(importe);
+            importeQr.setEnabled(false);
+            comercioLeido.setText(s.optString("establecimiento") + "\nRUC " + s.optString("ruc")
+                    + "\nCobra " + s.optString("moneda") + " " + importe);
+            a.estado.setText(s.optBoolean("pagada") ? "Este cobro ya fue pagado."
+                    : s.optBoolean("vigente") ? "Cobro vigente hasta " + s.optString("expira").replace('T', ' ') + ". Confirme el pago."
+                    : "Este cobro venció; pida al comercio un código nuevo.");
+        });
+    }
+
+    /** Reduce la foto para el lector del servidor y la vista previa del móvil. */
+    private byte[] leerImagen(android.net.Uri imagen) throws java.io.IOException {
         BitmapFactory.Options limites = new BitmapFactory.Options();
         limites.inJustDecodeBounds = true;
         try (java.io.InputStream entrada = a.getContentResolver().openInputStream(imagen)) {
@@ -229,7 +315,7 @@ final class PantallasMashup {
         try {
             java.io.ByteArrayOutputStream salida = new java.io.ByteArrayOutputStream();
             bmp.compress(Bitmap.CompressFormat.JPEG, 90, salida);
-            return Base64.encodeToString(salida.toByteArray(), Base64.NO_WRAP);
+            return salida.toByteArray();
         } finally {
             bmp.recycle();
         }
@@ -411,52 +497,55 @@ final class PantallasMashup {
     }
 
     void agencias() {
-        LinearLayout t = pantalla("Agencias cercanas", "Mapa con agencias, su ubicación (GPS o manual) y rutas alternativas por OSRM.");
-        EditText ubicacion = a.campo("lat, lon (manual)", InputType.TYPE_CLASS_TEXT);
-        ubicacion.setText(LAT_ESPE + ", " + LON_ESPE);
-        t.addView(ubicacion);
-        LinearLayout filaBtns = new LinearLayout(a);
-        filaBtns.setOrientation(LinearLayout.HORIZONTAL);
-        Button gps = a.boton("Mi ubicación (GPS)", false), recargar = a.boton("Cargar mapa", true);
-        LinearLayout.LayoutParams g1 = new LinearLayout.LayoutParams(0, -2, 1); g1.rightMargin = a.dp(6);
-        LinearLayout.LayoutParams g2 = new LinearLayout.LayoutParams(0, -2, 1);
-        gps.setLayoutParams(g1); recargar.setLayoutParams(g2);
-        filaBtns.addView(gps); filaBtns.addView(recargar); t.addView(filaBtns);
-
+        LinearLayout t = pantalla("Agencias y Rutas", "Mapa con agencias, su ubicación (GPS o manual) y rutas alternativas por OSRM.");
         WebView web = new WebView(a);
-        web.setLayoutParams(new LinearLayout.LayoutParams(-1, a.dp(420)));
+        web.setLayoutParams(new LinearLayout.LayoutParams(-1, a.dp(640)));
+        web.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public void alto(final int px) {
+                // La página informa su altura: el WebView crece con su contenido y el scroll lo hace la pantalla.
+                web.post(() -> {
+                    android.view.ViewGroup.LayoutParams lp = web.getLayoutParams();
+                    lp.height = a.dp(px);
+                    web.setLayoutParams(lp);
+                });
+            }
+        }, "AndroidAltura");
         WebSettings ws = web.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
         ws.setGeolocationEnabled(true);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest r) {
+                // El enlace de navegación abre la app de mapas del teléfono en lugar de cargarse dentro del mapa.
+                if (!"www.google.com".equals(r.getUrl().getHost())) return false;
+                try {
+                    v.getContext().startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, r.getUrl()));
+                } catch (android.content.ActivityNotFoundException ignorada) {
+                    // Sin navegador ni app de mapas: el enlace no hace nada.
+                }
+                return true;
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
                 callback.invoke(origin, true, false);
             }
         });
         t.addView(web);
-        t.addView(a.texto("Seleccione una agencia en el mapa para ver rutas alternativas (distancia/tiempo) y la recomendada.", 13, MUTED, false));
+        t.addView(a.texto("Elija su punto de partida (GPS, mapa o coordenadas) y una agencia; la app calcula las rutas igual que la web.", 13, MUTED, false));
 
-        Runnable cargar = () -> {
-            double[] yo = coordenadas(ubicacion);
-            a.ejecutar(controlador::listarAgencias, r -> {
-                @SuppressWarnings("unchecked") List<Agencia> datos = (List<Agencia>) r;
-                web.loadDataWithBaseURL("https://localhost/", htmlAgencias(datos, yo[0], yo[1]), "text/html", "utf-8", null);
-                a.estado.setText("Mapa cargado. Toque una agencia para calcular rutas.");
-            });
-        };
-        gps.setOnClickListener(v -> {
-            alPermisoUbicacion = () -> {
-                double[] pos = posicionActual();
-                ubicacion.setText(pos[0] + ", " + pos[1]);
-                a.estado.setText("Ubicación obtenida.");
-                cargar.run();
-            };
-            pedirUbicacion();
+        pedirUbicacion(); // el WebView entrega el GPS a la página solo con el permiso de la app
+        a.ejecutar(controlador::listarAgencias, r -> {
+            @SuppressWarnings("unchecked") List<Agencia> datos = (List<Agencia>) r;
+            try {
+                web.loadDataWithBaseURL("https://localhost/", MapaAgenciasHtml.generar(a, datos), "text/html", "utf-8", null);
+                a.estado.setText("Mapa cargado. Elija su punto de partida y una agencia.");
+            } catch (IOException ex) {
+                a.estado.setText("No se pudo cargar el mapa.");
+            }
         });
-        recargar.setOnClickListener(v -> cargar.run());
-        cargar.run();
     }
 
     private void pedirUbicacion() {
@@ -469,9 +558,14 @@ final class PantallasMashup {
     }
 
     void alResultadoPermiso(int requestCode, int[] grantResults) {
-        if (requestCode == PERMISO_CAMARA || requestCode == PERMISO_CAMARA_VIVO) {
+        if (requestCode == PERMISO_GALERIA) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) descargarQr();
+            else a.estado.setText("Se necesita el permiso de almacenamiento para guardar el código QR.");
+            return;
+        }
+        if (requestCode == PERMISO_CAMARA_VIVO) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                if (requestCode == PERMISO_CAMARA) abrirCamara(); else escanearEnVivo();
+                escanearEnVivo();
             } else a.estado.setText("Se necesita el permiso de cámara para escanear el código QR.");
             return;
         }
@@ -482,80 +576,16 @@ final class PantallasMashup {
         else a.estado.setText("Sin permiso de ubicación: use la posición manual o la ESPE.");
     }
 
-    private double[] posicionActual() {
-        try {
-            LocationManager lm = (LocationManager) a.getSystemService(Activity.LOCATION_SERVICE);
-            if (lm == null) return new double[]{LAT_ESPE, LON_ESPE};
-            Location mejor = null;
-            for (String prov : lm.getProviders(true)) {
-                try {
-                    Location l = lm.getLastKnownLocation(prov);
-                    if (l != null && (mejor == null || l.getAccuracy() < mejor.getAccuracy())) mejor = l;
-                } catch (SecurityException ignorada) { }
-            }
-            if (mejor != null) return new double[]{mejor.getLatitude(), mejor.getLongitude()};
-        } catch (Exception ignorada) { }
-        return new double[]{LAT_ESPE, LON_ESPE};
-    }
-
-    private String htmlAgencias(List<Agencia> datos, double lat, double lon) {
-        StringBuilder arr = new StringBuilder("[");
-        for (Agencia ag : datos) {
-            if (ag.latitud() == null || ag.longitud() == null) continue;
-            if (arr.length() > 1) arr.append(',');
-            arr.append("{nombre:").append(js(ag.nombre()))
-               .append(",direccion:").append(js(ag.direccion())).append(",ciudad:").append(js(ag.ciudad()))
-               .append(",provincia:").append(js(ag.provincia())).append(",telefono:").append(js(ag.telefono()))
-               .append(",horario:").append(js(ag.horario())).append(",servicios:").append(js(ag.servicios()))
-               .append(",lat:").append(ag.latitud().toPlainString()).append(",lng:").append(ag.longitud().toPlainString()).append("}");
-        }
-        arr.append(']');
-        return "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'/>"
-            + "<link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'/>"
-            + "<script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'></script>"
-            + "<style>body{margin:0;font-family:sans-serif;background:#f7f5fb}#map{height:260px}.panel{padding:10px}"
-            + ".card{background:#fff;border-radius:10px;padding:10px;margin:8px 0;border:1px solid #e7e0ef}"
-            + "button{background:#5c35b2;color:#fff;border:0;border-radius:8px;padding:8px 10px;margin:4px 4px 0 0}"
-            + ".muted{color:#655d74;font-size:12px}.best{background:#f0e9ff;border:1px solid #5c35b2}</style></head><body>"
-            + "<div id='map'></div><div class='panel'><div id='info' class='muted'>Toque un marcador de agencia.</div><div id='rutas'></div></div>"
-            + "<script>const agencias=" + arr + ";const yo={lat:" + lat + ",lng:" + lon + "};"
-            + "const map=L.map('map');L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);"
-            + "L.circleMarker(yo,{radius:8,color:'#5c35b2',fillColor:'#5c35b2',fillOpacity:0.9}).addTo(map).bindPopup('Usted está aquí');"
-            + "let lineas=[];function limpiar(){lineas.forEach(l=>map.removeLayer(l));lineas=[];}"
-            + "function esc(s){return String(s||'').replace(/[&<>\"']/g,c=>'&#'+c.charCodeAt(0)+';');}"
-            + "agencias.forEach(a=>{const m=L.marker([a.lat,a.lng]).addTo(map);m.on('click',()=>sel(a));});"
-            + "map.fitBounds(L.latLngBounds([yo,...agencias.map(a=>[a.lat,a.lng])]),{padding:[20,20]});"
-            + "async function sel(a){document.getElementById('info').innerHTML='<div class=card><b>'+esc(a.nombre)+'</b><br>'+esc(a.direccion)+', '+esc(a.ciudad)+' ('+esc(a.provincia)+')'"
-            + "+(a.telefono?'<br>Tel: '+esc(a.telefono):'')+(a.horario?'<br>Horario: '+esc(a.horario):'')+(a.servicios?'<br>Servicios: '+esc(a.servicios):'')"
-            + "+'<br><span class=muted>Calculando rutas...</span></div>';limpiar();"
-            + "try{const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${yo.lng},${yo.lat};${a.lng},${a.lat}?overview=full&geometries=geojson&alternatives=true`);"
-            + "const d=await r.json(); if(d.code!=='Ok') throw 0;"
-            + "const rutas=d.routes.map((rt,i)=>({i,km:rt.distance/1000,min:rt.duration/60,geo:rt.geometry}));"
-            + "let mejor=0; rutas.forEach((r,i)=>{if(r.km<rutas[mejor].km || (r.km===rutas[mejor].km && r.min<rutas[mejor].min)) mejor=i;});"
-            + "rutas.forEach((r,i)=>{const l=L.geoJSON(r.geo,{style:{color:i===mejor?'#5c35b2':'#8aa',weight:i===mejor?6:4,dashArray:i===mejor?null:'6 6'}}).addTo(map); lineas.push(l);});"
-            + "map.fitBounds(L.geoJSON(rutas[0].geo).getBounds(),{padding:[20,20]});"
-            + "document.getElementById('rutas').innerHTML='<div class=card><b>Rutas alternativas</b>' + rutas.map((r,i)=>`<div class=\"card ${i===mejor?'best':''}\">Ruta ${i+1}: ${r.km.toFixed(2)} km, ${r.min.toFixed(0)} min ${i===mejor?'<b>(recomendada: menor distancia/tiempo)</b>':''}</div>`).join('')+'</div>';"
-            + "}catch(e){document.getElementById('rutas').innerHTML='<div class=card>Ruta en mapa no disponible (OSRM). Destino: '+a.lat+', '+a.lng+'</div>';}}"
-            + "</script></body></html>";
-    }
-
     /** Literal JS seguro: se escapan comillas y "<" para que ningún dato cierre la etiqueta script. */
-    private static String js(String s) {
-        if (s == null) return "\"\"";
-        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("<", "\\u003c").replace("\n", " ").replace("\r", " ") + "\"";
-    }
-
     private LinearLayout pantalla(String titulo, String ayuda) {
         enPantalla = true;
         a.iniciarContenido();
+        a.encabezado(titulo, ayuda);
+        Button atras = a.boton(a.tieneCuentaActiva() ? "‹ Volver a operaciones" : "‹ Mis cuentas", false);
+        atras.setOnClickListener(v -> regresar());
+        a.raiz.addView(atras);
         LinearLayout t = a.tarjeta();
         a.raiz.addView(t);
-        Button atras = a.boton("< Mis cuentas", false);
-        atras.setOnClickListener(v -> { enPantalla = false; volver.run(); });
-        t.addView(atras);
-        t.addView(a.texto("SERVICIOS MASHUP", 12, TURQUESA, true));
-        t.addView(a.texto(titulo, 24, TEXTO, true));
-        t.addView(a.texto(ayuda, 14, MUTED, false));
         a.estado = a.texto("", 14, MUTED, false);
         t.addView(a.estado);
         return t;
@@ -588,15 +618,4 @@ final class PantallasMashup {
         return null;
     }
 
-    private static double[] coordenadas(EditText campo) {
-        String[] p = campo.getText().toString().split(",");
-        try {
-            double lat = Double.parseDouble(p[0].trim()), lon = Double.parseDouble(p[1].trim());
-            if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180) return new double[]{lat, lon};
-        } catch (RuntimeException ignorada) {
-            // Valor inválido: se vuelve a la ESPE.
-        }
-        campo.setText(LAT_ESPE + ", " + LON_ESPE);
-        return new double[]{LAT_ESPE, LON_ESPE};
-    }
 }

@@ -3,6 +3,7 @@ package ec.edu.monster.vista;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.InputType;
+import android.text.method.PasswordTransformationMethod;
 import android.widget.Button;
 import android.widget.EditText;
 import ec.edu.monster.controlador.EurekaControlador;
@@ -14,22 +15,34 @@ public final class LoginActivity extends VistaBaseActivity {
     private EditText usuario;
     private EditText contrasena;
     private Button ingresar;
+    private Button visibilidad;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        encabezado("Banca personal", "Acceso seguro a sus cuentas");
+        encabezado("Banca Móvil", "Inicie sesión para continuar");
+        abrirTarjeta();
         imagenAcceso(ec.edu.monster.R.drawable.login_hero);
         usuario = campo("Usuario", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME);
-        usuario.setMaxLines(1);
+        usuario.setHint("Ingrese su usuario");
         contrasena = campo("Contraseña", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        ingresar = accion("Ingresar", this::iniciar);
+        contrasena.setHint("Ingrese su contraseña");
+        visibilidad = botonSecundario("Mostrar contraseña", () -> cambiarVisibilidad(
+                contrasena.getTransformationMethod() instanceof PasswordTransformationMethod));
+        ingresar = accion("Iniciar sesión", this::iniciar);
+        cerrarTarjeta();
+    }
+
+    private void cambiarVisibilidad(boolean mostrar) {
+        contrasena.setTransformationMethod(mostrar ? null : PasswordTransformationMethod.getInstance());
+        contrasena.setSelection(contrasena.length());
+        visibilidad.setText(mostrar ? "Ocultar contraseña" : "Mostrar contraseña");
     }
 
     private void iniciar() {
         esperar(ingresar);
         controlador.iniciarSesion(usuario.getText().toString(), contrasena.getText().toString(), token -> {
             controlador.traerCuentas(token, cuentas -> {
-                listo(ingresar, "Ingresar");
+                listo(ingresar, "Iniciar sesión");
                 String[] numeros = cuentas.stream().map(Cuenta::numero).toArray(String[]::new);
                 String[] etiquetas = cuentas.stream().map(Cuenta::toString).toArray(String[]::new);
                 startActivity(new Intent(this, MenuActivity.class)
@@ -40,13 +53,14 @@ public final class LoginActivity extends VistaBaseActivity {
                         .putExtra("listaCuentas", new ArrayList<>(cuentas)));
                 finish();
             }, error -> {
-                listo(ingresar, "Ingresar");
+                listo(ingresar, "Iniciar sesión");
                 mensaje(error);
             });
         }, error -> {
-            listo(ingresar, "Ingresar");
+            listo(ingresar, "Iniciar sesión");
             mensaje(error);
             contrasena.setText("");
+            cambiarVisibilidad(false);
         });
     }
 }

@@ -324,6 +324,14 @@ public final class ClienteEurekaRest {
         catch (org.json.JSONException e) { throw new IOException("No se pudo preparar la imagen.", e); }
     }
 
+    /** Cobro con QR dinámico: {establecimiento, ruc, importe, moneda, expira, pagada, vigente}. */
+    public JSONObject resolverSolicitudPago(String token, String tokenSolicitud) throws IOException {
+        HttpURLConnection conexion = abrir("GET", "/qr/solicitudes/" + URLEncoder.encode(tokenSolicitud, StandardCharsets.UTF_8), null, token);
+        try { return new JSONObject(leerRespuesta(conexion)); }
+        catch (org.json.JSONException e) { throw new IOException("Respuesta de cobro inválida.", e); }
+        finally { conexion.disconnect(); }
+    }
+
     /** Comprobante de un pago QR del cliente. */
     public JSONObject comprobante(String token, String referencia) throws IOException {
         HttpURLConnection conexion = abrir("GET", "/qr/pagos/" + URLEncoder.encode(referencia, StandardCharsets.UTF_8).replace("+", "%20"), null, token);

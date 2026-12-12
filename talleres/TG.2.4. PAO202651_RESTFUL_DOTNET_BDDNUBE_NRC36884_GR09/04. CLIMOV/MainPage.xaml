@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              BackgroundColor="{StaticResource Fondo}"
              Title="EurekaBank">
-    <ScrollView>
+    <ScrollView x:Name="VistaDesplazable">
         <VerticalStackLayout Padding="20,26" Spacing="16">
             <!-- ENCABEZADO INSTITUCIONAL -->
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
@@ -32,18 +32,24 @@
             <VerticalStackLayout x:Name="PanelLogin" Spacing="10">
                 <Border Style="{StaticResource Tarjeta}">
                     <VerticalStackLayout Spacing="4">
-                        <Label Text="Acceso seguro" TextColor="{StaticResource Texto}" FontSize="17"
-                               FontAttributes="Bold" Margin="0,0,0,6" />
+                        <Border StrokeThickness="0" StrokeShape="RoundRectangle 14" HeightRequest="132" Margin="0,0,0,10">
+                            <Image Source="login_hero.png" Aspect="AspectFill" />
+                        </Border>
                         <Label Text="Usuario" Style="{StaticResource EtiquetaCampo}" />
                         <Entry x:Name="Usuario" Placeholder="Ingrese su usuario" MaxLength="30" />
                         <Label Text="Contraseña" Style="{StaticResource EtiquetaCampo}" />
                         <Entry x:Name="Contrasena" Placeholder="Ingrese su contraseña" IsPassword="True" MaxLength="1024" />
-                        <Button x:Name="BtnIngresar" Text="Ingresar" Clicked="IniciarSesion_Click"
+                        <Button Text="Mostrar contraseña" Clicked="CambiarVisibilidadContrasena_Clicked" Style="{StaticResource BotonSecundario}">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding IsPassword, Source={x:Reference Contrasena}}" Value="False">
+                                    <Setter Property="Text" Value="Ocultar contraseña" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                        <Button x:Name="BtnIngresar" Text="Iniciar sesión" Clicked="IniciarSesion_Click"
                                 BackgroundColor="{StaticResource Acento}" CornerRadius="12" HeightRequest="52" Margin="0,6,0,0" />
                     </VerticalStackLayout>
                 </Border>
-                <Label Text="Conexión cifrada · EurekaBank" TextColor="{StaticResource Muted}" FontSize="11"
-                       HorizontalTextAlignment="Center" />
             </VerticalStackLayout>
 
             <!-- ========================================== -->
@@ -100,6 +106,7 @@
             <!-- 4. PANEL DE CONSULTA DE MOVIMIENTOS        -->
             <!-- ========================================== -->
             <VerticalStackLayout x:Name="PanelMovimientos" IsVisible="False" Spacing="12">
+                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,10,0,0" />
                 <Border BackgroundColor="{StaticResource Acento}" StrokeThickness="0" StrokeShape="RoundRectangle 18" Padding="18,16">
                     <VerticalStackLayout Spacing="4">
                         <Label Text="CUENTA SELECCIONADA" TextColor="#E7DBFF" FontSize="11" FontAttributes="Bold" CharacterSpacing="1" />
@@ -108,11 +115,16 @@
                     </VerticalStackLayout>
                 </Border>
 
+                <HorizontalStackLayout Spacing="6">
+                    <CheckBox x:Name="TodasLasCuentas" IsChecked="True" CheckedChanged="AlCambiarFiltroMovimientos"
+                              SemanticProperties.Description="Todas mis cuentas" />
+                    <Label Text="Todas mis cuentas" Style="{StaticResource EtiquetaCampo}" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <Label x:Name="ResumenMovimientos" Style="{StaticResource EtiquetaAyuda}" />
                 <Button x:Name="BtnActualizarMovimientos" Text="Actualizar movimientos" Clicked="ActualizarMovimientos_Clicked" />
 
                 <VerticalStackLayout x:Name="ContenedorMovimientos" Spacing="8" />
 
-                <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,10,0,0" />
             </VerticalStackLayout>
 
             <!-- ========================================== -->
@@ -214,15 +226,13 @@
                 <Border Style="{StaticResource Tarjeta}">
                     <VerticalStackLayout Spacing="4">
                         <Image x:Name="ImagenQrComercio" WidthRequest="180" HeightRequest="180" HorizontalOptions="Center" />
+                        <Button Text="Descargar QR" Clicked="DescargarQr_Clicked" Style="{StaticResource BotonSecundario}" />
                         <Label Text="Token QR del comercio" Style="{StaticResource EtiquetaCampo}" />
-                        <Entry x:Name="TokenQrEntry" Placeholder="Token QR" />
+                        <Entry x:Name="TokenQrEntry" Placeholder="Token QR" TextChanged="TokenQrEntry_TextChanged" />
                         <Label Text="Importe a pagar" Style="{StaticResource EtiquetaCampo}" />
                         <Entry x:Name="ImporteQrEntry" Placeholder="25.00" Keyboard="Numeric" Text="25.00" />
                         <Button Text="Escanear QR en vivo" Clicked="EscanearQrEnVivo_Clicked" Style="{StaticResource BotonSecundario}" />
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                            <Button Text="Escanear con cámara" Clicked="EscanearQrCamara_Clicked" Style="{StaticResource BotonSecundario}" />
-                            <Button Grid.Column="1" Text="Elegir imagen" Clicked="ElegirImagenQr_Clicked" Style="{StaticResource BotonSecundario}" />
-                        </Grid>
+                        <Button Text="Elegir imagen" Clicked="ElegirImagenQr_Clicked" Style="{StaticResource BotonSecundario}" />
                         <Button Text="Confirmar pago QR" Clicked="PagarQr_Clicked" Margin="0,6,0,0" />
                         <Label x:Name="MensajePagosQr" TextColor="{StaticResource Texto}" LineBreakMode="WordWrap" FontSize="13" Margin="0,6,0,0" />
                         <VerticalStackLayout x:Name="ContenedorPagosQr" Spacing="6" />
@@ -231,11 +241,13 @@
                 <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,8,0,0" />
             </VerticalStackLayout>
 
-            <!-- 10. PANEL DE AGENCIAS Y RUTAS (el mapa se abre a pantalla completa dentro de la app) -->
+            <!-- 10. PANEL DE AGENCIAS Y RUTAS (mapa embebido: mismo mapa.js que el cliente web) -->
             <VerticalStackLayout x:Name="PanelAgencias" IsVisible="False" Spacing="10">
-                <VerticalStackLayout x:Name="ContenedorAgencias" Spacing="8" />
-                <Button Text="Abrir mapa de agencias" Clicked="AbrirMapa_Clicked" />
                 <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,8,0,0" />
+                <Frame Padding="0" CornerRadius="12" IsClippedToBounds="True" HasShadow="False" BorderColor="{StaticResource Borde}">
+                    <WebView x:Name="MapaAgenciasWebView" HeightRequest="640" Navigating="MapaAgenciasWebView_Navigating" />
+                </Frame>
+                <VerticalStackLayout x:Name="ContenedorAgencias" Spacing="8" />
             </VerticalStackLayout>
 
             <!-- 11. PANEL MI PERFIL -->

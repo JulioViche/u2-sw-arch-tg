@@ -38,6 +38,18 @@ public final class Administracion {
         public String moneda, estado;
     }
 
+    /** QR dinámico: el importe lo fija el servidor; contenido es el texto que va dentro del QR. */
+    @XmlAccessorType(XmlAccessType.FIELD) @XmlType(name = "solicitudPago")
+    public static class SolicitudPago {
+        public String token, contenido;
+        public int idEstablecimiento;
+        public String establecimiento, ruc;
+        public BigDecimal importe;
+        public String moneda, expira;
+        public boolean pagada, vigente;
+        public String qrBase64;
+    }
+
     @XmlAccessorType(XmlAccessType.FIELD) @XmlType(name = "clienteResumen")
     public static class ClienteResumen {
         public String codigo, nombreCompleto, dni, ciudad, telefono, correo, usuario;
@@ -66,6 +78,7 @@ public final class Administracion {
                 if (t == String.class) f.set(destino, String.valueOf(v));
                 else if (t == int.class) f.setInt(destino, ((Number) v).intValue());
                 else if (t == long.class) f.setLong(destino, ((Number) v).longValue());
+                else if (t == boolean.class) f.setBoolean(destino, Boolean.parseBoolean(String.valueOf(v)));
                 else if (t == BigDecimal.class) f.set(destino, v instanceof BigDecimal b ? b : new BigDecimal(String.valueOf(v)));
                 else if (t == List.class) {
                     List<CuentaDto> cuentas = new ArrayList<>();

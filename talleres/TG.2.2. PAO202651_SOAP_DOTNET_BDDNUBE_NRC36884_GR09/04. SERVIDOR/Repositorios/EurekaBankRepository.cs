@@ -577,6 +577,7 @@ public sealed class EurekaBankRepository(ConexionDb conexiones)
                 importe = r.GetDecimal(2);
             }
 
+            var monedas = new Dictionary<string, string>();
             foreach (var cod in new[] { cuentaOrigen, cuentaComercio }.OrderBy(c => c, StringComparer.Ordinal))
             {
                 var c = await BloquearCuentaAsync(conexion, tx, cod);
@@ -584,7 +585,10 @@ public sealed class EurekaBankRepository(ConexionDb conexiones)
                 {
                     await tx.RollbackAsync(); return false;
                 }
+                monedas[cod] = c.Moneda;
             }
+            // Un pago hecho cuando el comercio cobraba en otra moneda no se revierte contra su cuenta actual.
+            if (monedas[cuentaOrigen] != monedas[cuentaComercio]) { await tx.RollbackAsync(); return false; }
 
             await ActualizarSaldoAsync(conexion, tx, cuentaComercio, -importe);
             await ActualizarSaldoAsync(conexion, tx, cuentaOrigen, importe);

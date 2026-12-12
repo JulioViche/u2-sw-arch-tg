@@ -26,10 +26,12 @@ public final class RetirosActivity extends VistaBaseActivity {
 
         encabezado("Registrar retiro", "Debite fondos de la cuenta seleccionada.");
         saldoTxt = bannerCuenta(cuentaActiva);
+        abrirTarjeta();
         importe = campo("Importe a retirar (" + cuentaActiva.simbolo() + ")", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         retirar = accion("Registrar retiro", this::registrar);
         resultado = salida();
-        botonSecundario("Volver al menú", this::finish);
+        cerrarTarjeta();
+        botonSecundario("‹ Volver a operaciones", this::finish);
 
         refrescarSaldo();
     }

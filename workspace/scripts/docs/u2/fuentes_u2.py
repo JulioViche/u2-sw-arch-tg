@@ -16,7 +16,7 @@ COMUN = dict(qr_web="qrcode.js (navegador)", mapa="Leaflet 1.9.4 con teselas de 
 TALLERES = {
     "TG.2.1": dict(carpeta="TG.2.1. PAO202651_SOAP_JAVA_BDDNUBE_NRC36884_GR09", capturas="TG2.1_SOAP_Java",
                    variante="SOAP en Java", proto="SOAP", svc="servicio SOAP", java=True,
-                   motor="MySQL", nube="Amazon RDS for MySQL", qr="ZXing (com.google.zxing)",
+                   motor="MySQL", nube="MySQL en una instancia Amazon EC2", qr="ZXing (com.google.zxing)",
                    fisico="GR09_EurekaBank_Physical_Java_MySQL_08_Mashup.png",
                    web="JSP y servlets", escritorio="Java Swing", movil="Android nativo en Java",
                    base_manual="MANUAL_TECNICO_EUREKABANK_SOAP_JAVA_GR09",
@@ -30,7 +30,7 @@ TALLERES = {
                    base_ecud="ECUD_EUREKABANK_SOAP_DOTNET_BDDNUBE_GR09", base_ers="ERS_EUREKABANK_SOAP_DOTNET_BDDNUBE_GR09"),
     "TG.2.3": dict(carpeta="TG.2.3. PAO202651_RESTFUL_JAVA_BDDNUBE_NRC36884_GR09", capturas="TG2.3_REST_Java",
                    variante="RESTful en Java", proto="REST", svc="API REST", java=True,
-                   motor="MySQL", nube="Amazon RDS for MySQL", qr="ZXing (com.google.zxing)",
+                   motor="MySQL", nube="MySQL en una instancia Amazon EC2", qr="ZXing (com.google.zxing)",
                    fisico="GR09_EurekaBank_Physical_Java_MySQL_08_Mashup.png",
                    web="JSP y servlets", escritorio="Java Swing", movil="Android nativo en Java",
                    base_manual="MANUAL_TECNICO_EUREKABANK_RESTFUL_JAVA_GR09",

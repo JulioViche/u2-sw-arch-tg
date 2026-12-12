@@ -98,6 +98,24 @@ public final class ClienteEurekaRest {
         return enviar(token, "POST", "/qr/emitir", Map.of("idEstablecimiento", idEstablecimiento));
     }
 
+    /** Token de un cobro con QR dinámico (64 hexadecimales); el QR estático usa un UUID. */
+    public static boolean esTokenSolicitud(String tokenQr) {
+        return tokenQr != null && tokenQr.strip().replaceFirst("^EUREKABANK\\|PAY\\|", "").matches("[0-9A-Fa-f]{64}");
+    }
+
+    /** ADMIN: cobro con QR dinámico; el importe queda fijado en el servidor. */
+    public Map<String, Object> crearSolicitudPago(String token, int idEstablecimiento, BigDecimal importe) throws IOException, InterruptedException {
+        return json.convertValue(enviar(token, "POST", "/qr/solicitudes", Map.of("idEstablecimiento", idEstablecimiento, "importe", importe)),
+                new TypeReference<Map<String, Object>>() { });
+    }
+
+    /** Comercio, importe y vigencia de un cobro dinámico. */
+    public Map<String, Object> resolverSolicitudPago(String token, String tokenSolicitud) throws IOException, InterruptedException {
+        String limpio = tokenSolicitud.strip().replaceFirst("^EUREKABANK\\|PAY\\|", "");
+        return json.readValue(getJson(token, baseUrl + "/qr/solicitudes/" + URLEncoder.encode(limpio, StandardCharsets.UTF_8)),
+                new TypeReference<Map<String, Object>>() { });
+    }
+
     /** ADMIN: registra un comercio (nombre, ruc, direccion, telefono, correo, cuentaReceptora) y su primer QR. */
     public JsonNode registrarEstablecimiento(String token, Map<String, String> datos) throws IOException, InterruptedException {
         return enviar(token, "POST", "/qr/establecimientos", datos);

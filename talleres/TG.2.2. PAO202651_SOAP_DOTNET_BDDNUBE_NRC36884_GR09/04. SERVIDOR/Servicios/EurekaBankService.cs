@@ -105,7 +105,7 @@ public sealed class EurekaBankService(EurekaBankRepository repositorio, Sesiones
     /// <summary>Decodifica la imagen (Base64, admite prefijo data:image/...;base64,) y devuelve el token QR del comercio.</summary>
     public string LeerQr(string? token, string? imagenBase64)
     {
-        ExigirSesion(token);
+        LimiteLecturasQr.Registrar(ExigirSesion(token).Sesion.Usuario);
         var texto = imagenBase64?.Trim() ?? "";
         var coma = texto.StartsWith("data:", StringComparison.OrdinalIgnoreCase) ? texto.IndexOf(',') : -1;
         if (coma >= 0) texto = texto[(coma + 1)..];

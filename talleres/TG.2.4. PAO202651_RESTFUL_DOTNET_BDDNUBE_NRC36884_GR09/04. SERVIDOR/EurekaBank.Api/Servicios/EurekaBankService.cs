@@ -192,7 +192,8 @@ public sealed class EurekaBankService(IEurekaBankRepository repositorio, ISecret
 
     public async Task<LecturaQrResponse?> LeerQrAsync(string? token, byte[] imagen, CancellationToken cancellationToken)
     {
-        if (!sesiones.TryObtener(token, out _)) return null;
+        if (!sesiones.TryObtener(token, out var sesion)) return null;
+        LimiteLecturasQr.Registrar(sesion.Usuario);
         var texto = _qrReader.Decodificar(imagen)
             ?? throw new ArgumentException("No se encontró un código QR legible en la imagen.");
         var establecimiento = await repositorio.BuscarEstablecimientoPorTokenAsync(texto, cancellationToken)

@@ -83,9 +83,29 @@ Tabla: 14.1 Casos de uso de la Unidad 2 por cliente.
 
 ### 14.2 Base de datos en la nube
 
-El servidor usa MySQL alojado en AWS (Amazon RDS for MySQL). El acceso desde el equipo de desarrollo se realiza mediante un túnel de AWS Systems Manager Session Manager, sin abrir el puerto de la base a Internet. La cadena de conexión y las credenciales se leen de variables de entorno del proceso servidor (sección 3.2); no se guardan en el código ni en este manual.
+El servidor usa MySQL alojado en AWS (MySQL en una instancia Amazon EC2). El acceso desde el equipo de desarrollo se realiza mediante un túnel de AWS Systems Manager Session Manager, sin abrir el puerto de la base a Internet. La cadena de conexión y las credenciales se leen de variables de entorno del proceso servidor (sección 3.2); no se guardan en el código ni en este manual.
 
 Los scripts de la sección 15 se ejecutan sobre esa base en el orden indicado. Las migraciones Mashup y de perfil son idempotentes y pueden repetirse sobre una base existente.
+
+La figura siguiente muestra cómo se reparten los cuatro talleres de la Unidad 2 entre el laboratorio y AWS. Los servidores de aplicación se ejecutan en el equipo de desarrollo: Payara publica en el puerto 8080 los servicios Java (TG.2.1 SOAP y TG.2.3 REST) y Kestrel publica los servicios .NET (TG.2.2 SOAP en el puerto 5080 y TG.2.4 REST en el 5081). Los clientes web, de consola, de escritorio y Android solo hablan con esos servidores; ninguno se conecta directamente a la base de datos.
+
+![Arquitectura de despliegue compartida de los cuatro talleres en AWS (región us-east-2).](workspace/docs/arquitectura-nube/00-vista-general.png){ancho=5.6}
+
+Las bases de datos están en una sola instancia Amazon EC2 (Ubuntu 22.04, tipo m7i-flex.large, disco EBS gp3 de 40 GiB cifrado) en la región us-east-2 (Ohio). Esa instancia aloja dos motores: MySQL, con las bases eurekabank_tg21 y eurekabank_tg23, y SQL Server, con EurekaBankTG22 y EurekaBankTG24. Cada taller tiene su propia base, así que los datos de una variante no afectan a las demás.
+
+Los puertos de la base no se abren a Internet. El script bddnube.ps1 usa la AWS CLI y el Session Manager Plugin para crear dos túneles de AWS Systems Manager: el puerto local 127.0.0.1:13306 llega a MySQL y el 127.0.0.1:11433 llega a SQL Server. Para el servidor de aplicación la base parece local; el tráfico viaja por el canal de Session Manager hasta el agente SSM de la instancia, que lo entrega al motor. AWS IAM controla quién puede abrir los túneles y los parámetros de conexión se leen de AWS Secrets Manager y quedan en variables de entorno EUREKABANK_* del equipo.
+
+**Nota:** el código completo del script bddnube.ps1, con los datos de infraestructura enmascarados, se puede ver en el Anexo A al final de este documento.
+
+La figura siguiente detalla el recorrido de una petición en TG.2.1. Los clientes web (JSP y servlets desplegados en Payara, ruta /eurekabank-soap-java), móvil (Android nativo en Java, con el mapa en un WebView) y de consola o escritorio (Swing) envían mensajes SOAP 1.1 en XML al servicio WSEureka, publicado con Jakarta XML Web Services (Metro) en http://<host>:8080/eurekabank-soap-java-servidor/WSEureka, que también expone su WSDL. Cada operación SOAP valida la sesión, guardada en la memoria del proceso, y pasa a los servicios de EurekaBank (banca, pagos QR, agencias y conversión de moneda).
+
+![Arquitectura en la nube de TG.2.1 SOAP Java: aplicación local y base de datos en AWS.](workspace/docs/arquitectura-nube/01-tg21-soap-java.png){ancho=5.6}
+
+Para leer o escribir datos, la capa DAO (JDBC con Connector/J, y Hibernate/JPA en los módulos Mashup) usa la URL de EUREKABANK_TG21_DB_URL, que apunta al túnel 127.0.0.1:13306; el usuario y la contraseña también llegan por variables de entorno. Session Manager lleva la conexión hasta la EC2 y el agente la entrega a MySQL en el puerto 3306, sobre la base eurekabank_tg21. En este perfil JDBC no usa TLS: la protección del tránsito entre el equipo y AWS la da el canal cifrado de Session Manager.
+
+Los servicios externos del Mashup quedan fuera de AWS: el servidor consulta las tasas de cambio en Frankfurter API, y los clientes web y móvil descargan el mapa de OpenStreetMap y calculan las rutas con OSRM directamente por HTTPS.
+
+El servicio SOAP se retiró del clúster de Amazon ECS que se usó para pruebas; solo se conserva su definición de tarea. Por eso el despliegue de este taller es el local descrito en esta sección.
 
 ### 14.3 Extensión del modelo de datos
 
@@ -95,6 +115,7 @@ Tabla: 14.3 Tablas y columnas incorporadas por la Unidad 2.
 | Agencia | Agencias con dirección, ciudad, coordenadas, horario, servicios y estado. |
 | Establecimiento | Comercios afiliados con RUC, contacto y cuenta receptora única. |
 | CodigoQR | Códigos emitidos por comercio con token único, estado y expiración. |
+| SolicitudPagoQR | Cobros con QR dinámico: token de 64 hexadecimales, importe y moneda fijados por el servidor, vencimiento a los 10 minutos y un solo pago (PagoQR.int_qrid queda NULL). |
 | PagoQR | Pagos con referencia única, cuenta de origen, importe, moneda, estado y clave de idempotencia única. |
 | Credenciales.vch_rol | Rol CLIENTE o ADMIN que autoriza las operaciones de administración. |
 
@@ -168,7 +189,7 @@ Tabla: 15.1 Orden de ejecución de los scripts.
 |---|---|---|---|
 | 1 | Crea_BD.sql | DDL | Crea el esquema base de EurekaBank: tablas, claves, restricciones y transferencias. |
 | 2 | Carga_Datos.sql | DML | Carga catálogos, clientes, cuentas, movimientos y credenciales de demostración. |
-| 3 | Migrar_Mashup_MySQL.sql | DDL y DML | Crea Agencia, Establecimiento, CodigoQR y PagoQR y carga sus datos iniciales. |
+| 3 | Migrar_Mashup_MySQL.sql | DDL y DML | Crea Agencia, Establecimiento, CodigoQR, PagoQR y SolicitudPagoQR y carga sus datos iniciales. |
 | 4 | Migrar_Perfil_Admin_MySQL.sql | DDL y DML | Agrega el rol CLIENTE/ADMIN a Credenciales en una base existente. |
 | 5 | Migrar_Usuarios_Prueba_MySQL.sql | DML | Registra o actualiza los usuarios de prueba del Mashup. |
 | 6 | Migrar_Credencial_Monster.sql | DML | Actualiza la credencial del usuario MONSTER. |
@@ -835,7 +856,7 @@ VALUES ('MONSTER', '<hash PBKDF2 omitido>', '00005');
 
 ### 15.4 Migrar_Mashup_MySQL.sql
 
-Script: 03. BDD/Migrar_Mashup_MySQL.sql. DDL y DML. Crea Agencia, Establecimiento, CodigoQR y PagoQR y carga sus datos iniciales.
+Script: 03. BDD/Migrar_Mashup_MySQL.sql. DDL y DML. Crea Agencia, Establecimiento, CodigoQR, PagoQR y SolicitudPagoQR y carga sus datos iniciales.
 
 ```sql
 -- =============================================================================
@@ -922,6 +943,30 @@ CREATE TABLE IF NOT EXISTS PagoQR (
     CONSTRAINT chk_pago_estado CHECK (vch_pagoestado IN ('PENDIENTE', 'PAGADO', 'ANULADO'))
 ) ENGINE = INNODB;
 
+-- QR dinámico (cobro con importe): el comercio fija el importe en el servidor, la solicitud vence a los
+-- 10 minutos y solo puede pagarse una vez (reglas RQ02, RQ08 y RQ12 del taller de pagos QR).
+CREATE TABLE IF NOT EXISTS SolicitudPagoQR (
+    int_solid           INT AUTO_INCREMENT PRIMARY KEY,
+    chr_soltoken        CHAR(64) NOT NULL UNIQUE,
+    int_estid           INT NOT NULL,
+    dec_solimporte      DECIMAL(12,2) NOT NULL,
+    vch_solmoneda       VARCHAR(3) NOT NULL,
+    dtt_solcreacion     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    dtt_solexpiracion   DATETIME NOT NULL,
+    bit_solpagada       TINYINT(1) NOT NULL DEFAULT 0,
+    int_pagoid          INT NULL UNIQUE,
+    CONSTRAINT fk_solicitud_establecimiento
+        FOREIGN KEY (int_estid) REFERENCES Establecimiento (int_estid)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_solicitud_pago
+        FOREIGN KEY (int_pagoid) REFERENCES PagoQR (int_pagoid)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT chk_solicitud_importe CHECK (dec_solimporte > 0)
+) ENGINE = INNODB;
+
+-- Un pago con QR dinámico no usa un CodigoQR estático.
+ALTER TABLE PagoQR MODIFY int_qrid INT NULL;
+
 -- Datos semilla de Agencias (Ecuador)
 INSERT INTO Agencia (chr_agencodigo, vch_agennombre, vch_agendireccion, vch_agenciudad, vch_agenprovincia, vch_agentelefono, vch_agencorreo, dec_agenlatitud, dec_agenlongitud, vch_agenhorario, vch_agenservicios, vch_agenestado)
 VALUES
@@ -935,8 +980,8 @@ AS nueva
 ON DUPLICATE KEY UPDATE vch_agennombre = nueva.vch_agennombre, vch_agendireccion = nueva.vch_agendireccion,
     vch_agenhorario = nueva.vch_agenhorario, vch_agenservicios = nueva.vch_agenservicios, vch_agenestado = nueva.vch_agenestado;
 
--- El comercio es un cliente propio con su propia cuenta en soles: los pagos QR no pueden acreditarse
--- en la cuenta de un cliente particular ni en otra moneda.
+-- El comercio es un cliente propio con su propia cuenta en dólares (USD, moneda '02', la de Ecuador):
+-- los pagos QR no pueden acreditarse en la cuenta de un cliente particular ni en otra moneda.
 INSERT IGNORE INTO Cliente (chr_cliecodigo, vch_cliepaterno, vch_cliematerno, vch_clienombre, chr_cliedni,
     vch_clieciudad, vch_cliedireccion, vch_clietelefono, vch_clieemail)
 VALUES ('00021', 'LOS ANDES', 'COMERCIAL', 'SUPERMERCADO', '99999901', 'QUITO',
@@ -944,8 +989,18 @@ VALUES ('00021', 'LOS ANDES', 'COMERCIAL', 'SUPERMERCADO', '99999901', 'QUITO',
 UPDATE Contador SET int_contitem = 21 WHERE vch_conttabla = 'Cliente' AND int_contitem < 21;
 
 INSERT IGNORE INTO Cuenta (chr_cuencodigo, chr_monecodigo, chr_sucucodigo, chr_emplcreacuenta, chr_cliecodigo, dec_cuensaldo, dtt_cuenfechacreacion, vch_cuenestado, int_cuencontmov, chr_cuenclave)
-VALUES ('00400001', '01', '004', '0001', '00021', 0.00, CURDATE(), 'ACTIVO', 0, '123456');
+VALUES ('00400001', '02', '004', '0001', '00021', 0.00, CURDATE(), 'ACTIVO', 0, '123456');
 UPDATE Sucursal SET int_sucucontcuenta = 1 WHERE chr_sucucodigo = '004' AND int_sucucontcuenta < 1;
+-- Bases ya migradas con la cuenta en soles: pasarla a dólares solo si aún no tiene movimientos ni saldo.
+UPDATE Cuenta SET chr_monecodigo = '02'
+WHERE chr_cuencodigo = '00400001' AND chr_monecodigo <> '02' AND int_cuencontmov = 0 AND dec_cuensaldo = 0;
+-- Si 00400001 ya tenía pagos en soles no se convierte (cambiaría el valor de su historial): el comercio
+-- pasa a cobrar en la cuenta nueva 00400002 en dólares y 00400001 conserva su saldo y movimientos.
+INSERT IGNORE INTO Cuenta (chr_cuencodigo, chr_monecodigo, chr_sucucodigo, chr_emplcreacuenta, chr_cliecodigo, dec_cuensaldo, dtt_cuenfechacreacion, vch_cuenestado, int_cuencontmov, chr_cuenclave)
+SELECT '00400002', '02', '004', '0001', '00021', 0.00, CURDATE(), 'ACTIVO', 0, '123456'
+FROM Cuenta WHERE chr_cuencodigo = '00400001' AND chr_monecodigo <> '02';
+UPDATE Sucursal SET int_sucucontcuenta = 2
+WHERE chr_sucucodigo = '004' AND int_sucucontcuenta < 2 AND EXISTS (SELECT 1 FROM Cuenta WHERE chr_cuencodigo = '00400002');
 
 -- Cuenta en dólares 00900001 del cliente 00001 (datos de prueba de cuentas en dos monedas).
 INSERT IGNORE INTO Cuenta (chr_cuencodigo, chr_monecodigo, chr_sucucodigo, chr_emplcreacuenta, chr_cliecodigo, dec_cuensaldo, dtt_cuenfechacreacion, vch_cuenestado, int_cuencontmov, chr_cuenclave)
@@ -955,6 +1010,9 @@ INSERT INTO Establecimiento (int_estid, vch_estnombre, vch_estruc, vch_estdirecc
 VALUES (1, 'Supermercado Los Andes', '1799999999001', 'Av. Principal y Calle Central', '022345678', 'pagos@losandes.example', '00400001', 'ACTIVO')
 AS nuevo
 ON DUPLICATE KEY UPDATE chr_cuencodigo = nuevo.chr_cuencodigo;
+-- El comercio cobra en dólares: usa 00400002 cuando 00400001 quedó en soles.
+UPDATE Establecimiento e JOIN Cuenta c ON c.chr_cuencodigo = '00400002' AND c.chr_monecodigo = '02'
+SET e.chr_cuencodigo = '00400002' WHERE e.int_estid = 1 AND e.chr_cuencodigo = '00400001';
 
 INSERT IGNORE INTO CodigoQR (int_qrid, int_estid, chr_qrtoken, vch_qrestado, dtt_qrexpiracion)
 VALUES (1, 1, 'a3f15d8e-9a21-4e72-8d51-3c7f6b2a91d0', 'ACTIVO', NULL);
@@ -1121,3 +1179,122 @@ ALTER TABLE Movimiento
 [24] Leaflet, "Leaflet API reference, v1.9.4." [En línea]. Disponible: https://leafletjs.com/reference.html
 
 [25] OpenStreetMap Foundation, "Copyright and License." [En línea]. Disponible: https://www.openstreetmap.org/copyright
+
+## Anexo A. Script bddnube.ps1: conexión a la base de datos en la nube
+
+Este anexo reproduce el script workspace/scripts/infra/bddnube.ps1, que conecta los servidores locales de los cuatro talleres con las bases de datos alojadas en AWS (sección 14.2). El script enciende la instancia EC2 de la base, espera a que responda a AWS Systems Manager, abre los túneles de Session Manager (MySQL en 127.0.0.1:13306 y SQL Server en 127.0.0.1:11433) y, por último, lee las credenciales desde AWS Secrets Manager para escribir las variables de entorno EUREKABANK_TG2x_* que usan los servidores.
+
+Uso: .\bddnube.ps1 abre los túneles y configura las variables; .\bddnube.ps1 -Detener cierra solo los túneles; .\bddnube.ps1 -ApagarEc2 cierra los túneles y apaga la instancia. Requiere la AWS CLI, el Session Manager Plugin y el perfil AWS eureka.
+
+El script no contiene contraseñas: las obtiene de Secrets Manager en cada ejecución y solo las guarda en las variables de entorno del usuario. En esta copia se sustituyeron además el identificador de la instancia, su IP privada y el nombre del secreto por los marcadores <ID_INSTANCIA_EC2>, <IP_PRIVADA_EC2> y <NOMBRE_DEL_SECRETO>.
+
+```powershell
+# bddnube.ps1
+# Conecta los servidores locales de TG.2.1-TG.2.4 a las bases en AWS (BDDNUBE).
+#   .\bddnube.ps1            Enciende la EC2 de la base, abre los túneles y configura las variables.
+#   .\bddnube.ps1 -Detener   Cierra solo tus túneles (la EC2 sigue encendida para tu compañero).
+#   .\bddnube.ps1 -ApagarEc2 Cierra tus túneles y apaga la EC2 (solo el dueño de la cuenta; deja de cobrar cómputo).
+# Perfil AWS 'eureka': el dueño usa 'aws login'; el compañero, la clave de acceso que le pasó el dueño
+# (ver workspace/docs/acceso-companero-bddnube.md).
+# Túneles (Session Manager, sin puertos abiertos en AWS):
+#   MySQL      127.0.0.1:13306 -> eurekabank_tg21 (TG.2.1 SOAP Java), eurekabank_tg23 (TG.2.3 REST Java)
+#   SQL Server 127.0.0.1:11433 -> EurekaBankTG22  (TG.2.2 SOAP .NET), EurekaBankTG24  (TG.2.4 REST .NET)
+# Cada taller tiene su propia base y su propia variable (EUREKABANK_TG2x_DB_URL / _CONNECTION_STRING);
+# los clientes de un taller comparten la base de su servidor.
+# Las credenciales se leen de Secrets Manager (<NOMBRE_DEL_SECRETO>); no se guardan en el repo.
+param([switch]$Detener, [switch]$ApagarEc2)
+
+$ErrorActionPreference = 'Stop'
+$perfil = 'eureka'; $region = 'us-east-2'
+$instancia = '<ID_INSTANCIA_EC2>'   # eurekabank-java-restful-nube-db-primary
+$estadoTuneles = Join-Path $env:TEMP 'eurekabank-bddnube-tuneles.json'
+$variables = 'EUREKABANK_DB_URL', 'EUREKABANK_DB_USER', 'EUREKABANK_DB_PASSWORD', 'EUREKABANK_DB_CONNECTION_STRING',
+    'EUREKABANK_TG21_DB_URL', 'EUREKABANK_TG23_DB_URL', 'EUREKABANK_TG22_DB_CONNECTION_STRING', 'EUREKABANK_TG24_DB_CONNECTION_STRING'
+
+$plugin = 'C:\Program Files\Amazon\SessionManagerPlugin\bin'
+if (-not (Test-Path "$plugin\session-manager-plugin.exe")) { throw 'Instala el plugin: winget install Amazon.SessionManagerPlugin' }
+if ($env:PATH -notlike "*$plugin*") { $env:PATH += ";$plugin" }
+
+function Invoke-Aws { & aws --profile $perfil --region $region @args; if ($LASTEXITCODE -ne 0) { throw "Falló: aws $args" } }
+
+function Stop-Tuneles {
+    if (Test-Path $estadoTuneles) {
+        # /T cierra también el session-manager-plugin hijo, que es quien ocupa el puerto local.
+        foreach ($id in (Get-Content $estadoTuneles | ConvertFrom-Json)) { cmd /c "taskkill /PID $id /T /F >nul 2>&1" }  # via cmd: en PowerShell 5.1 el stderr de taskkill aborta con Stop
+        Remove-Item $estadoTuneles
+    }
+    Get-NetTCPConnection -LocalPort 13306, 11433 -State Listen -ErrorAction SilentlyContinue |
+        Where-Object { (Get-Process -Id $_.OwningProcess).Name -eq 'session-manager-plugin' } |
+        ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
+}
+
+if ($Detener -or $ApagarEc2) {
+    Stop-Tuneles
+    if (-not $ApagarEc2) { Write-Host 'Túneles cerrados. La EC2 sigue encendida.'; return }
+    Invoke-Aws ec2 stop-instances --instance-ids $instancia --output text | Out-Null
+    Write-Host 'Túneles cerrados y EC2 de base de datos apagándose.'
+    return
+}
+
+& aws sts get-caller-identity --profile $perfil *> $null
+if ($LASTEXITCODE -ne 0) {
+    # Sesión vencida del dueño: abre el inicio de sesión en el navegador y reintenta una vez.
+    & aws login --profile $perfil
+    & aws sts get-caller-identity --profile $perfil *> $null
+}
+if ($LASTEXITCODE -ne 0) {
+    throw "El perfil '$perfil' no tiene credenciales válidas. Dueño: aws login --profile $perfil. Compañero: aws configure --profile $perfil con la clave recibida."
+}
+
+Write-Host 'Encendiendo la EC2 de la base de datos...'
+Invoke-Aws ec2 start-instances --instance-ids $instancia --output text | Out-Null
+Invoke-Aws ec2 wait instance-running --instance-ids $instancia
+for ($i = 0; $i -lt 30; $i++) {
+    $ping = & aws --profile $perfil --region $region ssm describe-instance-information `
+        --filters "Key=InstanceIds,Values=$instancia" --query 'InstanceInformationList[0].PingStatus' --output text
+    if ($ping -eq 'Online') { break }
+    Start-Sleep 10
+}
+if ($ping -ne 'Online') { throw 'La EC2 no respondió a Session Manager.' }
+
+Stop-Tuneles
+# MySQL de la EC2 solo escucha en su IP privada; SQL Server escucha en todas las interfaces.
+$pids = foreach ($t in @(@{ Remoto = 3306; Local = 13306; Host = '<IP_PRIVADA_EC2>' }, @{ Remoto = 1433; Local = 11433; Host = 'localhost' })) {
+    $argumentos = "ssm start-session --profile $perfil --region $region --target $instancia " +
+        "--document-name AWS-StartPortForwardingSessionToRemoteHost " +
+        "--parameters host=$($t.Host),portNumber=$($t.Remoto),localPortNumber=$($t.Local)"
+    (Start-Process aws -ArgumentList $argumentos -WindowStyle Hidden -PassThru).Id
+}
+ConvertTo-Json @($pids) | Set-Content $estadoTuneles
+
+foreach ($puerto in 13306, 11433) {
+    $listo = $false
+    for ($i = 0; $i -lt 30 -and -not $listo; $i++) {
+        $listo = Test-NetConnection 127.0.0.1 -Port $puerto -InformationLevel Quiet -WarningAction SilentlyContinue
+        if (-not $listo) { Start-Sleep 2 }
+    }
+    if (-not $listo) { throw "El túnel del puerto $puerto no abrió." }
+}
+
+$s = Invoke-Aws secretsmanager get-secret-value --secret-id <NOMBRE_DEL_SECRETO> --query SecretString --output text | ConvertFrom-Json
+$valores = @{
+    EUREKABANK_DB_URL               = 'jdbc:mysql://127.0.0.1:13306/eurekabank_gr09?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=UTC'
+    EUREKABANK_DB_USER              = $s.mysqlUser
+    EUREKABANK_DB_PASSWORD          = $s.mysqlPassword
+    # El certificado de SQL Server es autofirmado; el tráfico ya viaja cifrado por el túnel de Session Manager.
+    EUREKABANK_DB_CONNECTION_STRING = "Server=127.0.0.1,11433;Database=EurekaBankGR09;User Id=$($s.sqlUser);Password=$($s.sqlPassword);Encrypt=True;TrustServerCertificate=True"
+    EUREKABANK_TG21_DB_URL                = 'jdbc:mysql://127.0.0.1:13306/eurekabank_tg21?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=UTC'
+    EUREKABANK_TG23_DB_URL                = 'jdbc:mysql://127.0.0.1:13306/eurekabank_tg23?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=UTC'
+    EUREKABANK_TG22_DB_CONNECTION_STRING = "Server=127.0.0.1,11433;Database=EurekaBankTG22;User Id=$($s.sqlUser);Password=$($s.sqlPassword);Encrypt=True;TrustServerCertificate=True"
+    EUREKABANK_TG24_DB_CONNECTION_STRING = "Server=127.0.0.1,11433;Database=EurekaBankTG24;User Id=$($s.sqlUser);Password=$($s.sqlPassword);Encrypt=True;TrustServerCertificate=True"
+}
+# Variables de usuario: las heredan NetBeans/Payara, Visual Studio y dotnet run (reinícialos tras el primer uso).
+foreach ($n in $variables) {
+    [Environment]::SetEnvironmentVariable($n, $valores[$n], 'User')
+    [Environment]::SetEnvironmentVariable($n, $valores[$n], 'Process')
+}
+
+Write-Host 'Listo: túneles abiertos (MySQL 13306, SQL Server 11433) y variables EUREKABANK_TG21/22/23/24_* configuradas.'
+Write-Host 'Arranca los servidores; los celulares entran por el hotspot 192.168.137.1.'
+Write-Host 'Al terminar: .\bddnube.ps1 -Detener (el dueño, para apagar la EC2: .\bddnube.ps1 -ApagarEc2)'
+```

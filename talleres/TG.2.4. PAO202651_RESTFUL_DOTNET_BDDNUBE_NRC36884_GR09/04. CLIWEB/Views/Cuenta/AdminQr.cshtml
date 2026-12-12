@@ -71,6 +71,10 @@
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="idEstablecimiento" value="@comercio.IdEstablecimiento" />
                                     <button type="submit" class="btn-secondary">Emitir nuevo QR</button>
+                                    @if (!string.IsNullOrEmpty(comercio.TokenQr))
+                                    {
+                                        <a class="btn btn-secondary" href="@Url.Action("QrImagen", new { tokenQr = comercio.TokenQr, descargar = true, nombre = comercio.Nombre })" download="@ArchivoQr.Nombre(comercio.Nombre, comercio.TokenQr)">Descargar QR</a>
+                                    }
                                 </form>
                             </div>
                         </article>
@@ -107,6 +111,9 @@
                         <h3>@cobro.Establecimiento · @cobro.Importe.ToString("N2") @cobro.Moneda</h3>
                         <p class="muted">Vence: @cobro.Expira.Replace('T', ' ') (hora del servidor de base de datos)</p>
                         <span class="qr-token">@cobro.Contenido</span>
+                        <div class="form-actions" style="margin-top: 10px;">
+                            <a class="btn btn-secondary" href="data:image/png;base64,@cobro.QrBase64" download="@ArchivoQr.Nombre(cobro.Establecimiento, cobro.Contenido)">Descargar QR</a>
+                        </div>
                     </div>
                 </article>
             }
@@ -129,7 +136,7 @@
                             @foreach (var qr in codigos)
                             {
                                 <tr>
-                                    <td><img src="@Url.Action("QrImagen", new { tokenQr = qr.TokenQr })" alt="QR @qr.IdQr" width="56" height="56" loading="lazy" /></td>
+                                    <td><img src="@Url.Action("QrImagen", new { tokenQr = qr.TokenQr })" alt="QR @qr.IdQr" width="56" height="56" loading="lazy" /><br /><a href="@Url.Action("QrImagen", new { tokenQr = qr.TokenQr, descargar = true, nombre = qr.Establecimiento })" download="@ArchivoQr.Nombre(qr.Establecimiento, qr.TokenQr)">Descargar QR</a></td>
                                     <td>@qr.IdQr</td>
                                     <td>@qr.Establecimiento</td>
                                     <td><span class="qr-token">@qr.TokenQr</span></td>

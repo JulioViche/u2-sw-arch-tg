@@ -16,6 +16,12 @@ Operación bancaria desde cuatro tipos de cliente. La API centraliza cuentas, mo
 
 consola .NET, escritorio WPF, Android .NET MAUI y web Razor → ASP.NET Core 10 → SQL Server. Los clientes envían solicitudes HTTP. El servidor valida las operaciones y la base conserva saldos y movimientos.
 
+### Base de datos en la nube
+
+Clientes → API REST en Kestrel :5081 (JSON y token Bearer) → ADO.NET/EF Core → túnel 127.0.0.1:11433 → SQL Server EurekaBankTG24 en la EC2.
+
+![Arquitectura en la nube de TG.2.4 REST .NET: aplicación local y base de datos en AWS.](workspace/docs/arquitectura-nube/04-tg24-rest-dotnet.png)
+
 ## 4. Persistencia
 
 Cada cuenta tiene una moneda y un saldo. Los movimientos registran los ingresos y las salidas de la cuenta. Una transferencia genera el débito en origen y el crédito en destino.

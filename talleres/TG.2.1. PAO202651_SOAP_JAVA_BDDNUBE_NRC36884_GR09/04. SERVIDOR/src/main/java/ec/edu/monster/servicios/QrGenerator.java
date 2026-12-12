@@ -40,12 +40,7 @@ public final class QrGenerator {
 
     /** Lee el texto de un QR desde una imagen PNG/JPG. */
     public String decodificar(byte[] imagen) {
-        java.awt.image.BufferedImage img;
-        try {
-            img = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(imagen));
-        } catch (java.io.IOException e) {
-            img = null;
-        }
+        java.awt.image.BufferedImage img = leerImagenAcotada(imagen);
         if (img == null) throw new IllegalArgumentException("El archivo no es una imagen válida (PNG o JPG).");
         Map<com.google.zxing.DecodeHintType, Object> hints = new EnumMap<>(com.google.zxing.DecodeHintType.class);
         hints.put(com.google.zxing.DecodeHintType.TRY_HARDER, Boolean.TRUE);
@@ -56,6 +51,30 @@ public final class QrGenerator {
             return new com.google.zxing.MultiFormatReader().decode(bitmap, hints).getText();
         } catch (com.google.zxing.NotFoundException e) {
             throw new IllegalArgumentException("No se encontró un código QR en la imagen.");
+        }
+    }
+
+    /** Máximo de píxeles a decodificar (igual que los servidores .NET): un PNG de pocos KB puede declarar dimensiones enormes. */
+    static final long MAX_PIXELES = 40_000_000L;
+
+    /** Lee la imagen solo si su cabecera declara un tamaño razonable; null si no es una imagen legible. */
+    static java.awt.image.BufferedImage leerImagenAcotada(byte[] imagen) {
+        try (javax.imageio.stream.ImageInputStream in = javax.imageio.ImageIO.createImageInputStream(new java.io.ByteArrayInputStream(imagen))) {
+            if (in == null) return null;
+            java.util.Iterator<javax.imageio.ImageReader> lectores = javax.imageio.ImageIO.getImageReaders(in);
+            if (!lectores.hasNext()) return null;
+            javax.imageio.ImageReader lector = lectores.next();
+            try {
+                lector.setInput(in, true, true);
+                if ((long) lector.getWidth(0) * lector.getHeight(0) > MAX_PIXELES) {
+                    throw new IllegalArgumentException("La imagen es demasiado grande; envíe una foto de menor resolución.");
+                }
+                return lector.read(0);
+            } finally {
+                lector.dispose();
+            }
+        } catch (java.io.IOException e) {
+            return null;
         }
     }
 }

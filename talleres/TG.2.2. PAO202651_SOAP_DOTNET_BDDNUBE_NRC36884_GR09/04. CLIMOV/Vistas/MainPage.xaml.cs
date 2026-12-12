@@ -1,5 +1,6 @@
 using System.Globalization;
 using ec.edu.monster.Controladores;
+using ec.edu.monster.Mapa;
 using ec.edu.monster.Modelos;
 using ec.edu.monster.Servicios;
 
@@ -85,6 +86,9 @@ public partial class MainPage : ContentPage
         PanelLogin.IsVisible = true;
     }
 
+    private void CambiarVisibilidadContrasena_Clicked(object? sender, EventArgs e) =>
+        Contrasena.IsPassword = !Contrasena.IsPassword;
+
     private async void IniciarSesion_Click(object? sender, EventArgs e)
     {
         var user = Usuario.Text?.Trim() ?? "";
@@ -144,6 +148,7 @@ public partial class MainPage : ContentPage
             if (autenticado)
             {
                 Contrasena.Text = "";
+                Contrasena.IsPassword = true;
                 MensajeGlobal.Text = "";
                 MostrarDashboardCuentas();
             }
@@ -165,7 +170,7 @@ public partial class MainPage : ContentPage
         finally
         {
             BtnIngresar.IsEnabled = true;
-            BtnIngresar.Text = "Ingresar";
+            BtnIngresar.Text = "Iniciar sesión";
         }
     }
 
@@ -337,16 +342,26 @@ public partial class MainPage : ContentPage
     {
         OcultarTodosLosPaneles();
         TituloSeccion.Text = "Movimientos";
-        DetalleSeccion.Text = "Historial de transacciones de la cuenta.";
+        DetalleSeccion.Text = "Historial de transacciones de sus cuentas.";
         PanelMovimientos.IsVisible = true;
         ActualizarBannerCuentaActiva();
         ActualizarMovimientos_Clicked(sender, e);
+    }
+
+    private void AlCambiarFiltroMovimientos(object? sender, CheckedChangedEventArgs e)
+    {
+        if (PanelMovimientos?.IsVisible == true) ActualizarMovimientos_Clicked(sender, e);
     }
 
     private async void ActualizarMovimientos_Clicked(object? sender, EventArgs e)
     {
         if (_controlador == null || _cuentaActiva == null) return;
 
+        if (!BtnActualizarMovimientos.IsEnabled) return;
+        var seleccionada = _cuentaActiva;
+        var todas = TodasLasCuentas.IsChecked;
+        TodasLasCuentas.IsEnabled = false;
+        ResumenMovimientos.Text = "";
         BtnActualizarMovimientos.IsEnabled = false;
         BtnActualizarMovimientos.Text = "Cargando movimientos...";
         ContenedorMovimientos.Children.Clear();
@@ -354,21 +369,29 @@ public partial class MainPage : ContentPage
         try
         {
             await RefrescarSaldosDesdeServidorAsync();
-            var movimientos = await _controlador.TraerMovimientosAsync(_cuentaActiva.Numero);
-
-            if (movimientos.Count == 0)
+            var cuentas = todas ? _controlador.Cuentas.ToArray() : new[] { seleccionada };
+            var historial = new List<(Cuenta Cuenta, IReadOnlyList<Movimiento> Movimientos)>();
+            foreach (var cuenta in cuentas)
             {
-                ContenedorMovimientos.Children.Add(new Label
-                {
-                    Text = "No hay movimientos registrados para esta cuenta.",
-                    TextColor = Color.FromArgb("#655D74"),
-                    FontSize = 14,
-                    Margin = new Thickness(4, 8)
-                });
+                var movimientos = await _controlador.TraerMovimientosAsync(cuenta.Numero);
+                if (movimientos.Count > 0) historial.Add((cuenta, movimientos));
             }
-            else
+            if (!PanelMovimientos.IsVisible || _cuentaActiva?.Numero != seleccionada.Numero) return;
+            var total = historial.Sum(grupo => grupo.Movimientos.Count);
+            ResumenMovimientos.Text = total == 0 ? "No hay movimientos registrados." : $"Movimientos encontrados: {total}";
+
+            foreach (var (cuenta, movimientos) in historial)
             {
-                var simbolo = _cuentaActiva.Simbolo;
+                if (todas)
+                {
+                    ContenedorMovimientos.Children.Add(new Label
+                    {
+                        Text = $"Cuenta {cuenta.Numero} · {cuenta.NombreMoneda}",
+                        TextColor = Color.FromArgb("#5C35B2"),
+                        FontAttributes = FontAttributes.Bold
+                    });
+                }
+                var simbolo = cuenta.Simbolo;
                 foreach (var m in movimientos)
                 {
                     var card = new Border
@@ -473,6 +496,7 @@ public partial class MainPage : ContentPage
         }
         finally
         {
+            TodasLasCuentas.IsEnabled = true;
             BtnActualizarMovimientos.IsEnabled = true;
             BtnActualizarMovimientos.Text = "Actualizar movimientos";
         }
@@ -678,6 +702,11 @@ public partial class MainPage : ContentPage
         _cuentaActiva = null;
         Usuario.Text = "";
         Contrasena.Text = "";
+        Contrasena.IsPassword = true;
+        _revisionVistaQr++;
+        TokenQrEntry.Text = "";
+        ImagenQrComercio.Source = null;
+        _qrPng = null;
         MostrarLogin();
     }
 
@@ -719,18 +748,41 @@ public partial class MainPage : ContentPage
         await CargarPagosQrAsync();
     }
 
+    // PNG del QR mostrado en "Pagos con QR", para "Descargar QR".
+    private byte[]? _qrPng;
+    private int _revisionVistaQr;
+
+    private async Task ActualizarVistaQrAsync(string codigo, string? nombre, byte[]? foto = null)
+    {
+        var revision = ++_revisionVistaQr;
+        _qrPng = null;
+        ImagenQrComercio.Source = foto == null ? null : ImageSource.FromStream(() => new MemoryStream(foto));
+        var b64 = await _controlador!.GenerarQrBase64Async(codigo);
+        if (_revisionVistaQr != revision || !PanelPagosQr.IsVisible) return;
+
+        var bytes = Convert.FromBase64String(b64);
+        _qrPng = bytes;
+        _qrArchivo = ArchivoQr.Nombre(nombre ?? "QR", codigo);
+        if (foto == null) ImagenQrComercio.Source = ImageSource.FromStream(() => new MemoryStream(bytes));
+    }
+    private string _qrArchivo = "";
+
+    private async void DescargarQr_Clicked(object? sender, EventArgs e) =>
+        MensajePagosQr.Text = await GaleriaQr.GuardarAsync(_qrPng, _qrArchivo);
+
     private async Task CargarPagosQrAsync()
     {
         if (_controlador == null) return;
         try
         {
+            var revision = _revisionVistaQr;
             var comercios = await _controlador.ListarEstablecimientosAsync();
-            if (comercios.Count > 0 && !string.IsNullOrEmpty(comercios[0].TokenQr))
+            if (PanelPagosQr.IsVisible && _revisionVistaQr == revision && string.IsNullOrWhiteSpace(TokenQrEntry.Text)
+                && comercios.Count > 0 && !string.IsNullOrWhiteSpace(comercios[0].TokenQr))
             {
-                if (string.IsNullOrWhiteSpace(TokenQrEntry.Text)) TokenQrEntry.Text = comercios[0].TokenQr;
-                var b64 = await _controlador.GenerarQrBase64Async(comercios[0].TokenQr);
-                var bytes = Convert.FromBase64String(b64);
-                ImagenQrComercio.Source = ImageSource.FromStream(() => new MemoryStream(bytes));
+                var comercio = comercios[0];
+                TokenQrEntry.Text = comercio.TokenQr;
+                await ActualizarVistaQrAsync(comercio.TokenQr, comercio.Nombre);
             }
             var pagos = await _controlador.ListarPagosQrAsync();
             ContenedorPagosQr.Children.Clear();
@@ -759,37 +811,22 @@ public partial class MainPage : ContentPage
         {
             var texto = await EscaneoQrPage.EscanearAsync(Navigation);
             if (texto is null) return;
-            TokenQrEntry.Text = EscaneoQrPage.ExtraerToken(texto);
+            var codigo = EscaneoQrPage.ExtraerToken(texto);
+            if (string.IsNullOrWhiteSpace(codigo)) return;
             MensajePagosQr.Text = "Código QR leído.";
+            TokenQrEntry.Text = codigo;
+            await ActualizarVistaQrAsync(codigo, null);
         }
         catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
     }
 
-    // La foto (cámara o galería) se envía al servidor SOAP (leerQr), que decodifica el QR.
-    private async void EscanearQrCamara_Clicked(object? sender, EventArgs e)
-    {
-        if (!MediaPicker.Default.IsCaptureSupported) { MensajePagosQr.Text = "Este dispositivo no tiene cámara disponible."; return; }
-        if (await Permissions.RequestAsync<Permissions.Camera>() != PermissionStatus.Granted)
-        {
-            MensajePagosQr.Text = "Se necesita permiso de cámara para escanear el QR.";
-            return;
-        }
-        await LeerQrAsync(() => MediaPicker.Default.CapturePhotoAsync(OpcionesFoto()));
-    }
-
     private async void ElegirImagenQr_Clicked(object? sender, EventArgs e) =>
         await LeerQrAsync(async () =>
-        {
-            var opciones = OpcionesFoto();
-            opciones.SelectionLimit = 1;
-            return (await MediaPicker.Default.PickPhotosAsync(opciones))?.FirstOrDefault();
-        });
-
-    // Reduce la foto para que el envío sea liviano (el servidor acepta hasta 8 MB).
-    private static MediaPickerOptions OpcionesFoto() => new()
-    {
-        Title = "Código QR del comercio", MaximumWidth = 1280, MaximumHeight = 1280, CompressionQuality = 85, RotateImage = true
-    };
+            await FilePicker.Default.PickAsync(new PickOptions
+            {
+                PickerTitle = "Código QR del comercio",
+                FileTypes = FilePickerFileType.Images
+            }));
 
     private async Task LeerQrAsync(Func<Task<FileResult?>> obtenerFoto)
     {
@@ -799,11 +836,34 @@ public partial class MainPage : ContentPage
             var foto = await obtenerFoto();
             if (foto is null) return;
             MensajePagosQr.Text = "Leyendo el código QR en el servidor…";
+            var revision = ++_revisionVistaQr;
             using var flujo = await foto.OpenReadAsync();
             using var memoria = new MemoryStream();
             await flujo.CopyToAsync(memoria);
-            TokenQrEntry.Text = await _controlador.LeerQrAsync(memoria.ToArray());
+            var bytes = memoria.ToArray();
+            var codigo = await _controlador.LeerQrAsync(bytes);
+            if (revision != _revisionVistaQr || !PanelPagosQr.IsVisible || string.IsNullOrWhiteSpace(codigo)) return;
             MensajePagosQr.Text = "Código QR leído.";
+            TokenQrEntry.Text = codigo;
+            await ActualizarVistaQrAsync(codigo, null, bytes);
+        }
+        catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
+    }
+
+    // Cobro con QR dinámico: el importe lo fija el comercio en el servidor; se muestra y se bloquea antes de confirmar.
+    private async void TokenQrEntry_TextChanged(object? sender, TextChangedEventArgs e)
+    {
+        ImporteQrEntry.IsEnabled = true;
+        var codigo = e.NewTextValue?.Trim() ?? "";
+        if (_controlador == null || !SolicitudPago.EsToken(codigo)) return;
+        try
+        {
+            var s = await _controlador!.ResolverSolicitudPagoAsync(codigo);
+            if ((TokenQrEntry.Text?.Trim() ?? "") != codigo) return; // el usuario ya cambió el código
+            ImporteQrEntry.Text = s.Importe.ToString("0.00", CultureInfo.InvariantCulture);
+            ImporteQrEntry.IsEnabled = false;
+            MensajePagosQr.Text = $"{s.Establecimiento} cobra {s.Moneda} {ImporteQrEntry.Text} — "
+                + (s.Pagada ? "ya fue pagado." : s.Vigente ? $"vence {s.Expira.Replace('T', ' ')}." : "venció; pida un código nuevo.");
         }
         catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
     }
@@ -826,13 +886,16 @@ public partial class MainPage : ContentPage
     {
         OcultarTodosLosPaneles();
         TituloSeccion.Text = "Agencias y Rutas";
-        DetalleSeccion.Text = "Toque una agencia para abrir la ruta en OpenStreetMap.";
+        DetalleSeccion.Text = "Explore el mapa, marque su origen (GPS o manual) y calcule la mejor ruta.";
         ContenedorAgencias.Children.Clear();
         PanelAgencias.IsVisible = true;
         if (_controlador == null) return;
         try
         {
+            await VistaDesplazable.ScrollToAsync(0, 0, false);
             var agencias = await _controlador.ListarAgenciasAsync();
+            // Mismo mapa.js del cliente web, embebido dentro de la pantalla de agencias.
+            MapaAgenciasWebView.Source = new HtmlWebViewSource { Html = MapaAgenciasHtml.Generar(agencias, ubicacionNativa: true) };
             foreach (var a in agencias)
             {
                 var btn = new Button
@@ -842,14 +905,48 @@ public partial class MainPage : ContentPage
                     TextColor = Colors.White,
                     CornerRadius = 10
                 };
-                btn.Clicked += async (_, _) =>
-                {
-                    var uri = $"https://www.openstreetmap.org/directions?to={a.Latitud.ToString(System.Globalization.CultureInfo.InvariantCulture)}%2C{a.Longitud.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
-                    await Launcher.Default.OpenAsync(uri);
-                };
+                var codigo = a.Codigo;
+                btn.Clicked += async (_, _) => await MapaAgenciasWebView.EvaluateJavaScriptAsync(
+                    $"document.getElementById('agencia').value='{codigo}';mostrarAgencia();");
                 ContenedorAgencias.Children.Add(btn);
             }
         }
         catch (Exception ex) { MensajeGlobal.Text = $"Error: {ex.Message}"; }
+    }
+
+    private async void MapaAgenciasWebView_Navigating(object? sender, WebNavigatingEventArgs args)
+    {
+        if (args.Url.StartsWith(MapaAgenciasHtml.UrlAltura, StringComparison.OrdinalIgnoreCase))
+        {
+            // La página informa su alto: el WebView crece con su contenido y el scroll lo hace el ScrollView de la pantalla.
+            args.Cancel = true;
+            var partes = args.Url.Split("?h=");
+            if (partes.Length == 2 && int.TryParse(partes[1], out var alto)) MapaAgenciasWebView.HeightRequest = alto;
+            return;
+        }
+        if (args.Url.StartsWith("https://www.google.com/maps/", StringComparison.OrdinalIgnoreCase))
+        {
+            // Navegación hasta la agencia: se abre la app de mapas del teléfono, no dentro del WebView.
+            args.Cancel = true;
+            await Launcher.Default.OpenAsync(args.Url);
+            return;
+        }
+        if (!args.Url.StartsWith(MapaAgenciasHtml.UrlUbicacionNativa, StringComparison.OrdinalIgnoreCase)) return;
+        args.Cancel = true;
+        string script;
+        try
+        {
+            if (await Permissions.RequestAsync<Permissions.LocationWhenInUse>() != PermissionStatus.Granted)
+                throw new PermissionException("Permiso de ubicación denegado.");
+            var ubicacion = await Geolocation.Default.GetLocationAsync(new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(15)))
+                ?? throw new InvalidOperationException("Ubicación no disponible.");
+            script = string.Create(CultureInfo.InvariantCulture,
+                $"establecerUbicacionCliente({ubicacion.Latitude}, {ubicacion.Longitude}, 'Ubicación GPS obtenida.');");
+        }
+        catch (Exception)
+        {
+            script = "document.getElementById('estadoUbicacion').textContent = 'No se pudo obtener la ubicación GPS. Marca un punto en el mapa o ingresa coordenadas.';";
+        }
+        await MapaAgenciasWebView.EvaluateJavaScriptAsync(script);
     }
 }

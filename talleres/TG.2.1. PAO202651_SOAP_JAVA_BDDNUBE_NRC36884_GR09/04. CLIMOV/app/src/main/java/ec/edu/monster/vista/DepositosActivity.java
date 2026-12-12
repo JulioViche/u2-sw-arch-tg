@@ -26,10 +26,12 @@ public final class DepositosActivity extends VistaBaseActivity {
 
         encabezado("Registrar depósito", "Acredite fondos a la cuenta seleccionada.");
         saldoTxt = bannerCuenta(cuentaActiva);
+        abrirTarjeta();
         importe = campo("Importe a depositar (" + cuentaActiva.simbolo() + ")", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         depositar = accion("Registrar depósito", this::registrar);
         resultado = salida();
-        botonSecundario("Volver al menú", this::finish);
+        cerrarTarjeta();
+        botonSecundario("‹ Volver a operaciones", this::finish);
 
         // Refrescar saldo inicial desde el servidor
         refrescarSaldo();

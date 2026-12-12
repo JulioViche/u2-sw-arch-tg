@@ -1,0 +1,89 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 14
+skinparam titleFontSize 22
+skinparam nodesep 28
+skinparam ranksep 38
+skinparam defaultFontColor #1B2840
+skinparam ArrowColor #345477
+skinparam ArrowFontColor #243B55
+skinparam linetype polyline
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam packageStyle rectangle
+skinparam rectangle {
+  BackgroundColor #F1F6FD
+  BorderColor #7187A3
+}
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #547295
+}
+skinparam database {
+  BackgroundColor #ECF8F2
+  BorderColor #31745F
+}
+skinparam cloud {
+  BackgroundColor #FCF4E6
+  BorderColor #A47034
+}
+skinparam note {
+  BackgroundColor #F4F6FA
+  BorderColor #8190A3
+}
+
+title EurekaBank · Unidad 2 | Despliegue compartido de los cuatro talleres
+caption Región de AWS us-east-2 (Ohio) · Inventario consultado el 12/12/2026
+
+rectangle "Equipo de desarrollo y red del laboratorio" as desktop {
+  component "Clientes web, consola,\nescritorio y Android" as clients
+  rectangle "Servidores de aplicación locales" as apphost {
+    component "Payara · HTTP :8080\nTG.2.1 SOAP Java · WAR\nTG.2.3 REST Java · WAR" as java
+    component "ASP.NET Core / Kestrel · HTTP\nTG.2.2 SOAP .NET :5080\nTG.2.4 REST .NET :5081" as net
+  }
+  component "AWS CLI + Session Manager Plugin\nPerfil eureka · bddnube.ps1\nListeners 127.0.0.1:13306 y :11433" as plugin
+}
+
+rectangle "AWS · us-east-2" as aws #FCF4E6 {
+  rectangle "Plano de control regional" as control {
+    component "AWS IAM\nIdentidad y permisos de operación" as iam
+    component "AWS Systems Manager\nSession Manager" as ssm
+    component "AWS Secrets Manager\nConfiguración de conexión local" as secrets
+  }
+  rectangle "VPC · subred en us-east-2a" as vpc {
+    node "Amazon EC2 · Ubuntu 22.04\nm7i-flex.large · perfil IAM de instancia" as ec2 #E9F0FB {
+      component "SSM Agent\nRedirección de puertos" as agent
+      database "MySQL · TCP 3306\neurekabank_tg21 · SOAP Java\neurekabank_tg23 · REST Java" as mysql
+      database "SQL Server · TCP 1433\nEurekaBankTG22 · SOAP .NET\nEurekaBankTG24 · REST .NET" as sql
+      storage "Amazon EBS\ngp3 · 40 GiB · cifrado" as ebs
+    }
+  }
+}
+
+clients -down-> java : SOAP/XML o REST/JSON
+clients -down-> net : SOAP/XML o REST/JSON
+java -down-> plugin : JDBC · loopback :13306
+net -down-> plugin : SqlClient · loopback :11433
+plugin -right-> ssm : HTTPS · StartSession\ny canal del túnel
+plugin ..> secrets : lee parámetros con IAM\nvariables Windows EUREKABANK_*
+iam -[hidden]right- ssm
+ssm -[hidden]right- secrets
+agent -up-> ssm : canal saliente del agente
+agent -down-> mysql : IP privada de EC2 :3306
+agent -down-> sql : localhost de EC2 :1433
+mysql -[hidden]down- ebs
+sql -[hidden]down- ebs
+
+note bottom of ec2
+  Una instancia y dos motores.
+  La EC2 tiene IP pública. Los
+  puertos SQL están restringidos
+  al grupo de seguridad de ECS.
+end note
+
+legend bottom
+  Línea continua: tráfico o canal de comunicación
+  Línea punteada: lectura de configuración
+endlegend
+@enduml

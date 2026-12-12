@@ -42,6 +42,9 @@ public partial class MainPage : ContentPage
         PanelLogin.IsVisible = true;
     }
 
+    private void CambiarVisibilidadContrasena_Clicked(object? sender, EventArgs e) =>
+        Contrasena.IsPassword = !Contrasena.IsPassword;
+
     private async void IniciarSesion_Click(object? sender, EventArgs e)
     {
         var user = Usuario.Text?.Trim() ?? "";
@@ -62,6 +65,7 @@ public partial class MainPage : ContentPage
             if (await _controlador.IniciarSesionAsync(user, pass))
             {
                 Contrasena.Text = "";
+                Contrasena.IsPassword = true;
                 MensajeGlobal.Text = "";
                 BtnAdminQr.IsVisible = _controlador.EsAdmin;
                 MostrarDashboardCuentas();
@@ -82,7 +86,7 @@ public partial class MainPage : ContentPage
         finally
         {
             BtnIngresar.IsEnabled = true;
-            BtnIngresar.Text = "Ingresar";
+            BtnIngresar.Text = "Iniciar sesión";
         }
     }
 
@@ -253,16 +257,26 @@ public partial class MainPage : ContentPage
     {
         OcultarTodosLosPaneles();
         TituloSeccion.Text = "Movimientos";
-        DetalleSeccion.Text = "Historial de transacciones de la cuenta.";
+        DetalleSeccion.Text = "Historial de transacciones de sus cuentas.";
         PanelMovimientos.IsVisible = true;
         ActualizarBannerCuentaActiva();
         ActualizarMovimientos_Clicked(sender, e);
+    }
+
+    private void AlCambiarFiltroMovimientos(object? sender, CheckedChangedEventArgs e)
+    {
+        if (PanelMovimientos?.IsVisible == true) ActualizarMovimientos_Clicked(sender, e);
     }
 
     private async void ActualizarMovimientos_Clicked(object? sender, EventArgs e)
     {
         if (_cuentaActiva == null) return;
 
+        if (!BtnActualizarMovimientos.IsEnabled) return;
+        var seleccionada = _cuentaActiva;
+        var todas = TodasLasCuentas.IsChecked;
+        TodasLasCuentas.IsEnabled = false;
+        ResumenMovimientos.Text = "";
         BtnActualizarMovimientos.IsEnabled = false;
         BtnActualizarMovimientos.Text = "Cargando movimientos...";
         ContenedorMovimientos.Children.Clear();
@@ -270,21 +284,29 @@ public partial class MainPage : ContentPage
         try
         {
             await RefrescarSaldosDesdeServidorAsync();
-            var movimientos = await _controlador.ConsultarMovimientosAsync(_cuentaActiva.Numero);
-
-            if (movimientos.Count == 0)
+            var cuentas = todas ? _controlador.Cuentas.ToArray() : new[] { seleccionada };
+            var historial = new List<(CuentaDto Cuenta, IReadOnlyList<MovimientoDto> Movimientos)>();
+            foreach (var cuenta in cuentas)
             {
-                ContenedorMovimientos.Children.Add(new Label
-                {
-                    Text = "No hay movimientos registrados para esta cuenta.",
-                    TextColor = Color.FromArgb("#655D74"),
-                    FontSize = 14,
-                    Margin = new Thickness(4, 8)
-                });
+                var movimientos = await _controlador.ConsultarMovimientosAsync(cuenta.Numero);
+                if (movimientos.Count > 0) historial.Add((cuenta, movimientos));
             }
-            else
+            if (!PanelMovimientos.IsVisible || _cuentaActiva?.Numero != seleccionada.Numero) return;
+            var total = historial.Sum(grupo => grupo.Movimientos.Count);
+            ResumenMovimientos.Text = total == 0 ? "No hay movimientos registrados." : $"Movimientos encontrados: {total}";
+
+            foreach (var (cuenta, movimientos) in historial)
             {
-                var simbolo = _cuentaActiva.Simbolo;
+                if (todas)
+                {
+                    ContenedorMovimientos.Children.Add(new Label
+                    {
+                        Text = $"Cuenta {cuenta.Numero} · {cuenta.NombreMoneda}",
+                        TextColor = Color.FromArgb("#5C35B2"),
+                        FontAttributes = FontAttributes.Bold
+                    });
+                }
+                var simbolo = cuenta.Simbolo;
                 foreach (var m in movimientos)
                 {
                     var card = new Border
@@ -389,6 +411,7 @@ public partial class MainPage : ContentPage
         }
         finally
         {
+            TodasLasCuentas.IsEnabled = true;
             BtnActualizarMovimientos.IsEnabled = true;
             BtnActualizarMovimientos.Text = "Actualizar movimientos";
         }
@@ -594,6 +617,11 @@ public partial class MainPage : ContentPage
         _cuentaActiva = null;
         Usuario.Text = "";
         Contrasena.Text = "";
+        Contrasena.IsPassword = true;
+        _revisionVistaQr++;
+        TokenQrEntry.Text = "";
+        ImagenQrComercio.Source = null;
+        _qrPng = null;
         MostrarLogin();
     }
 
@@ -634,17 +662,40 @@ public partial class MainPage : ContentPage
         await CargarPagosQrAsync();
     }
 
+    // PNG del QR mostrado en "Pagos con QR", para "Descargar QR".
+    private byte[]? _qrPng;
+    private int _revisionVistaQr;
+
+    private async Task ActualizarVistaQrAsync(string codigo, string? nombre, byte[]? foto = null)
+    {
+        var revision = ++_revisionVistaQr;
+        _qrPng = null;
+        ImagenQrComercio.Source = foto == null ? null : ImageSource.FromStream(() => new MemoryStream(foto));
+        var b64 = await _controlador!.GenerarQrBase64Async(codigo);
+        if (_revisionVistaQr != revision || !PanelPagosQr.IsVisible) return;
+
+        var bytes = Convert.FromBase64String(b64);
+        _qrPng = bytes;
+        _qrArchivo = ArchivoQr.Nombre(nombre ?? "QR", codigo);
+        if (foto == null) ImagenQrComercio.Source = ImageSource.FromStream(() => new MemoryStream(bytes));
+    }
+    private string _qrArchivo = "";
+
+    private async void DescargarQr_Clicked(object? sender, EventArgs e) =>
+        MensajePagosQr.Text = await GaleriaQr.GuardarAsync(_qrPng, _qrArchivo);
+
     private async Task CargarPagosQrAsync()
     {
         try
         {
+            var revision = _revisionVistaQr;
             var comercios = await _controlador.ListarEstablecimientosAsync();
-            if (comercios.Count > 0 && !string.IsNullOrEmpty(comercios[0].TokenQr))
+            if (PanelPagosQr.IsVisible && _revisionVistaQr == revision && string.IsNullOrWhiteSpace(TokenQrEntry.Text)
+                && comercios.Count > 0 && !string.IsNullOrWhiteSpace(comercios[0].TokenQr))
             {
-                if (string.IsNullOrWhiteSpace(TokenQrEntry.Text)) TokenQrEntry.Text = comercios[0].TokenQr;
-                var b64 = await _controlador.GenerarQrBase64Async(comercios[0].TokenQr);
-                var bytes = Convert.FromBase64String(b64);
-                ImagenQrComercio.Source = ImageSource.FromStream(() => new MemoryStream(bytes));
+                var comercio = comercios[0];
+                TokenQrEntry.Text = comercio.TokenQr;
+                await ActualizarVistaQrAsync(comercio.TokenQr, comercio.Nombre);
             }
             var pagos = await _controlador.ListarPagosQrAsync();
             ContenedorPagosQr.Children.Clear();
@@ -685,13 +736,15 @@ public partial class MainPage : ContentPage
     {
         OcultarTodosLosPaneles();
         TituloSeccion.Text = "Agencias y Rutas";
-        DetalleSeccion.Text = "Abra el mapa para ver las agencias, su ubicación GPS y las rutas.";
+        DetalleSeccion.Text = "Explore el mapa, marque su origen (GPS o manual) y calcule la mejor ruta.";
         ContenedorAgencias.Children.Clear();
         PanelAgencias.IsVisible = true;
         try
         {
+            await VistaDesplazable.ScrollToAsync(0, 0, false);
             var agencias = await _controlador.ListarAgenciasAsync();
             _agencias = agencias;
+            MostrarMapaAgencias(agencias);
             foreach (var a in agencias)
             {
                 var btn = new Button
@@ -702,7 +755,7 @@ public partial class MainPage : ContentPage
                     CornerRadius = 10
                 };
                 var codigo = a.Codigo;
-                btn.Clicked += async (_, _) => await AbrirMapaAsync(agencias, codigo);
+                btn.Clicked += async (_, _) => await SeleccionarAgenciaEnMapaAsync(codigo);
                 ContenedorAgencias.Children.Add(btn);
             }
         }

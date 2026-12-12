@@ -141,13 +141,20 @@ public final class MenuActivity extends VistaBaseActivity {
             // Banner destacado de la cuenta activa con saldo en tiempo real
             bannerCuenta(cuentaActiva);
 
+            abrirTarjeta();
+            contenedor().addView(rotulo("Operaciones de cuenta", 17, texto, true));
             accion("Consultar movimientos", () -> abrir(MovimientosActivity.class));
             accion("Registrar depósito", () -> abrir(DepositosActivity.class));
             accion("Registrar retiro", () -> abrir(RetirosActivity.class));
             accion("Transferir", () -> abrir(TransferenciasActivity.class));
-            accion("Conversión monetaria", () -> abrir(ConversionActivity.class));
-            accion("Pagos con código QR", () -> abrir(PagosQrActivity.class));
-            accion("Agencias y rutas", () -> abrir(AgenciasActivity.class));
+            cerrarTarjeta();
+
+            abrirTarjeta();
+            contenedor().addView(rotulo("Servicios", 17, texto, true));
+            botonSecundario("Conversión monetaria", () -> abrir(ConversionActivity.class));
+            botonSecundario("Pagos con código QR", () -> abrir(PagosQrActivity.class));
+            botonSecundario("Agencias y rutas", () -> abrir(AgenciasActivity.class));
+            cerrarTarjeta();
 
             botonSecundario("‹ Cambiar cuenta", () -> {
                 cuentaActiva = null;

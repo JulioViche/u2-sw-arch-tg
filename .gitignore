@@ -63,3 +63,7 @@ scratch/
 
 # El wrapper de Gradle se versiona para que gradlew funcione al clonar.
 !**/gradle/wrapper/gradle-wrapper.jar
+
+# Python bytecode
+__pycache__/
+*.pyc

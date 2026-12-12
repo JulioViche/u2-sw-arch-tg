@@ -37,6 +37,7 @@ public final class TransferenciasActivity extends VistaBaseActivity {
 
         // 1. CUENTA ORIGEN: FIJA (Sin desplegable)
         saldoTxt = bannerCuenta(cuentaActiva);
+        abrirTarjeta();
 
         // 2. CUENTA DESTINO: se escribe a mano (puede ser de otro cliente); las propias solo se sugieren.
         campoDestino = campo("Cuenta destino · 8 dígitos (" + cuentaActiva.nombreMoneda() + ")", InputType.TYPE_CLASS_NUMBER);
@@ -53,7 +54,8 @@ public final class TransferenciasActivity extends VistaBaseActivity {
         // 4. ACCIÓN
         enviar = accion("Transferir", this::transferir);
         resultado = salida();
-        botonSecundario("Volver al menú", this::finish);
+        cerrarTarjeta();
+        botonSecundario("‹ Volver a operaciones", this::finish);
 
         if (state != null) {
             huellaPendiente = state.getString("huellaPendiente");
