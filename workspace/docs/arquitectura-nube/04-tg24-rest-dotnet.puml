@@ -1,0 +1,88 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 14
+skinparam titleFontSize 22
+skinparam nodesep 28
+skinparam ranksep 38
+skinparam defaultFontColor #1B2840
+skinparam ArrowColor #345477
+skinparam ArrowFontColor #243B55
+skinparam linetype polyline
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam packageStyle rectangle
+skinparam rectangle {
+  BackgroundColor #F1F6FD
+  BorderColor #7187A3
+}
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #547295
+}
+skinparam database {
+  BackgroundColor #ECF8F2
+  BorderColor #31745F
+}
+skinparam cloud {
+  BackgroundColor #FCF4E6
+  BorderColor #A47034
+}
+skinparam note {
+  BackgroundColor #F4F6FA
+  BorderColor #8190A3
+}
+
+title EurekaBank · TG.2.4 · REST .NET | Aplicación local y base de datos en AWS
+caption Flujo BDDNUBE de la Unidad 2 · Región us-east-2 (Ohio)
+
+rectangle "Clientes y aplicaciones del laboratorio" as lab {
+  component "Navegador\nInterfaz web y mapa Leaflet" as browser
+  component "CLIWEB\nASP.NET Core · HTTP :5090\n/eurekabank-rest-dotnet" as web
+  component "CLIMOV\n.NET MAUI Android · mapa en WebView" as mobile
+  component "CLICON / CLIESC\nConsola · escritorio WPF" as local
+  rectangle "ASP.NET Core / Kestrel · .NET 10\nhttp://<host>:5081/api/eureka" as host {
+    component "Controladores ASP.NET Core Web API\nEurekaController · HTTP/JSON" as endpoint
+    component "Servicios EurekaBank\nBanca · QR · agencias · conversión\nAutorización por sesión y rol" as svc
+    component "Sesiones activas\nMemoria del proceso" as session
+    component "ADO.NET / SqlClient · datos y transacciones\nEF Core · módulos Mashup" as dao
+  }
+  component "Session Manager Plugin\n127.0.0.1:11433" as listener
+}
+
+cloud "Servicios externos" as ext {
+  component "OpenStreetMap / OSRM\nTeselas, distancias y rutas" as maps
+  component "Frankfurter API\nTasas de cambio de referencia" as fx
+}
+
+rectangle "AWS · región us-east-2" as aws #FCF4E6 {
+  component "AWS Systems Manager\nSession Manager" as ssm
+  rectangle "VPC · EC2 en us-east-2a" as vpc {
+    component "SSM Agent" as agent
+    database "SQL Server · EurekaBankTG24\nCuentas y movimientos\nAgencias, comercios, QR y pagos" as db
+  }
+}
+
+browser -down-> web : HTTP
+web -down-> endpoint : REST · JSON
+mobile -down-> endpoint : REST · JSON
+local -down-> endpoint : REST · JSON
+browser -right-> maps : HTTPS
+mobile -right-> maps : HTTPS
+endpoint -down-> svc : Ruta y verbo HTTP · Bearer para sesión
+svc -right-> session : valida sesión
+svc -right-> fx : HTTPS\nconsulta de tasa
+svc -down-> dao : lectura y escritura bancaria
+dao -down-> listener : Microsoft.Data.SqlClient\nEUREKABANK_TG24_DB_CONNECTION_STRING
+listener -right-> ssm : túnel SSM
+agent -up-> ssm : canal del agente
+agent -down-> db : TCP 1433 · localhost de EC2
+
+note bottom of db
+  SqlClient cifra la conexión con Encrypt=True.
+  TrustServerCertificate=True omite la validación
+  del certificado del servidor en el perfil del túnel.
+end note
+
+footer La variante ECS REST .NET tiene 0 tareas. Su definición :3 inyecta la conexión con Secrets Manager.
+@enduml

@@ -1,0 +1,80 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 14
+skinparam titleFontSize 22
+skinparam nodesep 28
+skinparam ranksep 38
+skinparam defaultFontColor #1B2840
+skinparam ArrowColor #345477
+skinparam ArrowFontColor #243B55
+skinparam linetype polyline
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam packageStyle rectangle
+skinparam rectangle {
+  BackgroundColor #F1F6FD
+  BorderColor #7187A3
+}
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #547295
+}
+skinparam database {
+  BackgroundColor #ECF8F2
+  BorderColor #31745F
+}
+skinparam cloud {
+  BackgroundColor #FCF4E6
+  BorderColor #A47034
+}
+skinparam note {
+  BackgroundColor #F4F6FA
+  BorderColor #8190A3
+}
+
+title EurekaBank · AWS | Servicios REST en ECS Fargate
+caption Configuración consultada el 12/12/2026 · us-east-2 (Ohio) · 0 tareas EurekaBank en ejecución
+
+actor "Cliente autorizado\nIPv4 permitida /32" as caller
+
+rectangle "AWS · región us-east-2" as aws #FCF4E6 {
+  rectangle "Plano de control y servicios regionales" as regional {
+    component "Amazon ECR\neurekabank/java-rest\neurekabank/dotnet-rest\nCifrado AES-256" as ecr
+    component "AWS Secrets Manager\nCredenciales MySQL / conexión SQL Server" as sm
+    component "IAM · rol de ejecución\nEurekabankEcsTaskExecutionRole" as role
+    component "Amazon CloudWatch Logs\n/ecs/eurekabank-u2 · retención 7 días" as logs
+  }
+
+  rectangle "VPC · red de las tareas y de la base de datos" as vpc {
+    component "Internet Gateway\nRuta por defecto activa de las subredes" as igw
+    rectangle "Tareas ECS Fargate · clúster eurekabank-u2\nModo awsvpc · IP pública habilitada\nSubredes en us-east-2a, us-east-2b y us-east-2c" as ecs {
+      component "SG eurekabank-ecs-test\nTCP 8080, 8181 y 8733\nOrigen restringido IPv4 /32" as sg
+      component "TG.2.3 · Java REST\neurekabank-java-rest:3\nImagen java-rest:20261202\nVariables DB_USER y DB_PASSWORD\n1 vCPU · 2048 MiB · TCP 8080 / 8181\nDeseadas 0 · en ejecución 0" as java
+      component "TG.2.4 · .NET REST\neurekabank-dotnet-rest:3\nImagen dotnet-rest:20261208\nEUREKABANK_DB_CONNECTION_STRING\n0.5 vCPU · 1024 MiB · TCP 8080\nDeseadas 0 · en ejecución 0" as net
+    }
+
+    node "Amazon EC2 · us-east-2a\nSG de datos: ingreso solo desde el SG de tareas\nen los puertos TCP 3306 y 1433" as dbhost #E9F0FB {
+      database "MySQL · IP privada :3306\nDestino configurado: java_restful_nube" as mysql
+      database "SQL Server · TCP 1433\nDestino declarado mediante secreto" as sql
+    }
+  }
+}
+
+caller .down.> igw : ingreso previsto si se inicia una tarea
+igw .down.> sg : asignación pública · sin balanceador
+sg .down.> java : :8080 / :8181
+sg .down.> net : :8080
+java .down.> mysql : JDBC · destino verificado en task def.
+net .down.> sql : ruta TCP permitida\nDestino del secreto por verificar
+role ..> ecr : extracción de imágenes
+role ..> sm : lectura al iniciar
+ecr ..> ecs : imágenes
+sm ..> ecs : variables al iniciar
+ecs ..> logs : driver awslogs
+
+legend bottom
+  Las flechas muestran la configuración de arranque y la ruta de red prevista.
+  Los servicios SOAP de EurekaBank fueron retirados. Sus definiciones de tarea se conservan.
+endlegend
+@enduml
