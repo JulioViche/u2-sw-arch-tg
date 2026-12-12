@@ -1,4 +1,4 @@
-# bddnube.ps1
+﻿# bddnube.ps1
 # Conecta los servidores locales de TG.2.1-TG.2.4 a las bases en AWS (BDDNUBE).
 #   .\bddnube.ps1            Enciende la EC2 de la base, abre los túneles y configura las variables.
 #   .\bddnube.ps1 -Detener   Cierra solo tus túneles (la EC2 sigue encendida para tu compañero).
