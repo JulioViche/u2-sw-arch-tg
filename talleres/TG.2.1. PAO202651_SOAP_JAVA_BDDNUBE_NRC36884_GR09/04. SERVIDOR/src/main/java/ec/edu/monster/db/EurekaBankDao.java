@@ -614,6 +614,7 @@ public final class EurekaBankDao {
                     }
                 }
 
+                Map<String, CuentaTransferencia> bloqueadas = new HashMap<>();
                 for (String cod : java.util.stream.Stream.of(cuentaOrigen, cuentaComercio).sorted().toList()) {
                     CuentaTransferencia c = bloquearCuenta(cn, cod);
                     if (c == null) { cn.rollback(); return false; }
@@ -621,6 +622,12 @@ public final class EurekaBankDao {
                         cn.rollback();
                         return false;
                     }
+                    bloqueadas.put(cod, c);
+                }
+                // Un pago hecho cuando el comercio cobraba en otra moneda no se revierte contra su cuenta actual.
+                if (!bloqueadas.get(cuentaOrigen).moneda().equals(bloqueadas.get(cuentaComercio).moneda())) {
+                    cn.rollback();
+                    return false;
                 }
 
                 actualizarSaldo(cn, cuentaComercio, importe.negate());
