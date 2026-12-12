@@ -3,9 +3,13 @@ set windows-shell := ["pwsh", "-NoLogo", "-NoProfile", "-Command"]
 
 infra := "workspace/scripts/infra"
 
-# Levanta servidores en NetBeans/Visual Studio: just up | just up 21 24 | just up java | just up dotnet
+# Levanta los que no estén arriba, en NetBeans/Visual Studio: just up | just up 21 24 | just up java
 up *servidores:
     & ./{{infra}}/levantar-servidores.ps1 {{servidores}}
+
+# Reinicia aunque ya estén levantados: just restart | just restart 23
+restart *servidores:
+    & ./{{infra}}/levantar-servidores.ps1 -Reiniciar {{servidores}}
 
 # Igual que up, pero sin abrir los IDE (.NET en segundo plano)
 up-bg *servidores:

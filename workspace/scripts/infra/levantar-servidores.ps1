@@ -10,13 +10,14 @@
 #   .\levantar-servidores.ps1 java | dotnet   los 2 Java o los 2 .NET
 #   -SinIde        sin abrir NetBeans ni Visual Studio: .NET en segundo plano (logs en %TEMP%\eurekabank-servidores)
 #   -SinCompilar   usa los WAR ya generados en target\
+#   -Reiniciar     reinicia también los que ya están levantados (por defecto se dejan como están)
 #   -Estado        solo informa: EC2, túneles y servidores (no cambia nada)
 #   -Detener       detiene los elegidos (.NET) y repliega sus WAR (Payara sigue encendido)
 #
 # Antes de levantar nada comprueba la base: si los túneles responden, la EC2 está encendida; si no,
 # ejecuta bddnube.ps1, que enciende la EC2 y abre los túneles.
 param([Parameter(ValueFromRemainingArguments)][string[]]$Servidores, [switch]$SinIde, [switch]$SinCompilar,
-      [switch]$Estado, [switch]$Detener)
+      [switch]$Estado, [switch]$Detener, [switch]$Reiniciar)
 $ErrorActionPreference = 'Stop'
 
 $raiz     = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
@@ -31,13 +32,15 @@ $logs     = Join-Path $env:TEMP 'eurekabank-servidores'
 
 $todos = @(
     @{ Id = '21'; Tipo = 'java'; Nombre = 'TG.2.1 SOAP Java'; Carpeta = 'TG.2.1. PAO202651_SOAP_JAVA_BDDNUBE_NRC36884_GR09\04. SERVIDOR'
-       War = 'WS_EurekaBank_SOAP_JAVA_GR09'; Url = 'http://localhost:8080/eurekabank-soap-java-servidor/WSEureka?wsdl' },
+       War = 'WS_EurekaBank_SOAP_JAVA_GR09'; Ruta = '/eurekabank-soap-java-servidor'
+       Url = 'http://localhost:8080/eurekabank-soap-java-servidor/WSEureka?wsdl' },
     @{ Id = '22'; Tipo = 'dotnet'; Nombre = 'TG.2.2 SOAP .NET'; Proceso = 'EurekaBank.SoapServer'; Taller = 'TG.2.2.'
        Proyecto = 'TG.2.2. PAO202651_SOAP_DOTNET_BDDNUBE_NRC36884_GR09\04. SERVIDOR\EurekaBank.SoapServer.csproj'
        Solucion = 'TG.2.2. PAO202651_SOAP_DOTNET_BDDNUBE_NRC36884_GR09\04. SERVIDOR\EurekaBank.SoapServer.sln'
        Url = 'http://localhost:5080/WSEureka' },
     @{ Id = '23'; Tipo = 'java'; Nombre = 'TG.2.3 REST Java'; Carpeta = 'TG.2.3. PAO202651_RESTFUL_JAVA_BDDNUBE_NRC36884_GR09\04. SERVIDOR'
-       War = 'eurekabank-rest-java-gr09'; Url = 'http://localhost:8080/eurekabank-rest-java-servidor/api/eureka/agencias' },
+       War = 'eurekabank-rest-java-gr09'; Ruta = '/eurekabank-rest-java-servidor'
+       Url = 'http://localhost:8080/eurekabank-rest-java-servidor/api/eureka/agencias' },
     @{ Id = '24'; Tipo = 'dotnet'; Nombre = 'TG.2.4 REST .NET'; Proceso = 'EurekaBank.Api'; Taller = 'TG.2.4.'
        Proyecto = 'TG.2.4. PAO202651_RESTFUL_DOTNET_BDDNUBE_NRC36884_GR09\04. SERVIDOR\EurekaBank.Api\EurekaBank.Api.csproj'
        Solucion = 'TG.2.4. PAO202651_RESTFUL_DOTNET_BDDNUBE_NRC36884_GR09\04. SERVIDOR\EurekaBank.Api.sln'
@@ -59,10 +62,29 @@ $elegidos = @($todos | Where-Object { $elegidos.Id -contains $_.Id })   # sin re
 $java   = @($elegidos | Where-Object Tipo -eq 'java')
 $dotnet = @($elegidos | Where-Object Tipo -eq 'dotnet')
 
-# Responde = el servidor está escuchando; un 401/404/405 también cuenta (las rutas piden sesión o POST).
+# Responde = la aplicación está en esa ruta: 2xx, o 401/405 (las rutas piden sesión o POST).
+# Un 404 (aplicación no desplegada en esa ruta) o un 5xx no cuentan.
+# Se consulta 127.0.0.1: "localhost" prueba antes IPv6 (::1) y Kestrel solo escucha en IPv4, lo que suma ~2 s
+# por petición y, con Visual Studio ocupado, hacía creer caído a un servidor que estaba arriba.
 function Test-Responde([string]$url) {
-    try { Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 5 | Out-Null; return $true }
-    catch { return $null -ne $_.Exception.Response }
+    try { Invoke-WebRequest ($url -replace '//localhost:', '//127.0.0.1:') -UseBasicParsing -TimeoutSec 10 | Out-Null; return $true }
+    catch {
+        if ($null -eq $_.Exception.Response) { return $false }
+        $codigo = [int]$_.Exception.Response.StatusCode
+        return $codigo -ne 404 -and $codigo -lt 500
+    }
+}
+# Nombre con que NetBeans despliega el proyecto (<name> del pom.xml con '_' en lugar de espacios). El script usa
+# el mismo para que NetBeans y el script reemplacen la misma aplicación en lugar de crear dos en la misma ruta.
+function Get-NombreNetBeans($s) {
+    $pom = [xml](Get-Content (Join-Path $talleres "$($s.Carpeta)\pom.xml") -Raw)
+    return ($pom.project.name -replace ' ', '_')
+}
+# Aplicaciones de Payara desplegadas en una ruta (lee domain.xml: es inmediato, asadmin tarda segundos por consulta).
+function Get-AppsEnRuta([string]$ruta) {
+    $dominio = Join-Path (Split-Path (Split-Path $asadmin)) 'glassfish\domains\domain1\config\domain.xml'
+    ([xml](Get-Content $dominio -Raw)).domain.applications.application |
+        Where-Object { $_.'context-root' -eq $ruta } | ForEach-Object name
 }
 # Un túnel SSM caducado sigue escuchando en el puerto pero corta la conexión: hay que probar la base de verdad.
 function Test-MySqlVivo {
@@ -120,8 +142,21 @@ if ($Estado) {
 
 if ($Detener) {
     Stop-ServidoresDotnet $dotnet
-    foreach ($s in $java) { & $asadmin --interactive=false undeploy $s.War 2>$null | Out-Null; Write-Host "Replegado $($s.Nombre)" }
+    foreach ($s in $java) {
+        foreach ($app in Get-AppsEnRuta $s.Ruta) { & $asadmin --interactive=false undeploy $app 2>$null | Out-Null }
+        Write-Host "Replegado $($s.Nombre)"
+    }
     return
+}
+
+# Los que ya responden se dejan arriba (salvo -Reiniciar) y solo se levantan los demás.
+if (-not $Reiniciar) {
+    $arriba = @($elegidos | Where-Object { Test-Responde $_.Url })
+    foreach ($s in $arriba) { Write-Linea $true "$($s.Nombre) ya está levantado: se deja como está" }
+    $elegidos = @($elegidos | Where-Object { $arriba.Id -notcontains $_.Id })
+    if (-not $elegidos) { Write-Host 'Nada que levantar: todos los elegidos ya responden (usa -Reiniciar para forzar).'; return }
+    $java   = @($elegidos | Where-Object Tipo -eq 'java')
+    $dotnet = @($elegidos | Where-Object Tipo -eq 'dotnet')
 }
 
 $requeridos = @($asadmin, $devenv, $netbeans) + $(if ($java) { $jdk, $mvn })
@@ -162,16 +197,26 @@ if ($java) {
         Start-Process $netbeans -ArgumentList (@('--open') + $proyectos)
         Write-Host 'Proyectos abiertos en NetBeans (pestaña Servicios > Servers > Payara para verlos desplegados).'
     }
-    # Se reinicia Payara para que herede las variables EUREKABANK_* de esta consola (es el mismo que usa NetBeans).
-    Write-Host 'Reiniciando Payara (domain1)...'
-    & $asadmin --interactive=false stop-domain domain1 2>$null | Out-Null
-    & $asadmin --interactive=false start-domain domain1
-    if ($LASTEXITCODE -ne 0) { throw 'Payara no pudo iniciar domain1.' }
+    # Payara (el mismo que usa NetBeans) hereda las variables EUREKABANK_* de esta consola al arrancar. Si ya está
+    # encendido se deja así, para no tumbar el otro servidor Java; -Reiniciar lo reinicia.
+    $payaraArriba = (& $asadmin --interactive=false list-domains 2>$null) -match 'domain1 running'
+    if ($Reiniciar -or -not $payaraArriba) {
+        Write-Host $(if ($payaraArriba) { 'Reiniciando Payara (domain1)...' } else { 'Iniciando Payara (domain1)...' })
+        if ($payaraArriba) { & $asadmin --interactive=false stop-domain domain1 2>$null | Out-Null }
+        & $asadmin --interactive=false start-domain domain1
+        if ($LASTEXITCODE -ne 0) { throw 'Payara no pudo iniciar domain1.' }
+    } else { Write-Host 'Payara ya está encendido.' }
     foreach ($s in $java) {
         $war = Join-Path $talleres "$($s.Carpeta)\target\$($s.War).war"
         if (-not (Test-Path $war)) { throw "No existe $war (quita -SinCompilar)." }
-        Write-Host "Desplegando $($s.Nombre)..."
-        & $asadmin --interactive=false deploy --force=true --name $s.War $war
+        $nombre = Get-NombreNetBeans $s
+        # Dos aplicaciones en la misma ruta se pisan (404 o la versión vieja): se deja solo la de este proyecto.
+        foreach ($otra in Get-AppsEnRuta $s.Ruta | Where-Object { $_ -ne $nombre }) {
+            Write-Host "Retirando $otra (ocupaba $($s.Ruta))..."
+            & $asadmin --interactive=false undeploy $otra | Out-Null
+        }
+        Write-Host "Desplegando $($s.Nombre) como $nombre..."
+        & $asadmin --interactive=false deploy --force=true --name $nombre $war
         if ($LASTEXITCODE -ne 0) { throw "Payara no pudo desplegar $($s.Nombre)." }
     }
 }
