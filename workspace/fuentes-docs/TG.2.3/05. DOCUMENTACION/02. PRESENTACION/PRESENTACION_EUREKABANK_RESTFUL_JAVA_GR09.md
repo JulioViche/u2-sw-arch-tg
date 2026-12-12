@@ -16,6 +16,12 @@ Operación bancaria desde cuatro tipos de cliente. La API centraliza cuentas, mo
 
 consola Java, escritorio Swing, Android nativo y web JSP → Payara y JAX-RS → MySQL. Los clientes envían solicitudes HTTP. El servidor valida las operaciones y la base conserva saldos y movimientos.
 
+### Base de datos en la nube
+
+Clientes → API JAX-RS en Payara :8080 (JSON y token Bearer) → DAO JDBC/JPA → túnel 127.0.0.1:13306 → MySQL eurekabank_tg23 en la EC2.
+
+![Arquitectura en la nube de TG.2.3 REST Java: aplicación local y base de datos en AWS.](workspace/docs/arquitectura-nube/03-tg23-rest-java.png)
+
 ## 4. Persistencia
 
 Cada cuenta tiene una moneda y un saldo. Los movimientos registran los ingresos y las salidas de la cuenta. Una transferencia genera el débito en origen y el crédito en destino.
