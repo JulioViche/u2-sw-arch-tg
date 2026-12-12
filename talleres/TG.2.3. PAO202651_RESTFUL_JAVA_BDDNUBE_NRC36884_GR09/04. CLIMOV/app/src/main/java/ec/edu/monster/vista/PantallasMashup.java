@@ -38,9 +38,8 @@ final class PantallasMashup {
     private static final int SELECCIONAR_IMAGEN = 41;
     private static final int TOMAR_FOTO = 42;
     private static final int PERMISO_UBICACION = 43;
-    private static final int PERMISO_CAMARA = 44, PERMISO_CAMARA_VIVO = 45, ESCANEAR_VIVO = 46;
+    private static final int PERMISO_CAMARA = 44, PERMISO_CAMARA_VIVO = 45, ESCANEAR_VIVO = 46, PERMISO_GALERIA = 47;
     private static final int TEXTO = Color.rgb(33, 25, 51), MUTED = Color.rgb(101, 93, 116), TURQUESA = Color.rgb(92, 53, 178);
-    private static final double LAT_ESPE = -0.3126, LON_ESPE = -78.4458;
     private static final String[] MONEDAS = {"USD", "EUR", "GBP", "MXN", "COP", "PEN", "BRL", "CHF", "JPY"};
 
     private final ActividadPrincipal a;
@@ -52,6 +51,8 @@ final class PantallasMashup {
     private EditText contenidoQr;
     private TextView comercioLeido;
     private android.net.Uri fotoUri;
+    private byte[] qrPng;
+    private String qrNombre, qrToken;
 
     PantallasMashup(ActividadPrincipal actividad, ControladorCliente controlador, Runnable volver) {
         this.a = actividad;
@@ -91,6 +92,9 @@ final class PantallasMashup {
         LinearLayout.LayoutParams lpQr = new LinearLayout.LayoutParams(a.dp(180), a.dp(180));
         lpQr.gravity = android.view.Gravity.CENTER_HORIZONTAL;
         imagenQr.setLayoutParams(lpQr);
+        qrPng = null;
+        Button descargar = a.boton("Descargar QR", false);
+        descargar.setOnClickListener(v -> descargarQr());
         EditText contenidoQr = a.campo("Token del código QR", InputType.TYPE_CLASS_TEXT);
         this.contenidoQr = contenidoQr;
         TextView comercio = a.texto("", 16, TEXTO, true);
@@ -113,6 +117,7 @@ final class PantallasMashup {
         comercios.setOrientation(LinearLayout.VERTICAL);
         t.addView(comercios);
         t.addView(imagenQr);
+        t.addView(descargar);
         t.addView(contenidoQr);
         t.addView(comercio);
         this.comercioLeido = comercio;
@@ -126,6 +131,9 @@ final class PantallasMashup {
                     comercio.setText(e.nombre() + "\nRUC " + e.ruc() + " - " + e.direccion());
                     a.ejecutar(() -> controlador.generarQrBase64(e.tokenQr()), b64 -> {
                         byte[] bytes = Base64.decode((String) b64, Base64.DEFAULT);
+                        qrPng = bytes;
+                        qrNombre = e.nombre();
+                        qrToken = e.tokenQr();
                         Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                         imagenQr.setImageBitmap(bmp);
                     });
@@ -154,6 +162,61 @@ final class PantallasMashup {
                         return pago;
                     }, r -> comprobante(((PagoQr) r).referencia(), "Pago confirmado."))).show();
         });
+    }
+
+    /** Guarda en la galería (Imágenes/EurekaBank) el PNG tal como lo generó el servidor. */
+    private void descargarQr() {
+        if (qrPng == null) {
+            a.estado.setText("Elija un comercio para ver su código QR.");
+            return;
+        }
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q
+                && a.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            a.requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, PERMISO_GALERIA);
+            return;
+        }
+        byte[] png = qrPng;
+        String archivo = Establecimiento.nombreArchivoQr(qrNombre, qrToken);
+        a.ejecutar(() -> {
+            try {
+                guardarEnGaleria(png, archivo);
+            } catch (java.io.IOException | RuntimeException e) {
+                throw new java.io.IOException("No se pudo guardar el QR: " + e.getMessage(), e);
+            }
+            return archivo;
+        }, r -> a.estado.setText("QR guardado en la galería."));
+    }
+
+    private void guardarEnGaleria(byte[] png, String archivo) throws java.io.IOException {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            android.content.ContentResolver cr = a.getContentResolver();
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, archivo);
+            v.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+            v.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/EurekaBank");
+            v.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);
+            android.net.Uri uri = cr.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) throw new java.io.IOException("la galería no aceptó el archivo.");
+            try (java.io.OutputStream salida = cr.openOutputStream(uri)) {
+                if (salida == null) throw new java.io.IOException("no se pudo abrir el archivo.");
+                salida.write(png);
+            } catch (java.io.IOException e) {
+                cr.delete(uri, null, null);
+                throw e;
+            }
+            v.clear();
+            v.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
+            cr.update(uri, v, null, null);
+        } else {
+            java.io.File dir = new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(
+                    android.os.Environment.DIRECTORY_PICTURES), "EurekaBank");
+            if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("no se pudo crear la carpeta de imágenes.");
+            java.io.File archivoQr = new java.io.File(dir, archivo);
+            try (java.io.FileOutputStream salida = new java.io.FileOutputStream(archivoQr)) {
+                salida.write(png);
+            }
+            android.media.MediaScannerConnection.scanFile(a, new String[]{archivoQr.getAbsolutePath()}, new String[]{"image/png"}, null);
+        }
     }
 
     /** Abre la vista previa de la cámara; el QR se detecta solo y llena el token. */
@@ -469,6 +532,11 @@ final class PantallasMashup {
     }
 
     void alResultadoPermiso(int requestCode, int[] grantResults) {
+        if (requestCode == PERMISO_GALERIA) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) descargarQr();
+            else a.estado.setText("Se necesita el permiso de almacenamiento para guardar el código QR.");
+            return;
+        }
         if (requestCode == PERMISO_CAMARA || requestCode == PERMISO_CAMARA_VIVO) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 if (requestCode == PERMISO_CAMARA) abrirCamara(); else escanearEnVivo();

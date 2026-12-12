@@ -72,6 +72,8 @@
                         <img src="${base}/qr-imagen?tokenQr=<c:out value='${e.tokenQr()}'/>" alt="Código QR de <c:out value='${e.nombre()}'/>"
                              width="140" height="140" style="align-self:center;border-radius:12px;border:1px solid var(--line);margin-bottom:12px;">
                         <button type="button" class="btn-secondary" data-token="<c:out value='${e.tokenQr()}'/>">Usar este QR</button>
+                        <c:url var="urlDescarga" value="/qr-imagen"><c:param name="tokenQr" value="${e.tokenQr()}"/><c:param name="nombre" value="${e.nombre()}"/><c:param name="descargar" value="1"/></c:url>
+                        <a class="btn btn-secondary" href="${urlDescarga}" download style="margin-top:8px;text-align:center;">Descargar QR</a>
                     </article>
                 </c:forEach>
             </div>

@@ -214,6 +214,7 @@
                 <Border Style="{StaticResource Tarjeta}">
                     <VerticalStackLayout Spacing="4">
                         <Image x:Name="ImagenQrComercio" WidthRequest="180" HeightRequest="180" HorizontalOptions="Center" />
+                        <Button Text="Descargar QR" Clicked="DescargarQr_Clicked" Style="{StaticResource BotonSecundario}" />
                         <Label Text="Token QR del comercio" Style="{StaticResource EtiquetaCampo}" />
                         <Entry x:Name="TokenQrEntry" Placeholder="Token QR" />
                         <Label Text="Importe a pagar" Style="{StaticResource EtiquetaCampo}" />

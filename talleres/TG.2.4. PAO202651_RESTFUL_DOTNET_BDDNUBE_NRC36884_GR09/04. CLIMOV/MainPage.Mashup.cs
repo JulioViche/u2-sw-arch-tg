@@ -128,6 +128,8 @@ public partial class MainPage
             var b64 = await _controlador.GenerarQrBase64Async(lectura.TokenQr);
             var bytes = Convert.FromBase64String(b64);
             ImagenQrComercio.Source = ImageSource.FromStream(() => new MemoryStream(bytes));
+            _qrPng = bytes;
+            _qrArchivo = ArchivoQr.Nombre(lectura.Establecimiento.Nombre, lectura.TokenQr);
             MensajePagosQr.Text = $"QR de {lectura.Establecimiento.Nombre} (RUC {lectura.Establecimiento.Ruc}). Ingrese el importe y confirme.";
         }
         catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
@@ -174,6 +176,10 @@ public partial class MainPage
                         catch (Exception ex) { MensajeAdminQr.Text = $"Error: {ex.Message}"; }
                     };
                     info.Children.Add(emitir);
+                    var descargar = new Button { Text = "Descargar QR", Style = (Style)Application.Current!.Resources["BotonSecundario"] };
+                    var archivo = ArchivoQr.Nombre(q.Establecimiento, q.TokenQr);
+                    descargar.Clicked += async (_, _) => MensajeAdminQr.Text = await GaleriaQr.GuardarAsync(bytes, archivo);
+                    info.Children.Add(descargar);
                 }
                 fila.Add(info, 1);
                 ContenedorCodigosQr.Children.Add(new Border { Style = (Style)Application.Current!.Resources["Tarjeta"], Content = fila });

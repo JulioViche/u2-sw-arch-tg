@@ -1,12 +1,17 @@
 package ec.edu.monster.vista;
 
 import android.Manifest;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.provider.MediaStore;
 import android.text.InputType;
 import android.util.Base64;
@@ -20,16 +25,19 @@ import com.journeyapps.barcodescanner.ScanIntentResult;
 import com.journeyapps.barcodescanner.ScanOptions;
 import ec.edu.monster.controlador.EurekaControlador;
 import ec.edu.monster.modelo.Cuenta;
+import ec.edu.monster.modelo.Establecimiento;
 import ec.edu.monster.modelo.PagoQr;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.math.BigDecimal;
 
 public final class PagosQrActivity extends VistaBaseActivity {
     private static final int TOMAR_FOTO = 41, SELECCIONAR_IMAGEN = 42, PERMISO_CAMARA = 43,
-            ESCANEAR_VIVO = 44, PERMISO_CAMARA_VIVO = 45;
+            ESCANEAR_VIVO = 44, PERMISO_CAMARA_VIVO = 45, PERMISO_GALERIA = 46;
     private final EurekaControlador controlador = new EurekaControlador();
     private String token;
     private Cuenta cuentaActiva;
@@ -41,6 +49,8 @@ public final class PagosQrActivity extends VistaBaseActivity {
     private Button btnCamara;
     private Button btnGaleria;
     private Uri fotoUri;
+    private byte[] qrPng;
+    private String qrNombre, qrToken;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -56,6 +66,7 @@ public final class PagosQrActivity extends VistaBaseActivity {
         LinearLayout.LayoutParams imgLp = new LinearLayout.LayoutParams(dp(180), dp(180));
         imgLp.bottomMargin = dp(10);
         contenedor().addView(imgQr, imgLp);
+        botonSecundario("Descargar QR", this::descargarQr);
 
         txtTokenQr = campo("Token QR del comercio", InputType.TYPE_CLASS_TEXT);
         botonSecundario("Escanear QR en vivo", this::escanearEnVivo);
@@ -78,6 +89,9 @@ public final class PagosQrActivity extends VistaBaseActivity {
                 if (txtTokenQr.getText().toString().isBlank()) txtTokenQr.setText(tok);
                 controlador.generarQrBase64(token, tok, b64 -> {
                     byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+                    qrPng = bytes;
+                    qrNombre = comercios.get(0).nombre();
+                    qrToken = tok;
                     Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                     imgQr.setImageBitmap(bmp);
                 });
@@ -138,6 +152,11 @@ public final class PagosQrActivity extends VistaBaseActivity {
     @Override
     public void onRequestPermissionsResult(int solicitud, String[] permisos, int[] resultados) {
         super.onRequestPermissionsResult(solicitud, permisos, resultados);
+        if (solicitud == PERMISO_GALERIA) {
+            if (resultados.length > 0 && resultados[0] == PackageManager.PERMISSION_GRANTED) descargarQr();
+            else mensaje("Se necesita el permiso de almacenamiento para guardar el código QR.");
+            return;
+        }
         if (solicitud != PERMISO_CAMARA && solicitud != PERMISO_CAMARA_VIVO) return;
         if (resultados.length > 0 && resultados[0] == PackageManager.PERMISSION_GRANTED) {
             if (solicitud == PERMISO_CAMARA) escanearConCamara(); else escanearEnVivo();
@@ -169,6 +188,56 @@ public final class PagosQrActivity extends VistaBaseActivity {
             listo(boton, etiqueta);
             mensaje(err);
         });
+    }
+
+    /** Guarda en la galería (Imágenes/EurekaBank) el PNG tal como lo generó el servidor. */
+    private void descargarQr() {
+        if (qrPng == null) {
+            mensaje("El código QR aún no está disponible.");
+            return;
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, PERMISO_GALERIA);
+            return;
+        }
+        try {
+            guardarEnGaleria(qrPng, Establecimiento.nombreArchivoQr(qrNombre, qrToken));
+            mensaje("QR guardado en la galería.");
+        } catch (IOException | RuntimeException e) {
+            mensaje("No se pudo guardar el QR: " + e.getMessage());
+        }
+    }
+
+    private void guardarEnGaleria(byte[] png, String archivo) throws IOException {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ContentResolver cr = getContentResolver();
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Images.Media.DISPLAY_NAME, archivo);
+            v.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+            v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/EurekaBank");
+            v.put(MediaStore.Images.Media.IS_PENDING, 1);
+            Uri uri = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) throw new IOException("la galería no aceptó el archivo.");
+            try (OutputStream salida = cr.openOutputStream(uri)) {
+                if (salida == null) throw new IOException("no se pudo abrir el archivo.");
+                salida.write(png);
+            } catch (IOException e) {
+                cr.delete(uri, null, null);
+                throw e;
+            }
+            v.clear();
+            v.put(MediaStore.Images.Media.IS_PENDING, 0);
+            cr.update(uri, v, null, null);
+        } else {
+            File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "EurekaBank");
+            if (!dir.exists() && !dir.mkdirs()) throw new IOException("no se pudo crear la carpeta de imágenes.");
+            File archivoQr = new File(dir, archivo);
+            try (FileOutputStream salida = new FileOutputStream(archivoQr)) {
+                salida.write(png);
+            }
+            MediaScannerConnection.scanFile(this, new String[]{archivoQr.getAbsolutePath()}, new String[]{"image/png"}, null);
+        }
     }
 
     /** Reduce la imagen (hasta ~1600 px) y la codifica en Base64 (JPEG) para el servidor. */

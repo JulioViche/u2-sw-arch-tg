@@ -719,6 +719,13 @@ public partial class MainPage : ContentPage
         await CargarPagosQrAsync();
     }
 
+    // PNG del QR mostrado en "Pagos con QR", para "Descargar QR".
+    private byte[]? _qrPng;
+    private string _qrArchivo = "";
+
+    private async void DescargarQr_Clicked(object? sender, EventArgs e) =>
+        MensajePagosQr.Text = await GaleriaQr.GuardarAsync(_qrPng, _qrArchivo);
+
     private async Task CargarPagosQrAsync()
     {
         if (_controlador == null) return;
@@ -731,6 +738,8 @@ public partial class MainPage : ContentPage
                 var b64 = await _controlador.GenerarQrBase64Async(comercios[0].TokenQr);
                 var bytes = Convert.FromBase64String(b64);
                 ImagenQrComercio.Source = ImageSource.FromStream(() => new MemoryStream(bytes));
+                _qrPng = bytes;
+                _qrArchivo = ArchivoQr.Nombre(comercios[0].Nombre, comercios[0].TokenQr);
             }
             var pagos = await _controlador.ListarPagosQrAsync();
             ContenedorPagosQr.Children.Clear();
@@ -779,11 +788,11 @@ public partial class MainPage : ContentPage
 
     private async void ElegirImagenQr_Clicked(object? sender, EventArgs e) =>
         await LeerQrAsync(async () =>
-        {
-            var opciones = OpcionesFoto();
-            opciones.SelectionLimit = 1;
-            return (await MediaPicker.Default.PickPhotosAsync(opciones))?.FirstOrDefault();
-        });
+            await FilePicker.Default.PickAsync(new PickOptions
+            {
+                PickerTitle = "Código QR del comercio",
+                FileTypes = FilePickerFileType.Images
+            }));
 
     // Reduce la foto para que el envío sea liviano (el servidor acepta hasta 8 MB).
     private static MediaPickerOptions OpcionesFoto() => new()

@@ -634,6 +634,13 @@ public partial class MainPage : ContentPage
         await CargarPagosQrAsync();
     }
 
+    // PNG del QR mostrado en "Pagos con QR", para "Descargar QR".
+    private byte[]? _qrPng;
+    private string _qrArchivo = "";
+
+    private async void DescargarQr_Clicked(object? sender, EventArgs e) =>
+        MensajePagosQr.Text = await GaleriaQr.GuardarAsync(_qrPng, _qrArchivo);
+
     private async Task CargarPagosQrAsync()
     {
         try
@@ -645,6 +652,8 @@ public partial class MainPage : ContentPage
                 var b64 = await _controlador.GenerarQrBase64Async(comercios[0].TokenQr);
                 var bytes = Convert.FromBase64String(b64);
                 ImagenQrComercio.Source = ImageSource.FromStream(() => new MemoryStream(bytes));
+                _qrPng = bytes;
+                _qrArchivo = ArchivoQr.Nombre(comercios[0].Nombre, comercios[0].TokenQr);
             }
             var pagos = await _controlador.ListarPagosQrAsync();
             ContenedorPagosQr.Children.Clear();

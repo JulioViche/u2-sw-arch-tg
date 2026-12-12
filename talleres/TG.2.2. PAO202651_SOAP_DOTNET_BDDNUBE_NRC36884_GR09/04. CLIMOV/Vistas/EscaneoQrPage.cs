@@ -67,6 +67,13 @@ public sealed class EscaneoQrPage : ContentPage
         return true;
     }
 
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        _lector.CameraLocation = CameraLocation.Rear;
+        _lector.IsDetecting = true;
+    }
+
     protected override void OnDisappearing()
     {
         base.OnDisappearing();

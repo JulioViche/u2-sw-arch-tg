@@ -124,6 +124,8 @@
                                         <summary>Ver QR</summary>
                                         <img src="${base}/qr-imagen?tokenQr=<c:out value='${q.tokenQr}'/>" alt="QR <c:out value='${q.idQr}'/>"
                                              width="200" height="200" style="margin-top:8px;border:1px solid var(--line);border-radius:8px;">
+                                        <c:url var="urlDescarga" value="/qr-imagen"><c:param name="tokenQr" value="${q.tokenQr}"/><c:param name="nombre" value="${q.establecimiento}"/><c:param name="descargar" value="1"/></c:url>
+                                        <p><a class="btn btn-secondary" href="${urlDescarga}" download>Descargar QR</a></p>
                                     </details>
                                 </td>
                             </tr>

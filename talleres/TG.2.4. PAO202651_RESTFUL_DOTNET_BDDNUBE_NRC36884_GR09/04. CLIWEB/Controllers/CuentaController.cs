@@ -1,3 +1,4 @@
+using EurekaBank.Cliente.Modelos;
 using EurekaBank.Cliente.Servicios;
 using EurekaBank.ClienteWeb.Modelos;
 using Microsoft.AspNetCore.Mvc;
@@ -321,11 +322,13 @@ public sealed class CuentaController(IEurekaBankService servicio) : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> QrImagen(string tokenQr)
+    public async Task<IActionResult> QrImagen(string tokenQr, bool descargar = false, string? nombre = null)
     {
         if (!ExigirSesion() || string.IsNullOrWhiteSpace(tokenQr)) return Unauthorized();
         var b64 = await servicio.GenerarQrBase64Async(tokenQr, Token()!);
-        return File(Convert.FromBase64String(b64), "image/png");
+        var png = Convert.FromBase64String(b64);
+        // ?descargar=true: mismo PNG del servidor, como adjunto (Content-Disposition: attachment).
+        return descargar ? File(png, "image/png", ArchivoQr.Nombre(nombre, tokenQr)) : File(png, "image/png");
     }
 
     [HttpGet]

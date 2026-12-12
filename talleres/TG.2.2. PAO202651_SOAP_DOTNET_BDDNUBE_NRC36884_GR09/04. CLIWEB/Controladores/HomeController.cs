@@ -361,12 +361,14 @@ public sealed class HomeController(IEurekaSoapClient servicio) : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> QrImagen(string tokenQr)
+    public async Task<IActionResult> QrImagen(string tokenQr, bool descargar = false, string? nombre = null)
     {
         if (!TieneSesion() || string.IsNullOrWhiteSpace(tokenQr)) return Unauthorized();
         var token = HttpContext.Session.GetString(ClaveToken)!;
         var b64 = await _servicio.GenerarQrBase64Async(token, tokenQr);
-        return File(Convert.FromBase64String(b64), "image/png");
+        var png = Convert.FromBase64String(b64);
+        // ?descargar=true: mismo PNG del servidor, como adjunto (Content-Disposition: attachment).
+        return descargar ? File(png, "image/png", ArchivoQr.Nombre(nombre, tokenQr)) : File(png, "image/png");
     }
 
     [HttpGet]
