@@ -47,6 +47,10 @@ This file provides system-level instructions and behavioural constraints for AI 
    - For all three Word deliverables, follow the approved ERS cover format and preserve each master cover's artwork, text boxes, section breaks, headers, and footers. Use A4 with cover margins of 2.5 cm top/bottom and 3 cm left/right. Preserve body margins, orientation, and section layout from that deliverable's own master. For the PPTX, preserve the presentation template's cover slide and visual style. Never rebuild a cover as plain text.
    - Keep each Word table of contents clickable with Word TOC/hyperlink fields; refresh fields and pagination after edits. Render every DOCX and PPTX before delivery. Inspect every cover, page/slide, margin, figure, caption, and contents link. A folder-presence validator does not replace this visual review.
 
+5. **Requirements Source for the Mashup Work**:
+   - Before checking any Mashup feature or deliverable against its requirements, read [`vault/05-reference/mashup-workshop-guide.md`](./vault/05-reference/mashup-workshop-guide.md). It is the Markdown copy of the tutor's guide `U2/T_MASHUP_DOTNET_SQL/TALLER MASHUP EUREKABANK DOTNET_SQL.docx` and holds the functional requirements (RF), non-functional requirements, and design expected for TG.2.1–TG.2.4.
+   - The copy has the full text without figures. When a figure matters, or the `.docx` may have changed, open the original `.docx`.
+
 ---
 
 ## 2. Repository Structure

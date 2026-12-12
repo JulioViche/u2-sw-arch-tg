@@ -124,6 +124,7 @@ flowchart TD
 | [**examples-inventory.md**](./05-reference/examples-inventory.md) | `inventory` | Catalogue of all 4 project stacks, Google Drive links, IDs, and tier layout. |
 | [**examples-acquisition.md**](./05-reference/examples-acquisition.md) | `provenance` | Step-by-step pipeline documenting Google Drive exploration and ingestion. |
 | [**apks-moviles.md**](./05-reference/apks-moviles.md) | `reference` | Location table, build instructions, and smart hotspot connectivity for all 4 Android APKs. |
+| [**mashup-workshop-guide.md**](./05-reference/mashup-workshop-guide.md) | `reference` | Tutor's Mashup workshop guide (.NET + SQL) converted to Markdown: requirements, MVC/POO design, database and practical steps. |
 
 ---
 
