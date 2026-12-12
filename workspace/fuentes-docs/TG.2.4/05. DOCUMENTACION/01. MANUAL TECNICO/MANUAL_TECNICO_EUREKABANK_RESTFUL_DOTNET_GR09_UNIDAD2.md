@@ -115,6 +115,28 @@ El servidor usa SQL Server alojado en AWS (SQL Server en una instancia Amazon EC
 
 Los scripts de la sección 15 se ejecutan sobre esa base en el orden indicado. Las migraciones Mashup y de perfil son idempotentes y pueden repetirse sobre una base existente.
 
+La figura siguiente muestra cómo se reparten los cuatro talleres de la Unidad 2 entre el laboratorio y AWS. Los servidores de aplicación se ejecutan en el equipo de desarrollo: Payara publica en el puerto 8080 los servicios Java (TG.2.1 SOAP y TG.2.3 REST) y Kestrel publica los servicios .NET (TG.2.2 SOAP en el puerto 5080 y TG.2.4 REST en el 5081). Los clientes web, de consola, de escritorio y Android solo hablan con esos servidores; ninguno se conecta directamente a la base de datos.
+
+![Arquitectura de despliegue compartida de los cuatro talleres en AWS (región us-east-2).](workspace/docs/arquitectura-nube/00-vista-general.png){ancho=5.6}
+
+Las bases de datos están en una sola instancia Amazon EC2 (Ubuntu 22.04, tipo m7i-flex.large, disco EBS gp3 de 40 GiB cifrado) en la región us-east-2 (Ohio). Esa instancia aloja dos motores: MySQL, con las bases eurekabank_tg21 y eurekabank_tg23, y SQL Server, con EurekaBankTG22 y EurekaBankTG24. Cada taller tiene su propia base, así que los datos de una variante no afectan a las demás.
+
+Los puertos de la base no se abren a Internet. El script bddnube.ps1 usa la AWS CLI y el Session Manager Plugin para crear dos túneles de AWS Systems Manager: el puerto local 127.0.0.1:13306 llega a MySQL y el 127.0.0.1:11433 llega a SQL Server. Para el servidor de aplicación la base parece local; el tráfico viaja por el canal de Session Manager hasta el agente SSM de la instancia, que lo entrega al motor. AWS IAM controla quién puede abrir los túneles y los parámetros de conexión se leen de AWS Secrets Manager y quedan en variables de entorno EUREKABANK_* del equipo.
+
+La figura siguiente detalla el recorrido de una petición en TG.2.4. Los clientes web (ASP.NET Core en el puerto 5090, ruta /eurekabank-rest-dotnet), móvil (.NET MAUI para Android, con el mapa en un WebView) y de consola o escritorio (WPF) llaman con JSON al API REST que publica Kestrel en http://<host>:5081/api/eureka. El controlador EurekaController recibe la ruta y el verbo HTTP, valida el token Bearer de la sesión, guardada en la memoria del proceso, y pasa la operación a los servicios de EurekaBank (banca, pagos QR, agencias y conversión de moneda).
+
+![Arquitectura en la nube de TG.2.4 REST .NET: aplicación local y base de datos en AWS.](workspace/docs/arquitectura-nube/04-tg24-rest-dotnet.png){ancho=5.6}
+
+Para leer o escribir datos, la capa de acceso (ADO.NET con Microsoft.Data.SqlClient, y EF Core en los módulos Mashup) abre la conexión de EUREKABANK_TG24_DB_CONNECTION_STRING, que apunta al túnel 127.0.0.1:11433. Session Manager lleva la conexión hasta la EC2 y el agente la entrega a SQL Server en el puerto 1433, sobre la base EurekaBankTG24. La conexión va cifrada (Encrypt=True); en el perfil del túnel se acepta el certificado del servidor sin validarlo (TrustServerCertificate=True).
+
+Los servicios externos del Mashup quedan fuera de AWS: el servidor consulta las tasas de cambio en Frankfurter API, y los clientes web y móvil descargan el mapa de OpenStreetMap y calculan las rutas con OSRM directamente por HTTPS.
+
+Además del despliegue local, el API REST tiene preparada una ejecución en contenedores con Amazon ECS sobre AWS Fargate, que muestra la figura siguiente. La imagen se guarda en Amazon ECR (eurekabank/dotnet-rest); la tarea eurekabank-dotnet-rest:3 reserva 0,5 vCPU y 1024 MiB, escucha en el puerto 8080 y, al arrancar, recibe la cadena de conexión a SQL Server (EUREKABANK_DB_CONNECTION_STRING) desde AWS Secrets Manager mediante el rol de ejecución EurekabankEcsTaskExecutionRole. Los registros se envían a Amazon CloudWatch Logs (/ecs/eurekabank-u2, retención de 7 días).
+
+![Despliegue previsto del API REST en Amazon ECS Fargate (clúster eurekabank-u2).](workspace/docs/arquitectura-nube/05-aws-ecs-fargate.png){ancho=6.0}
+
+La tarea corre dentro de la VPC con IP pública y sin balanceador de carga. Su grupo de seguridad solo admite tráfico desde una dirección IPv4 autorizada (/32), y el grupo de seguridad de la EC2 solo deja entrar a la base desde las tareas, por los puertos 3306 y 1433; la conexión de la tarea apunta a la base que indica ese secreto. En la consulta del 12/12/2026 el servicio tenía 0 tareas deseadas: esta ruta está configurada pero no en uso, y el despliegue activo es el local descrito arriba.
+
 ### 14.3 Extensión del modelo de datos
 
 Tabla: 14.3 Tablas y columnas incorporadas por la Unidad 2.

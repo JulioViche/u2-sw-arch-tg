@@ -83,9 +83,27 @@ Tabla: 14.1 Casos de uso de la Unidad 2 por cliente.
 
 ### 14.2 Base de datos en la nube
 
-El servidor usa MySQL alojado en AWS (Amazon RDS for MySQL). El acceso desde el equipo de desarrollo se realiza mediante un túnel de AWS Systems Manager Session Manager, sin abrir el puerto de la base a Internet. La cadena de conexión y las credenciales se leen de variables de entorno del proceso servidor (sección 3.2); no se guardan en el código ni en este manual.
+El servidor usa MySQL alojado en AWS (MySQL en una instancia Amazon EC2). El acceso desde el equipo de desarrollo se realiza mediante un túnel de AWS Systems Manager Session Manager, sin abrir el puerto de la base a Internet. La cadena de conexión y las credenciales se leen de variables de entorno del proceso servidor (sección 3.2); no se guardan en el código ni en este manual.
 
 Los scripts de la sección 15 se ejecutan sobre esa base en el orden indicado. Las migraciones Mashup y de perfil son idempotentes y pueden repetirse sobre una base existente.
+
+La figura siguiente muestra cómo se reparten los cuatro talleres de la Unidad 2 entre el laboratorio y AWS. Los servidores de aplicación se ejecutan en el equipo de desarrollo: Payara publica en el puerto 8080 los servicios Java (TG.2.1 SOAP y TG.2.3 REST) y Kestrel publica los servicios .NET (TG.2.2 SOAP en el puerto 5080 y TG.2.4 REST en el 5081). Los clientes web, de consola, de escritorio y Android solo hablan con esos servidores; ninguno se conecta directamente a la base de datos.
+
+![Arquitectura de despliegue compartida de los cuatro talleres en AWS (región us-east-2).](workspace/docs/arquitectura-nube/00-vista-general.png){ancho=5.6}
+
+Las bases de datos están en una sola instancia Amazon EC2 (Ubuntu 22.04, tipo m7i-flex.large, disco EBS gp3 de 40 GiB cifrado) en la región us-east-2 (Ohio). Esa instancia aloja dos motores: MySQL, con las bases eurekabank_tg21 y eurekabank_tg23, y SQL Server, con EurekaBankTG22 y EurekaBankTG24. Cada taller tiene su propia base, así que los datos de una variante no afectan a las demás.
+
+Los puertos de la base no se abren a Internet. El script bddnube.ps1 usa la AWS CLI y el Session Manager Plugin para crear dos túneles de AWS Systems Manager: el puerto local 127.0.0.1:13306 llega a MySQL y el 127.0.0.1:11433 llega a SQL Server. Para el servidor de aplicación la base parece local; el tráfico viaja por el canal de Session Manager hasta el agente SSM de la instancia, que lo entrega al motor. AWS IAM controla quién puede abrir los túneles y los parámetros de conexión se leen de AWS Secrets Manager y quedan en variables de entorno EUREKABANK_* del equipo.
+
+La figura siguiente detalla el recorrido de una petición en TG.2.1. Los clientes web (JSP y servlets desplegados en Payara, ruta /eurekabank-soap-java), móvil (Android nativo en Java, con el mapa en un WebView) y de consola o escritorio (Swing) envían mensajes SOAP 1.1 en XML al servicio WSEureka, publicado con Jakarta XML Web Services (Metro) en http://<host>:8080/eurekabank-soap-java-servidor/WSEureka, que también expone su WSDL. Cada operación SOAP valida la sesión, guardada en la memoria del proceso, y pasa a los servicios de EurekaBank (banca, pagos QR, agencias y conversión de moneda).
+
+![Arquitectura en la nube de TG.2.1 SOAP Java: aplicación local y base de datos en AWS.](workspace/docs/arquitectura-nube/01-tg21-soap-java.png){ancho=5.6}
+
+Para leer o escribir datos, la capa DAO (JDBC con Connector/J, y Hibernate/JPA en los módulos Mashup) usa la URL de EUREKABANK_TG21_DB_URL, que apunta al túnel 127.0.0.1:13306; el usuario y la contraseña también llegan por variables de entorno. Session Manager lleva la conexión hasta la EC2 y el agente la entrega a MySQL en el puerto 3306, sobre la base eurekabank_tg21. En este perfil JDBC no usa TLS: la protección del tránsito entre el equipo y AWS la da el canal cifrado de Session Manager.
+
+Los servicios externos del Mashup quedan fuera de AWS: el servidor consulta las tasas de cambio en Frankfurter API, y los clientes web y móvil descargan el mapa de OpenStreetMap y calculan las rutas con OSRM directamente por HTTPS.
+
+El servicio SOAP se retiró del clúster de Amazon ECS que se usó para pruebas; solo se conserva su definición de tarea. Por eso el despliegue de este taller es el local descrito en esta sección.
 
 ### 14.3 Extensión del modelo de datos
 

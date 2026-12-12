@@ -83,9 +83,31 @@ Tabla: 14.1 Casos de uso de la Unidad 2 por cliente.
 
 ### 14.2 Base de datos en la nube
 
-El servidor usa MySQL alojado en AWS (Amazon RDS for MySQL). El acceso desde el equipo de desarrollo se realiza mediante un túnel de AWS Systems Manager Session Manager, sin abrir el puerto de la base a Internet. La cadena de conexión y las credenciales se leen de variables de entorno del proceso servidor (sección 3.2); no se guardan en el código ni en este manual.
+El servidor usa MySQL alojado en AWS (MySQL en una instancia Amazon EC2). El acceso desde el equipo de desarrollo se realiza mediante un túnel de AWS Systems Manager Session Manager, sin abrir el puerto de la base a Internet. La cadena de conexión y las credenciales se leen de variables de entorno del proceso servidor (sección 3.2); no se guardan en el código ni en este manual.
 
 Los scripts de la sección 15 se ejecutan sobre esa base en el orden indicado. Las migraciones Mashup y de perfil son idempotentes y pueden repetirse sobre una base existente.
+
+La figura siguiente muestra cómo se reparten los cuatro talleres de la Unidad 2 entre el laboratorio y AWS. Los servidores de aplicación se ejecutan en el equipo de desarrollo: Payara publica en el puerto 8080 los servicios Java (TG.2.1 SOAP y TG.2.3 REST) y Kestrel publica los servicios .NET (TG.2.2 SOAP en el puerto 5080 y TG.2.4 REST en el 5081). Los clientes web, de consola, de escritorio y Android solo hablan con esos servidores; ninguno se conecta directamente a la base de datos.
+
+![Arquitectura de despliegue compartida de los cuatro talleres en AWS (región us-east-2).](workspace/docs/arquitectura-nube/00-vista-general.png){ancho=5.6}
+
+Las bases de datos están en una sola instancia Amazon EC2 (Ubuntu 22.04, tipo m7i-flex.large, disco EBS gp3 de 40 GiB cifrado) en la región us-east-2 (Ohio). Esa instancia aloja dos motores: MySQL, con las bases eurekabank_tg21 y eurekabank_tg23, y SQL Server, con EurekaBankTG22 y EurekaBankTG24. Cada taller tiene su propia base, así que los datos de una variante no afectan a las demás.
+
+Los puertos de la base no se abren a Internet. El script bddnube.ps1 usa la AWS CLI y el Session Manager Plugin para crear dos túneles de AWS Systems Manager: el puerto local 127.0.0.1:13306 llega a MySQL y el 127.0.0.1:11433 llega a SQL Server. Para el servidor de aplicación la base parece local; el tráfico viaja por el canal de Session Manager hasta el agente SSM de la instancia, que lo entrega al motor. AWS IAM controla quién puede abrir los túneles y los parámetros de conexión se leen de AWS Secrets Manager y quedan en variables de entorno EUREKABANK_* del equipo.
+
+La figura siguiente detalla el recorrido de una petición en TG.2.3. Los clientes web (JSP y servlets desplegados en Payara, ruta /eurekabank-rest-java), móvil (Android nativo en Java, con el mapa en un WebView) y de consola o escritorio (Swing) llaman con JSON al API REST publicado con Jakarta REST (JAX-RS) en http://<host>:8080/eurekabank-rest-java-servidor/api/eureka. El controlador ControladorEureka recibe la ruta y el verbo HTTP, valida el token Bearer de la sesión, guardada en la memoria del proceso, y pasa la operación a los servicios de EurekaBank (banca, pagos QR, agencias y conversión de moneda).
+
+![Arquitectura en la nube de TG.2.3 REST Java: aplicación local y base de datos en AWS.](workspace/docs/arquitectura-nube/03-tg23-rest-java.png){ancho=5.6}
+
+Para leer o escribir datos, la capa DAO (JDBC con Connector/J, y Hibernate/JPA en los módulos Mashup) usa la URL de EUREKABANK_TG23_DB_URL, que apunta al túnel 127.0.0.1:13306; el usuario y la contraseña también llegan por variables de entorno. Session Manager lleva la conexión hasta la EC2 y el agente la entrega a MySQL en el puerto 3306, sobre la base eurekabank_tg23. En este perfil JDBC no usa TLS: la protección del tránsito entre el equipo y AWS la da el canal cifrado de Session Manager.
+
+Los servicios externos del Mashup quedan fuera de AWS: el servidor consulta las tasas de cambio en Frankfurter API, y los clientes web y móvil descargan el mapa de OpenStreetMap y calculan las rutas con OSRM directamente por HTTPS.
+
+Además del despliegue local, el API REST tiene preparada una ejecución en contenedores con Amazon ECS sobre AWS Fargate, que muestra la figura siguiente. La imagen se guarda en Amazon ECR (eurekabank/java-rest); la tarea eurekabank-java-rest:3 reserva 1 vCPU y 2048 MiB, escucha en los puertos 8080 y 8181 y, al arrancar, recibe el usuario y la contraseña de MySQL (DB_USER y DB_PASSWORD) desde AWS Secrets Manager mediante el rol de ejecución EurekabankEcsTaskExecutionRole. Los registros se envían a Amazon CloudWatch Logs (/ecs/eurekabank-u2, retención de 7 días).
+
+![Despliegue previsto del API REST en Amazon ECS Fargate (clúster eurekabank-u2).](workspace/docs/arquitectura-nube/05-aws-ecs-fargate.png){ancho=6.0}
+
+La tarea corre dentro de la VPC con IP pública y sin balanceador de carga. Su grupo de seguridad solo admite tráfico desde una dirección IPv4 autorizada (/32), y el grupo de seguridad de la EC2 solo deja entrar a la base desde las tareas, por los puertos 3306 y 1433; la conexión de la tarea apunta a la base java_restful_nube de MySQL. En la consulta del 12/12/2026 el servicio tenía 0 tareas deseadas: esta ruta está configurada pero no en uso, y el despliegue activo es el local descrito arriba.
 
 ### 14.3 Extensión del modelo de datos
 
