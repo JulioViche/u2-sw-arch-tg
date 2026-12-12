@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application android:theme="@style/ThemeEureka" android:label="EurekaBank"
+        android:icon="@drawable/ic_launcher"
         android:usesCleartextTraffic="true" android:networkSecurityConfig="@xml/network_security_config" android:allowBackup="false" android:supportsRtl="true">
         <activity android:name="ec.edu.monster.vista.DepositosActivity" android:exported="false" />
         <activity android:name="ec.edu.monster.vista.RetirosActivity" android:exported="false" />

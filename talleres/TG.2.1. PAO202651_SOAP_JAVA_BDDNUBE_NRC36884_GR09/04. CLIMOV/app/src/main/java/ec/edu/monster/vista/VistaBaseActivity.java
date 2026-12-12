@@ -17,6 +17,7 @@ import ec.edu.monster.modelo.Movimiento;
 import java.util.List;
 
 abstract class VistaBaseActivity extends Activity {
+    private LinearLayout raiz;
     private LinearLayout contenido;
     final int menta = Color.rgb(92, 53, 178);
     final int texto = Color.rgb(33, 25, 51);
@@ -27,11 +28,13 @@ abstract class VistaBaseActivity extends Activity {
         super.onCreate(state);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        contenido = new LinearLayout(this);
+        raiz = new LinearLayout(this);
+        contenido = raiz;
         contenido.setOrientation(LinearLayout.VERTICAL);
-        contenido.setPadding(dp(20), dp(24), dp(20), dp(24));
+        contenido.setPadding(dp(20), dp(26), dp(20), dp(26));
         contenido.setBackgroundColor(Color.rgb(247, 245, 251));
-        scroll.addView(contenido);
+        scroll.setBackgroundColor(Color.rgb(247, 245, 251));
+        scroll.addView(raiz);
         setContentView(scroll);
     }
 
@@ -40,39 +43,55 @@ abstract class VistaBaseActivity extends Activity {
     }
 
     final void limpiarContenido() {
-        if (contenido != null) {
-            contenido.removeAllViews();
-        }
+        raiz.removeAllViews();
+        contenido = raiz;
+    }
+
+    final void abrirTarjeta() {
+        LinearLayout tarjeta = new LinearLayout(this);
+        tarjeta.setOrientation(LinearLayout.VERTICAL);
+        tarjeta.setPadding(dp(18), dp(18), dp(18), dp(18));
+        GradientDrawable superficie = fondo(Color.WHITE, Color.rgb(231, 224, 239));
+        superficie.setCornerRadius(dp(18));
+        tarjeta.setBackground(superficie);
+        raiz.addView(tarjeta, margen(dp(14)));
+        contenido = tarjeta;
+    }
+
+    final void cerrarTarjeta() {
+        contenido = raiz;
     }
 
     final void encabezado(String titulo, String detalle) {
-        TextView marca = new TextView(this);
-        marca.setText("MONSTER  ·  BANCA");
-        marca.setTextColor(menta);
-        marca.setTextSize(12);
-        marca.setTypeface(null, Typeface.BOLD);
-        marca.setLetterSpacing(.12f);
-        contenido.addView(marca, margen(dp(6)));
+        LinearLayout cabecera = new LinearLayout(this);
+        cabecera.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView logo = rotulo("EB", 16, Color.WHITE, true);
+        logo.setGravity(android.view.Gravity.CENTER);
+        logo.setBackground(fondo(menta, menta));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(44), dp(44));
+        p.rightMargin = dp(12);
+        cabecera.addView(logo, p);
 
-        TextView nombre = new TextView(this);
-        nombre.setText("EurekaBank");
-        nombre.setTextColor(texto);
-        nombre.setTextSize(22);
-        nombre.setTypeface(null, Typeface.BOLD);
-        contenido.addView(nombre, margen(dp(20)));
+        LinearLayout marca = new LinearLayout(this);
+        marca.setOrientation(LinearLayout.VERTICAL);
+        TextView banco = rotulo("EUREKABANK", 12, menta, true);
+        banco.setLetterSpacing(.14f);
+        marca.addView(banco);
+        marca.addView(rotulo("Banca digital", 12, muted, false));
+        cabecera.addView(marca);
+        raiz.addView(cabecera, margen(dp(16)));
 
-        TextView h = new TextView(this);
-        h.setText(titulo);
-        h.setTextColor(texto);
-        h.setTextSize(24);
-        h.setTypeface(null, Typeface.BOLD);
-        contenido.addView(h, margen(dp(6)));
+        raiz.addView(rotulo(titulo, 26, texto, true));
+        raiz.addView(rotulo(detalle, 14, muted, false), margen(dp(16)));
+    }
 
-        TextView sub = new TextView(this);
-        sub.setText(detalle);
-        sub.setTextColor(muted);
-        sub.setTextSize(14);
-        contenido.addView(sub, margen(dp(16)));
+    final TextView rotulo(String valor, int tamano, int color, boolean negrita) {
+        TextView vista = new TextView(this);
+        vista.setText(valor);
+        vista.setTextColor(color);
+        vista.setTextSize(tamano);
+        if (negrita) vista.setTypeface(null, Typeface.BOLD);
+        return vista;
     }
 
     /**
@@ -83,7 +102,7 @@ abstract class VistaBaseActivity extends Activity {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(16), dp(14), dp(16), dp(14));
-        panel.setBackground(fondo(Color.rgb(71, 35, 143), Color.rgb(92, 53, 178)));
+        panel.setBackground(fondo(menta, menta));
         LinearLayout.LayoutParams lp = margen(dp(18));
         panel.setLayoutParams(lp);
 
@@ -115,10 +134,11 @@ abstract class VistaBaseActivity extends Activity {
     final void imagenAcceso(int recurso) {
         android.widget.ImageView imagen = new android.widget.ImageView(this);
         imagen.setImageResource(recurso);
-        imagen.setContentDescription("Imagen de acceso a EurekaBank");
+        imagen.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         imagen.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-        imagen.setBackground(fondo(Color.WHITE, Color.rgb(231, 224, 239)));
-        LinearLayout.LayoutParams parametros = margen(dp(18));
+        imagen.setBackground(fondo(Color.WHITE, Color.WHITE));
+        imagen.setClipToOutline(true);
+        LinearLayout.LayoutParams parametros = margen(dp(10));
         parametros.height = dp(132);
         contenido.addView(imagen, parametros);
     }
@@ -136,11 +156,10 @@ abstract class VistaBaseActivity extends Activity {
         field.setSingleLine(true);
         field.setTextColor(texto);
         field.setHintTextColor(muted);
-        field.setTextSize(16);
+        field.setTextSize(14);
         field.setInputType(tipo);
-        field.setPadding(dp(14), dp(8), dp(14), dp(8));
-        field.setBackground(fondo(Color.WHITE, Color.rgb(201, 182, 232)));
-        field.setMinHeight(dp(52));
+        field.setTypeface(Typeface.DEFAULT);
+        field.setMinHeight(dp(46));
         contenido.addView(field, margen(dp(12)));
         return field;
     }
@@ -236,8 +255,9 @@ abstract class VistaBaseActivity extends Activity {
         button.setTextSize(15);
         button.setTypeface(null, Typeface.BOLD);
         button.setAllCaps(false);
-        button.setBackground(fondo(azulOscuro, azulOscuro));
-        button.setMinHeight(dp(52));
+        button.setStateListAnimator(null);
+        button.setBackground(fondo(menta, menta));
+        button.setMinHeight(dp(48));
         button.setOnClickListener(v -> tarea.run());
         contenido.addView(button, margen(dp(14)));
         return button;
@@ -246,14 +266,15 @@ abstract class VistaBaseActivity extends Activity {
     final Button botonSecundario(String etiqueta, Runnable tarea) {
         Button button = new Button(this);
         button.setText(etiqueta);
-        button.setTextColor(azulOscuro);
+        button.setTextColor(menta);
         button.setTextSize(14);
         button.setTypeface(null, Typeface.BOLD);
         button.setAllCaps(false);
+        button.setStateListAnimator(null);
         button.setBackground(fondo(Color.rgb(240, 233, 255), Color.rgb(240, 233, 255)));
-        button.setMinHeight(dp(48));
+        button.setMinHeight(dp(44));
         button.setOnClickListener(v -> tarea.run());
-        contenido.addView(button, margen(dp(12)));
+        contenido.addView(button, margen(dp(10)));
         return button;
     }
 

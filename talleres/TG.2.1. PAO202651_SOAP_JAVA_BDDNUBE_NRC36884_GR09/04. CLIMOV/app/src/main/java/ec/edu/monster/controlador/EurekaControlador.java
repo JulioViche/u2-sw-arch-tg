@@ -68,6 +68,25 @@ public final class EurekaControlador {
         });
     }
 
+    public void traerHistorial(String token, Cuenta cuentaSeleccionada,
+                                Consumer<java.util.Map<Cuenta, List<Movimiento>>> respuesta, Consumer<String> error) {
+        RED.execute(() -> {
+            try {
+                List<Cuenta> cuentas = cuentaSeleccionada == null
+                        ? servicio.traerCuentas(token) : List.of(cuentaSeleccionada);
+                var historial = new java.util.LinkedHashMap<Cuenta, List<Movimiento>>();
+                for (Cuenta cuenta : cuentas) {
+                    List<Movimiento> movimientos = servicio.traerMovimientos(token, cuenta.numero());
+                    if (!movimientos.isEmpty()) historial.put(cuenta, movimientos);
+                }
+                UI.post(() -> respuesta.accept(historial));
+            } catch (IOException | RuntimeException e) {
+                UI.post(() -> error.accept(tokenExpirado(e) ? "La sesión caducó. Inicie sesión nuevamente."
+                        : "No se pudo cargar el historial de movimientos."));
+            }
+        });
+    }
+
     public void traerCuentas(String token, Consumer<List<Cuenta>> respuesta, Consumer<String> error) {
         RED.execute(() -> {
             try {
@@ -208,12 +227,14 @@ public final class EurekaControlador {
     }
 
     /** Codifica la imagen fuera del hilo de UI y pide al servidor leer el QR. */
-    public void leerQr(String token, java.util.concurrent.Callable<String> imagenBase64,
-                       Consumer<String> respuesta, Consumer<String> error) {
+    public void leerQr(String token, java.util.concurrent.Callable<byte[]> obtenerImagen,
+                       java.util.function.BiConsumer<String, byte[]> respuesta, Consumer<String> error) {
         RED.execute(() -> {
             try {
-                String tokenQr = servicio.leerQr(token, imagenBase64.call());
-                UI.post(() -> respuesta.accept(tokenQr));
+                byte[] imagen = obtenerImagen.call();
+                String base64 = android.util.Base64.encodeToString(imagen, android.util.Base64.NO_WRAP);
+                String tokenQr = servicio.leerQr(token, base64);
+                UI.post(() -> respuesta.accept(tokenQr, imagen));
             } catch (Exception e) {
                 UI.post(() -> error.accept(e.getMessage() != null ? e.getMessage() : "No se pudo leer el código QR."));
             }

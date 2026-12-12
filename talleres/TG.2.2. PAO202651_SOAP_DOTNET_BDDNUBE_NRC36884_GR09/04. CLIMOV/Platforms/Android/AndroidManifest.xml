@@ -11,5 +11,6 @@
     <!-- Ubicación para calcular rutas en el mapa de agencias -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <application android:usesCleartextTraffic="true" />
+    <application android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round"
+        android:usesCleartextTraffic="true" />
 </manifest>

@@ -25,6 +25,7 @@ public final class ConversionActivity extends VistaBaseActivity {
         token = getIntent().getStringExtra(MenuActivity.TOKEN);
 
         encabezado("Conversión Monetaria", "Tasas en tiempo real (Frankfurter API).");
+        abrirTarjeta();
 
         spOrigen = new Spinner(this);
         spDestino = new Spinner(this);
@@ -40,7 +41,8 @@ public final class ConversionActivity extends VistaBaseActivity {
         txtMonto.setText("100.00");
         btnConvertir = accion("Convertir divisa", this::convertir);
         txtResultado = salida();
-        botonSecundario("Volver al menú", this::finish);
+        cerrarTarjeta();
+        botonSecundario("‹ Volver a operaciones", this::finish);
     }
 
     private void convertir() {

@@ -32,6 +32,8 @@ public final class AgenciasActivity extends VistaBaseActivity {
 
         encabezado("Agencias y Rutas", "Mapa de agencias con su ubicación (GPS o manual) y rutas, igual que en la web.");
 
+        botonSecundario("‹ Volver a operaciones", this::finish);
+
         web = new WebView(this);
         LinearLayout.LayoutParams lpWeb = margen(dp(12));
         lpWeb.height = dp(640);
@@ -74,7 +76,6 @@ public final class AgenciasActivity extends VistaBaseActivity {
 
         estado = salida();
         estado.setText("Cargando agencias en el mapa...");
-        botonSecundario("Volver al menú", this::finish);
 
         pedirUbicacion();
         controlador.listarAgencias(token, agencias -> cargarMapa(agencias == null ? Collections.<Agencia>emptyList() : agencias), msg -> {

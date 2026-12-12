@@ -3,13 +3,12 @@ package ec.edu.monster.vista;
 import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import ec.edu.monster.controlador.EurekaControlador;
 import ec.edu.monster.modelo.Cuenta;
-import ec.edu.monster.modelo.Movimiento;
 import java.math.BigDecimal;
-import java.util.List;
 
 public final class MovimientosActivity extends VistaBaseActivity {
     private final EurekaControlador controlador = new EurekaControlador();
@@ -17,6 +16,7 @@ public final class MovimientosActivity extends VistaBaseActivity {
     private String token;
     private Button consultar;
     private TextView saldoTxt;
+    private CheckBox todasLasCuentas;
     private LinearLayout contenedor;
 
     @Override protected void onCreate(Bundle state) {
@@ -24,25 +24,47 @@ public final class MovimientosActivity extends VistaBaseActivity {
         token = getIntent().getStringExtra(MenuActivity.TOKEN);
         cuentaActiva = obtenerCuentaActiva();
 
-        encabezado("Movimientos", "Historial de transacciones de la cuenta.");
+        encabezado("Movimientos", "Historial de transacciones de sus cuentas.");
+        botonSecundario("‹ Volver a operaciones", this::finish);
         saldoTxt = bannerCuenta(cuentaActiva);
+        abrirTarjeta();
+        todasLasCuentas = new CheckBox(this);
+        todasLasCuentas.setText("Todas mis cuentas");
+        todasLasCuentas.setChecked(true);
+        contenedor().addView(todasLasCuentas);
         consultar = accion("Actualizar movimientos", this::actualizar);
         contenedor = contenedorMovimientos();
-        botonSecundario("Volver al menú", this::finish);
+        cerrarTarjeta();
 
+        todasLasCuentas.setOnCheckedChangeListener((boton, marcado) -> actualizar());
         actualizar();
     }
 
     private void actualizar() {
         esperar(consultar);
-
-        // 1. Cargar movimientos actualizados
-        controlador.traerMovimientos(token, cuentaActiva.numero(), movimientos -> {
+        todasLasCuentas.setEnabled(false);
+        contenedor.removeAllViews();
+        boolean todas = todasLasCuentas.isChecked();
+        controlador.traerHistorial(token, todas ? null : cuentaActiva, historial -> {
+            if (isFinishing() || isDestroyed()) return;
             listo(consultar, "Actualizar movimientos");
-            renderizarMovimientos(contenedor, movimientos, cuentaActiva);
+            todasLasCuentas.setEnabled(true);
+            int total = historial.values().stream().mapToInt(java.util.List::size).sum();
+            String resumen = total == 0 ? "No hay movimientos registrados." : "Movimientos encontrados: " + total;
+            contenedor.addView(rotulo(resumen, 14, texto, true), margen(dp(8)));
+            historial.forEach((cuenta, movimientos) -> {
+                if (todas) contenedor.addView(rotulo("Cuenta " + cuenta.numero() + " · " + cuenta.nombreMoneda(),
+                        14, menta, true), margen(dp(8)));
+                LinearLayout grupo = new LinearLayout(this);
+                grupo.setOrientation(LinearLayout.VERTICAL);
+                renderizarMovimientos(grupo, movimientos, cuenta);
+                contenedor.addView(grupo, margen(dp(10)));
+            });
         }, error -> {
+            if (isFinishing() || isDestroyed()) return;
             listo(consultar, "Actualizar movimientos");
-            mensaje(error);
+            todasLasCuentas.setEnabled(true);
+            contenedor.addView(rotulo(error, 14, muted, false));
             if (error.contains("sesión caducó")) {
                 startActivity(new Intent(this, LoginActivity.class));
                 finish();

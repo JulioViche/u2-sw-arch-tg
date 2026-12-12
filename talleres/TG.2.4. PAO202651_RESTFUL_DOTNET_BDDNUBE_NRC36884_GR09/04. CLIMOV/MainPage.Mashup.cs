@@ -99,8 +99,11 @@ public partial class MainPage
         {
             var texto = await EscaneoQrPage.EscanearAsync(Navigation);
             if (texto is null) return;
-            TokenQrEntry.Text = EscaneoQrPage.ExtraerToken(texto);
+            var codigo = EscaneoQrPage.ExtraerToken(texto);
+            if (string.IsNullOrWhiteSpace(codigo)) return;
             MensajePagosQr.Text = "Código QR leído.";
+            TokenQrEntry.Text = codigo;
+            await ActualizarVistaQrAsync(codigo, null);
         }
         catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
     }
@@ -127,17 +130,17 @@ public partial class MainPage
             var foto = await obtenerFoto();
             if (foto is null) return;
             MensajePagosQr.Text = "Leyendo el código QR en el servidor…";
+            var revision = ++_revisionVistaQr;
             using var flujo = await foto.OpenReadAsync();
             using var memoria = new MemoryStream();
             await flujo.CopyToAsync(memoria);
-            var lectura = await _controlador.LeerQrAsync(memoria.ToArray());
-            TokenQrEntry.Text = lectura.TokenQr;
-            var b64 = await _controlador.GenerarQrBase64Async(lectura.TokenQr);
-            var bytes = Convert.FromBase64String(b64);
-            ImagenQrComercio.Source = ImageSource.FromStream(() => new MemoryStream(bytes));
-            _qrPng = bytes;
-            _qrArchivo = ArchivoQr.Nombre(lectura.Establecimiento.Nombre, lectura.TokenQr);
-            MensajePagosQr.Text = $"QR de {lectura.Establecimiento.Nombre} (RUC {lectura.Establecimiento.Ruc}). Ingrese el importe y confirme.";
+            var bytes = memoria.ToArray();
+            var lectura = await _controlador.LeerQrAsync(bytes);
+            var codigo = lectura.TokenQr;
+            if (revision != _revisionVistaQr || !PanelPagosQr.IsVisible || string.IsNullOrWhiteSpace(codigo)) return;
+            MensajePagosQr.Text = "Código QR leído.";
+            TokenQrEntry.Text = codigo;
+            await ActualizarVistaQrAsync(codigo, lectura.Establecimiento.Nombre, bytes);
         }
         catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
     }

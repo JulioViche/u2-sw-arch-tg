@@ -10,13 +10,11 @@ import android.os.Looper;
 import android.text.InputType;
 import android.text.method.PasswordTransformationMethod;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Spinner;
-import android.widget.ArrayAdapter;
 import android.widget.TextView;
 import ec.edu.monster.controlador.ControladorCliente;
 import ec.edu.monster.modelo.Movimiento;
@@ -29,7 +27,6 @@ import java.util.concurrent.Executors;
 public final class ActividadPrincipal extends Activity {
     private static final int FONDO = Color.rgb(247, 245, 251);
     private static final int PANEL = Color.WHITE;
-    private static final int CAMPO = Color.WHITE;
     private static final int TEXTO = Color.rgb(33, 25, 51);
     private static final int MUTED = Color.rgb(101, 93, 116);
     private static final int TURQUESA = Color.rgb(92, 53, 178);
@@ -46,6 +43,7 @@ public final class ActividadPrincipal extends Activity {
     private EditText contrasena;
     TextView estado;
     private Button botonAccion;
+    private boolean enDetalleCuenta;
 
     // Estado de la cuenta actualmente seleccionada para operar
     private Cuenta cuentaActiva;
@@ -59,39 +57,39 @@ public final class ActividadPrincipal extends Activity {
 
     private void mostrarLogin() {
         cuentaActiva = null;
+        enDetalleCuenta = false;
         iniciarContenido();
+        encabezado("Banca Móvil", "Inicie sesión para continuar");
         LinearLayout tarjeta = tarjeta();
         raiz.addView(tarjeta);
 
         android.widget.ImageView hero = new android.widget.ImageView(this);
         hero.setImageResource(ec.edu.monster.R.drawable.login_hero);
-        hero.setContentDescription("EurekaBank");
         hero.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        hero.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         hero.setBackground(redondeado(Color.WHITE, 14));
         hero.setClipToOutline(true);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(132));
-        p.bottomMargin = dp(16);
-        hero.setLayoutParams(p);
-        tarjeta.addView(hero);
+        p.bottomMargin = dp(10);
+        tarjeta.addView(hero, p);
 
-        tarjeta.addView(texto("EUREKABANK  /  GRUPO 09", 12, TURQUESA, true));
-        tarjeta.addView(texto("Tu banca digital", 28, TEXTO, true));
-        tarjeta.addView(texto("Consulta cuentas, paga con QR y revisa movimientos.", 14, MUTED, false));
-
+        tarjeta.addView(texto("Usuario", 13, TEXTO, true));
         usuario = campo("Usuario", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME);
-        contrasena = campo("Contraseña", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        usuario.setHint("Ingrese su usuario");
         tarjeta.addView(usuario);
+        tarjeta.addView(texto("Contraseña", 13, TEXTO, true));
+        contrasena = campo("Contraseña", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        contrasena.setHint("Ingrese su contraseña");
         tarjeta.addView(contrasena);
 
         Button visibilidad = boton("Mostrar contraseña", false);
-        tarjeta.addView(visibilidad);
-
         visibilidad.setOnClickListener(v -> {
             boolean mostrar = contrasena.getTransformationMethod() instanceof PasswordTransformationMethod;
             contrasena.setTransformationMethod(mostrar ? null : PasswordTransformationMethod.getInstance());
             contrasena.setSelection(contrasena.length());
             visibilidad.setText(mostrar ? "Ocultar contraseña" : "Mostrar contraseña");
         });
+        tarjeta.addView(visibilidad);
 
         botonAccion = boton("Iniciar sesión", true);
         tarjeta.addView(botonAccion);
@@ -129,60 +127,18 @@ public final class ActividadPrincipal extends Activity {
      * Al hacer click sobre una cuenta, se abre el panel de operaciones de dicha cuenta.
      */
     private void mostrarDashboardCuentas() {
+        cuentaActiva = null;
+        enDetalleCuenta = false;
         iniciarContenido();
-        LinearLayout tarjeta = tarjeta();
-        raiz.addView(tarjeta);
-
-        LinearLayout encabezado = new LinearLayout(this);
-        encabezado.setOrientation(LinearLayout.HORIZONTAL);
-        encabezado.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        encabezado.addView(texto("EurekaBank", 24, TEXTO, true), new LinearLayout.LayoutParams(0, -2, 1));
-
-        Button salir = boton("Salir", false);
-        salir.setContentDescription("Cerrar sesión");
-        salir.setOnClickListener(v -> {
-            botonAccion = salir;
-            ejecutar(() -> { controlador.cerrarSesion(); return true; }, r -> mostrarLogin());
-        });
-        encabezado.addView(salir);
-        tarjeta.addView(encabezado);
-
-        tarjeta.addView(texto("Sesión de " + controlador.usuarioActual(), 14, MUTED, false));
+        encabezado("Mis Cuentas", "Hola, " + controlador.usuarioActual() + ". Seleccione una cuenta para operar:");
         estado = texto("", 14, MUTED, false);
-        tarjeta.addView(estado);
-        tarjeta.addView(texto("MASHUP", 13, TURQUESA, true));
-        mashup = new PantallasMashup(this, controlador, this::mostrarDashboardCuentas);
-        Button divisas = boton("Conversión de divisas", false), qr = boton("Pagar con código QR", false),
-                historial = boton("Historial de pagos QR", false), agencias = boton("Agencias cercanas", false);
-        divisas.setOnClickListener(v -> mashup.conversion());
-        qr.setOnClickListener(v -> mashup.pagarQr());
-        historial.setOnClickListener(v -> mashup.historial());
-        agencias.setOnClickListener(v -> mashup.agencias());
-        tarjeta.addView(divisas);
-        tarjeta.addView(qr);
-        tarjeta.addView(historial);
-        tarjeta.addView(agencias);
-        Button perfil = boton("Mi perfil", false);
-        perfil.setOnClickListener(v -> mashup.perfil());
-        tarjeta.addView(perfil);
-        if (controlador.esAdmin()) {
-            tarjeta.addView(texto("ADMINISTRACIÓN", 13, TURQUESA, true));
-            Button emitir = boton("Comercios y códigos QR", false);
-            emitir.setOnClickListener(v -> mashup.emitirQr());
-            tarjeta.addView(emitir);
-        }
-        tarjeta.addView(texto("MIS CUENTAS", 13, TURQUESA, true));
-        tarjeta.addView(texto("Selecciona una cuenta para realizar operaciones:", 14, MUTED, false));
+        raiz.addView(estado);
 
         List<Cuenta> cuentas = controlador.cuentas();
         if (cuentas.isEmpty()) {
-            tarjeta.addView(texto("No hay cuentas activas asignadas a este usuario.", 14, Color.RED, false));
-            return;
+            raiz.addView(texto("No hay cuentas activas asignadas a este usuario.", 14, MUTED, false));
+            mostrarServicios(raiz, this::mostrarDashboardCuentas);
         }
-
-        LinearLayout listaCuentas = new LinearLayout(this);
-        listaCuentas.setOrientation(LinearLayout.VERTICAL);
-        tarjeta.addView(listaCuentas);
 
         for (Cuenta c : cuentas) {
             Cuenta cuentaFija = c;
@@ -190,7 +146,6 @@ public final class ActividadPrincipal extends Activity {
             fila.setOrientation(LinearLayout.VERTICAL);
             fila.setPadding(dp(16), dp(14), dp(16), dp(14));
             fila.setBackground(redondeado(Color.WHITE, 16));
-            fila.setElevation(dp(4));
 
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.topMargin = dp(10);
@@ -213,73 +168,121 @@ public final class ActividadPrincipal extends Activity {
             fila.setFocusable(true);
             fila.setOnClickListener(v -> mostrarOperacionesCuenta(cuentaFija));
 
-            listaCuentas.addView(fila);
+            raiz.addView(fila);
         }
+        agregarSalir(raiz);
     }
 
-    /**
-     * VISTA DE OPERACIONES DE LA CUENTA SELECCIONADA:
-     * La cuenta seleccionada queda fijada como el origen/sujeto de las 4 operaciones.
-     */
     private void mostrarOperacionesCuenta(Cuenta cuenta) {
-        this.cuentaActiva = cuenta;
+        cuentaActiva = cuenta;
+        enDetalleCuenta = false;
         iniciarContenido();
-        LinearLayout tarjeta = tarjeta();
-        raiz.addView(tarjeta);
+        encabezado("Operaciones", "Gestión integral de la cuenta activa.");
+        agregarBanner();
 
-        // Barra superior con botón para cambiar cuenta
-        LinearLayout barraSuperior = new LinearLayout(this);
-        barraSuperior.setOrientation(LinearLayout.HORIZONTAL);
-        barraSuperior.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        LinearLayout operaciones = tarjeta();
+        operaciones.addView(texto("Operaciones de cuenta", 17, TEXTO, true));
+        agregarBoton(operaciones, "Consultar movimientos", true, this::mostrarMovimientos);
+        agregarBoton(operaciones, "Registrar depósito", true, this::mostrarDeposito);
+        agregarBoton(operaciones, "Registrar retiro", true, this::mostrarRetiro);
+        agregarBoton(operaciones, "Transferir", true, this::mostrarTransferencia);
+        raiz.addView(operaciones);
 
-        Button volver = boton("‹ Cambiar cuenta", false);
-        volver.setOnClickListener(v -> mostrarDashboardCuentas());
-        barraSuperior.addView(volver, new LinearLayout.LayoutParams(0, -2, 1));
+        mostrarServicios(raiz, this::volverAOperaciones);
+        agregarBoton(raiz, "‹ Cambiar cuenta", false, this::mostrarDashboardCuentas);
+        agregarSalir(raiz);
+    }
 
-        Button salir = boton("Salir", false);
+    private void mostrarServicios(LinearLayout destino, Runnable volver) {
+        LinearLayout servicios = tarjeta();
+        servicios.addView(texto("Servicios", 17, TEXTO, true));
+        mashup = new PantallasMashup(this, controlador, volver);
+        agregarBoton(servicios, "Conversión monetaria", false, mashup::conversion);
+        agregarBoton(servicios, "Pagos con código QR", false, mashup::pagarQr);
+        agregarBoton(servicios, "Agencias y rutas", false, mashup::agencias);
+        agregarBoton(servicios, "Mi perfil", false, mashup::perfil);
+        if (controlador.esAdmin()) {
+            agregarBoton(servicios, "Comercios y QR (Admin)", false, mashup::emitirQr);
+        }
+        destino.addView(servicios);
+    }
+
+    private void agregarSalir(LinearLayout destino) {
+        Button salir = boton("Cerrar sesión", false);
         salir.setOnClickListener(v -> {
             botonAccion = salir;
             ejecutar(() -> { controlador.cerrarSesion(); return true; }, r -> mostrarLogin());
         });
-        barraSuperior.addView(salir);
-        tarjeta.addView(barraSuperior);
+        destino.addView(salir);
+    }
 
-        // Banner informativo de la cuenta activa
-        LinearLayout bannerCuenta = new LinearLayout(this);
-        bannerCuenta.setOrientation(LinearLayout.VERTICAL);
-        bannerCuenta.setPadding(dp(16), dp(14), dp(16), dp(14));
-        bannerCuenta.setBackground(redondeado(Color.rgb(71, 35, 143), 14));
-        LinearLayout.LayoutParams pBanner = new LinearLayout.LayoutParams(-1, -2);
-        pBanner.topMargin = dp(12);
-        bannerCuenta.setLayoutParams(pBanner);
+    boolean tieneCuentaActiva() { return cuentaActiva != null; }
 
-        bannerCuenta.addView(texto("CUENTA ACTIVA SELECCIONADA", 11, Color.rgb(214, 199, 244), true));
-        bannerCuenta.addView(texto(cuentaActiva.numero() + " · " + cuentaActiva.nombreMoneda(), 17, Color.WHITE, true));
-        TextView saldoBanner = texto("Saldo disponible: " + cuentaActiva.simbolo() + " " + cuentaActiva.saldoFormateado(), 16, Color.WHITE, false);
-        saldoBanner.setTag("saldo-banner");
-        bannerCuenta.addView(saldoBanner);
-        tarjeta.addView(bannerCuenta);
+    private void volverAOperaciones() {
+        mostrarOperacionesCuenta(cuentaActiva);
+    }
 
-        estado = texto("", 13, MUTED, false);
+    private TextView agregarBanner() {
+        LinearLayout banner = tarjeta();
+        banner.setBackground(redondeado(TURQUESA, 18));
+        banner.addView(texto("CUENTA SELECCIONADA", 11, Color.rgb(231, 219, 255), true));
+        banner.addView(texto("Cuenta " + cuentaActiva.numero() + " · " + cuentaActiva.nombreMoneda(), 19, Color.WHITE, true));
+        TextView saldo = texto(textoSaldo(), 16, Color.WHITE, false);
+        banner.addView(saldo);
+        raiz.addView(banner);
+        return saldo;
+    }
+
+    private String textoSaldo() {
+        return "Saldo disponible: " + cuentaActiva.simbolo() + " " + cuentaActiva.saldoFormateado();
+    }
+
+    private void agregarVolver() {
+        agregarBoton(raiz, "‹ Volver a operaciones", false, this::volverAOperaciones);
+    }
+
+    private void iniciarDetalle(String titulo, String detalle) {
+        enDetalleCuenta = true;
+        iniciarContenido();
+        encabezado(titulo, detalle);
+    }
+
+    private LinearLayout formulario() {
+        LinearLayout tarjeta = tarjeta();
+        estado = texto("", 14, MUTED, false);
         tarjeta.addView(estado);
+        raiz.addView(tarjeta);
+        return tarjeta;
+    }
 
-        // 1. CONSULTA DE MOVIMIENTOS
-        tarjeta.addView(texto("MOVIMIENTOS DE LA CUENTA", 12, TURQUESA, true));
+    private void mostrarMovimientos() {
+        iniciarDetalle("Movimientos", "Historial de transacciones de sus cuentas.");
+        agregarVolver();
+        agregarBanner();
+        LinearLayout tarjeta = formulario();
+        CheckBox todasLasCuentas = new CheckBox(this);
+        todasLasCuentas.setText("Todas mis cuentas");
+        todasLasCuentas.setChecked(true);
+        tarjeta.addView(todasLasCuentas);
         Button btnActualizar = boton("Actualizar movimientos", false);
         LinearLayout vistaMovimientos = new LinearLayout(this);
         vistaMovimientos.setOrientation(LinearLayout.VERTICAL);
-        vistaMovimientos.setTag("vista-movimientos");
         tarjeta.addView(btnActualizar);
         tarjeta.addView(vistaMovimientos);
 
-        btnActualizar.setOnClickListener(v -> {
+        Runnable actualizar = () -> {
             botonAccion = btnActualizar;
-            cargarMovimientos(vistaMovimientos);
-        });
+            cargarMovimientos(vistaMovimientos, todasLasCuentas);
+        };
+        btnActualizar.setOnClickListener(v -> actualizar.run());
+        todasLasCuentas.setOnCheckedChangeListener((boton, marcado) -> actualizar.run());
+        actualizar.run();
+    }
 
-        // 2. REGISTRAR DEPÓSITO
-        tarjeta.addView(texto("REGISTRAR DEPÓSITO", 12, TURQUESA, true));
-        tarjeta.addView(texto("Acreditar a cuenta " + cuentaActiva.numero(), 13, MUTED, false));
+    private void mostrarDeposito() {
+        iniciarDetalle("Registrar depósito", "Acredite fondos a la cuenta seleccionada.");
+        TextView saldoBanner = agregarBanner();
+        LinearLayout tarjeta = formulario();
         EditText importeDeposito = campo("Importe a depositar", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         tarjeta.addView(importeDeposito);
         Button btnDepositar = boton("Registrar depósito", true);
@@ -292,20 +295,24 @@ public final class ActividadPrincipal extends Activity {
             catch (NumberFormatException e) { estado.setText("Ingrese un importe decimal válido."); return; }
             if (valor.signum() <= 0 || valor.scale() > 2) { estado.setText("Use un importe positivo de hasta dos decimales."); return; }
 
-            ejecutar(() -> controlador.registrarDeposito(cuentaActiva.numero(), valor), res -> {
+            String numeroCuenta = cuentaActiva.numero();
+            ejecutar(() -> controlador.registrarDeposito(numeroCuenta, valor), res -> {
                 if (Boolean.TRUE.equals(res)) {
                     estado.setText("Depósito registrado con éxito.");
                     importeDeposito.setText("");
-                    recargarYActualizarUI(saldoBanner, vistaMovimientos);
+                    recargarSaldo(saldoBanner);
                 } else {
                     estado.setText("No se pudo registrar el depósito.");
                 }
             });
         });
+        agregarVolver();
+    }
 
-        // 3. REGISTRAR RETIRO
-        tarjeta.addView(texto("REGISTRAR RETIRO", 12, TURQUESA, true));
-        tarjeta.addView(texto("Débito desde cuenta " + cuentaActiva.numero(), 13, MUTED, false));
+    private void mostrarRetiro() {
+        iniciarDetalle("Registrar retiro", "Debite fondos de la cuenta seleccionada.");
+        TextView saldoBanner = agregarBanner();
+        LinearLayout tarjeta = formulario();
         EditText importeRetiro = campo("Importe a retirar", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         tarjeta.addView(importeRetiro);
         Button btnRetirar = boton("Registrar retiro", true);
@@ -318,21 +325,24 @@ public final class ActividadPrincipal extends Activity {
             catch (NumberFormatException e) { estado.setText("Ingrese un importe decimal válido."); return; }
             if (valor.signum() <= 0 || valor.scale() > 2) { estado.setText("Use un importe positivo de hasta dos decimales."); return; }
 
-            ejecutar(() -> controlador.registrarRetiro(cuentaActiva.numero(), valor), res -> {
+            String numeroCuenta = cuentaActiva.numero();
+            ejecutar(() -> controlador.registrarRetiro(numeroCuenta, valor), res -> {
                 if (Boolean.TRUE.equals(res)) {
                     estado.setText("Retiro registrado con éxito.");
                     importeRetiro.setText("");
-                    recargarYActualizarUI(saldoBanner, vistaMovimientos);
+                    recargarSaldo(saldoBanner);
                 } else {
                     estado.setText("No se pudo registrar el retiro. Verifique saldo suficiente.");
                 }
             });
         });
+        agregarVolver();
+    }
 
-        // 4. TRANSFERENCIA ENTRE CUENTAS
-        tarjeta.addView(texto("TRANSFERENCIA ENTRE CUENTAS", 12, TURQUESA, true));
-        tarjeta.addView(texto("Origen: " + cuentaActiva.numero() + " (" + cuentaActiva.nombreMoneda() + ")", 13, MUTED, true));
-
+    private void mostrarTransferencia() {
+        iniciarDetalle("Transferir", "Transferencia entre cuentas de la misma divisa.");
+        TextView saldoBanner = agregarBanner();
+        LinearLayout tarjeta = formulario();
         // El destino se escribe a mano (puede ser de otro cliente); las cuentas propias de la misma moneda solo se sugieren.
         List<Cuenta> destinos = controlador.cuentas().stream()
                 .filter(c -> !c.numero().equals(cuentaActiva.numero()) && c.moneda().equals(cuentaActiva.moneda()))
@@ -364,91 +374,116 @@ public final class ActividadPrincipal extends Activity {
             catch (NumberFormatException e) { estado.setText("Ingrese un importe decimal válido."); return; }
             if (valor.signum() <= 0 || valor.scale() > 2) { estado.setText("Use un importe positivo de hasta dos decimales."); return; }
 
-            ejecutar(() -> controlador.transferir(cuentaActiva.numero(), destino, valor), res -> {
+            String numeroCuenta = cuentaActiva.numero();
+            ejecutar(() -> controlador.transferir(numeroCuenta, destino, valor), res -> {
                 if (Boolean.TRUE.equals(res)) {
                     estado.setText("Transferencia registrada: débito y crédito confirmados.");
                     importeTransferencia.setText("");
-                    recargarYActualizarUI(saldoBanner, vistaMovimientos);
+                    recargarSaldo(saldoBanner);
                 } else {
                     estado.setText("Transferencia rechazada. Verifique que la cuenta de destino exista, esté activa, sea de la misma moneda y que tenga saldo suficiente.");
                 }
             });
         });
-
-        // Cargar movimientos iniciales automáticamente
-        cargarMovimientos(vistaMovimientos);
-
+        agregarVolver();
     }
 
-    private void cargarMovimientos(LinearLayout contenedorMovimientos) {
-        if (cuentaActiva == null) return;
-        ejecutar(() -> controlador.traerMovimientos(cuentaActiva.numero()), resultado -> {
-            @SuppressWarnings("unchecked") List<Movimiento> lista = (List<Movimiento>) resultado;
-            contenedorMovimientos.removeAllViews();
-            if (lista == null || lista.isEmpty()) {
-                contenedorMovimientos.addView(texto("No hay movimientos registrados para esta cuenta.", 13, MUTED, false));
-                return;
+    private void cargarMovimientos(LinearLayout contenedorMovimientos, CheckBox filtro) {
+        boolean todas = filtro.isChecked();
+        List<Cuenta> cuentas = todas ? List.copyOf(controlador.cuentas()) : List.of(cuentaActiva);
+        filtro.setEnabled(false);
+        contenedorMovimientos.removeAllViews();
+        ejecutar(() -> {
+            try {
+                var historial = new java.util.LinkedHashMap<Cuenta, List<Movimiento>>();
+                for (Cuenta cuenta : cuentas) {
+                    List<Movimiento> lista = controlador.traerMovimientos(cuenta.numero());
+                    if (!lista.isEmpty()) historial.put(cuenta, lista);
+                }
+                return historial;
+            } finally {
+                principal.post(() -> filtro.setEnabled(true));
             }
-            for (Movimiento m : lista) {
-                boolean esIngreso = m.accion() != null && (m.accion().toUpperCase().contains("INGRESO") || m.accion().toUpperCase().contains("CREDITO") || m.accion().toUpperCase().contains("DEP"));
-                int colorMonto = esIngreso ? Color.rgb(15, 118, 110) : Color.rgb(220, 38, 38);
-                String signo = esIngreso ? "+ " : "- ";
-
-                LinearLayout card = new LinearLayout(this);
-                card.setOrientation(LinearLayout.VERTICAL);
-                card.setPadding(dp(14), dp(10), dp(14), dp(10));
-                card.setBackground(redondeado(Color.WHITE, 12));
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-                lp.topMargin = dp(8);
-                card.setLayoutParams(lp);
-
-                LinearLayout fila1 = new LinearLayout(this);
-                fila1.setOrientation(LinearLayout.HORIZONTAL);
-                fila1.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                fila1.addView(texto(m.tipo() != null ? m.tipo().toUpperCase() : "MOVIMIENTO", 14, TEXTO, true), new LinearLayout.LayoutParams(0, -2, 1));
-                fila1.addView(texto(signo + cuentaActiva.simbolo() + " " + String.format(java.util.Locale.US, "%,.2f", m.importe()), 15, colorMonto, true));
-                card.addView(fila1);
-
-                LinearLayout fila2 = new LinearLayout(this);
-                fila2.setOrientation(LinearLayout.HORIZONTAL);
-                fila2.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                LinearLayout.LayoutParams lpFila2 = new LinearLayout.LayoutParams(-1, -2);
-                lpFila2.topMargin = dp(4);
-                fila2.setLayoutParams(lpFila2);
-                fila2.addView(texto(m.fecha() + "  ·  Mov. #" + m.numero()
-                        + (m.cuentaReferencia().isEmpty() ? "" : "  ·  " + (esIngreso ? "Desde " : "Hacia ") + m.cuentaReferencia()),
-                        12, MUTED, false), new LinearLayout.LayoutParams(0, -2, 1));
-
-                TextView badge = texto(m.accion() != null ? m.accion().toUpperCase() : "", 11, esIngreso ? Color.rgb(15, 118, 110) : Color.rgb(185, 28, 28), true);
-                badge.setBackground(redondeado(esIngreso ? Color.rgb(240, 253, 250) : Color.rgb(254, 242, 242), 6));
-                badge.setPadding(dp(6), dp(2), dp(6), dp(2));
-                fila2.addView(badge);
-                card.addView(fila2);
-
-                contenedorMovimientos.addView(card);
-            }
+        }, resultado -> {
+            @SuppressWarnings("unchecked") var historial = (java.util.Map<Cuenta, List<Movimiento>>) resultado;
+            int total = historial.values().stream().mapToInt(List::size).sum();
+            estado.setText(total == 0 ? "No hay movimientos registrados." : "Movimientos encontrados: " + total);
+            historial.forEach((cuenta, lista) -> {
+                if (todas) contenedorMovimientos.addView(texto("Cuenta " + cuenta.numero() + " · " + cuenta.nombreMoneda(), 14, TURQUESA, true));
+                mostrarFilasMovimientos(contenedorMovimientos, cuenta, lista);
+            });
         });
     }
 
-    private void recargarYActualizarUI(TextView saldoBanner, LinearLayout vistaMovimientos) {
-        ejecutar(() -> {
-            controlador.refrescarCuentas();
-            return true;
-        }, r -> {
-            var reloaded = controlador.cuentas().stream()
-                    .filter(c -> c.numero().equals(cuentaActiva.numero()))
-                    .findFirst()
-                    .orElse(null);
-            if (reloaded != null) {
-                cuentaActiva = reloaded;
-                saldoBanner.setText("Saldo disponible: " + cuentaActiva.simbolo() + " " + cuentaActiva.saldoFormateado());
+    private void mostrarFilasMovimientos(LinearLayout contenedorMovimientos, Cuenta cuenta, List<Movimiento> lista) {
+        for (Movimiento m : lista) {
+            boolean esIngreso = m.accion() != null && (m.accion().toUpperCase().contains("INGRESO") || m.accion().toUpperCase().contains("CREDITO") || m.accion().toUpperCase().contains("DEP"));
+            int colorMonto = esIngreso ? Color.rgb(15, 118, 110) : Color.rgb(220, 38, 38);
+            String signo = esIngreso ? "+ " : "- ";
+
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(14), dp(10), dp(14), dp(10));
+            card.setBackground(redondeado(Color.WHITE, 12));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = dp(8);
+            card.setLayoutParams(lp);
+
+            LinearLayout fila1 = new LinearLayout(this);
+            fila1.setOrientation(LinearLayout.HORIZONTAL);
+            fila1.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            fila1.addView(texto(m.tipo() != null ? m.tipo().toUpperCase() : "MOVIMIENTO", 14, TEXTO, true), new LinearLayout.LayoutParams(0, -2, 1));
+            fila1.addView(texto(signo + cuenta.simbolo() + " " + String.format(java.util.Locale.US, "%,.2f", m.importe()), 15, colorMonto, true));
+            card.addView(fila1);
+
+            LinearLayout fila2 = new LinearLayout(this);
+            fila2.setOrientation(LinearLayout.HORIZONTAL);
+            fila2.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams lpFila2 = new LinearLayout.LayoutParams(-1, -2);
+            lpFila2.topMargin = dp(4);
+            fila2.setLayoutParams(lpFila2);
+            fila2.addView(texto(m.fecha() + "  ·  Mov. #" + m.numero()
+                    + (m.cuentaReferencia().isEmpty() ? "" : "  ·  " + (esIngreso ? "Desde " : "Hacia ") + m.cuentaReferencia()),
+                    12, MUTED, false), new LinearLayout.LayoutParams(0, -2, 1));
+
+            TextView badge = texto(m.accion() != null ? m.accion().toUpperCase() : "", 11, esIngreso ? Color.rgb(15, 118, 110) : Color.rgb(185, 28, 28), true);
+            badge.setBackground(redondeado(esIngreso ? Color.rgb(240, 253, 250) : Color.rgb(254, 242, 242), 6));
+            badge.setPadding(dp(6), dp(2), dp(6), dp(2));
+            fila2.addView(badge);
+            card.addView(fila2);
+
+            contenedorMovimientos.addView(card);
+        }
+    }
+
+    private void recargarSaldo(TextView saldoBanner) {
+        String numero = cuentaActiva.numero();
+        tareas.execute(() -> {
+            try {
+                controlador.refrescarCuentas();
+                Cuenta actualizada = controlador.cuentas().stream()
+                        .filter(c -> c.numero().equals(numero))
+                        .findFirst().orElse(null);
+                principal.post(() -> {
+                    if (actualizada != null && cuentaActiva != null && cuentaActiva.numero().equals(numero)) {
+                        cuentaActiva = actualizada;
+                        saldoBanner.setText(textoSaldo());
+                    }
+                });
+            } catch (Exception error) {
+                principal.post(() -> {
+                    if (saldoBanner.isAttachedToWindow()) {
+                        estado.append("\nNo se pudo actualizar el saldo.");
+                    }
+                });
             }
-            cargarMovimientos(vistaMovimientos);
         });
     }
 
     void ejecutar(Tarea tarea, java.util.function.Consumer<Object> alCompletar) {
-        if (botonAccion != null) botonAccion.setEnabled(false);
+        Button botonEnCurso = botonAccion;
+        LinearLayout pantallaEnCurso = raiz;
+        if (botonEnCurso != null) botonEnCurso.setEnabled(false);
         estado.setText("Conectando con EurekaBank…");
         tareas.execute(() -> {
             Object valor = null;
@@ -458,7 +493,8 @@ public final class ActividadPrincipal extends Activity {
             Object resultado = valor;
             Exception fallo = error;
             principal.post(() -> {
-                if (botonAccion != null) botonAccion.setEnabled(true);
+                if (botonEnCurso != null) botonEnCurso.setEnabled(true);
+                if (raiz != pantallaEnCurso || isDestroyed()) return;
                 if (fallo != null) {
                     String detalle = fallo.getMessage();
                     estado.setText(detalle != null && !detalle.isBlank()
@@ -473,14 +509,14 @@ public final class ActividadPrincipal extends Activity {
     }
 
     void iniciarContenido() {
+        botonAccion = null;
         raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
-        raiz.setPadding(dp(18), dp(24), dp(18), dp(20));
-        raiz.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.rgb(247, 245, 251), Color.rgb(240, 233, 255), Color.rgb(247, 245, 251)}));
+        raiz.setPadding(dp(20), dp(26), dp(20), dp(26));
+        raiz.setBackgroundColor(FONDO);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setContentDescription("Pantalla de EurekaBank");
+        scroll.setBackgroundColor(FONDO);
         scroll.addView(raiz, new ScrollView.LayoutParams(-1, -2));
         setContentView(scroll);
     }
@@ -488,9 +524,11 @@ public final class ActividadPrincipal extends Activity {
     LinearLayout tarjeta() {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(20), dp(22), dp(20), dp(22));
-        panel.setBackground(redondeado(PANEL, 20));
-        panel.setElevation(dp(8));
+        panel.setPadding(dp(18), dp(18), dp(18), dp(18));
+        panel.setBackground(redondeado(PANEL, 18));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.bottomMargin = dp(14);
+        panel.setLayoutParams(p);
         return panel;
     }
 
@@ -502,11 +540,11 @@ public final class ActividadPrincipal extends Activity {
         edit.setInputType(tipo);
         edit.setTextColor(TEXTO);
         edit.setHintTextColor(MUTED);
-        edit.setTextSize(15);
-        edit.setPadding(dp(14), dp(10), dp(14), dp(10));
-        edit.setBackground(redondeado(CAMPO, 12));
+        edit.setTextSize(14);
+        edit.setMinHeight(dp(46));
+        edit.setTypeface(Typeface.DEFAULT);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.topMargin = dp(10);
+        p.bottomMargin = dp(10);
         edit.setLayoutParams(p);
         return edit;
     }
@@ -515,16 +553,51 @@ public final class ActividadPrincipal extends Activity {
         Button boton = new Button(this);
         boton.setText(titulo);
         boton.setAllCaps(false);
-        boton.setTextSize(15);
+        boton.setStateListAnimator(null);
+        boton.setTextSize(primario ? 15 : 14);
         boton.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         boton.setTextColor(primario ? Color.WHITE : TURQUESA);
-        boton.setMinHeight(dp(48));
-        boton.setBackground(redondeado(primario ? TURQUESA : PANEL, 12));
-        boton.setContentDescription(titulo);
+        boton.setMinHeight(dp(primario ? 48 : 44));
+        boton.setBackground(redondeado(primario ? TURQUESA : Color.rgb(240, 233, 255), 12));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.topMargin = dp(10);
         boton.setLayoutParams(p);
         return boton;
+    }
+
+    private void agregarBoton(LinearLayout destino, String titulo, boolean primario, Runnable accion) {
+        Button vista = boton(titulo, primario);
+        vista.setOnClickListener(v -> accion.run());
+        destino.addView(vista);
+    }
+
+    void encabezado(String titulo, String detalle) {
+        LinearLayout cabecera = new LinearLayout(this);
+        cabecera.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView logo = texto("EB", 16, Color.WHITE, true);
+        logo.setGravity(android.view.Gravity.CENTER);
+        logo.setBackground(redondeado(TURQUESA, 12));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(44), dp(44));
+        p.rightMargin = dp(12);
+        cabecera.addView(logo, p);
+
+        LinearLayout marca = new LinearLayout(this);
+        marca.setOrientation(LinearLayout.VERTICAL);
+        TextView banco = texto("EUREKABANK", 12, TURQUESA, true);
+        banco.setLetterSpacing(.14f);
+        marca.addView(banco);
+        marca.addView(texto("Banca digital", 12, MUTED, false));
+        cabecera.addView(marca);
+        raiz.addView(cabecera, margenInferior(16));
+
+        raiz.addView(texto(titulo, 26, TEXTO, true));
+        raiz.addView(texto(detalle, 14, MUTED, false), margenInferior(16));
+    }
+
+    private LinearLayout.LayoutParams margenInferior(int dp) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.bottomMargin = this.dp(dp);
+        return p;
     }
 
     TextView texto(String valor, int tamano, int color, boolean negrita) {
@@ -559,8 +632,9 @@ public final class ActividadPrincipal extends Activity {
 
     @Override public void onBackPressed() {
         if (mashup != null && mashup.enPantalla()) {
-            mashup.salir();
-            mostrarDashboardCuentas();
+            mashup.regresar();
+        } else if (enDetalleCuenta && cuentaActiva != null) {
+            volverAOperaciones();
         } else if (cuentaActiva != null) {
             mostrarDashboardCuentas();
         } else {

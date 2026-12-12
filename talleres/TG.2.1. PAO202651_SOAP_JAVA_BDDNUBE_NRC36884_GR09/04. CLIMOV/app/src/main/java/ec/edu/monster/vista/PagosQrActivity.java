@@ -47,6 +47,7 @@ public final class PagosQrActivity extends VistaBaseActivity {
     private TextView txtHistorial;
     private Button btnGaleria;
     private byte[] qrPng;
+    private int revisionQr;
     private String qrNombre, qrToken;
 
     @Override
@@ -57,6 +58,7 @@ public final class PagosQrActivity extends VistaBaseActivity {
 
         encabezado("Pagos con QR", "Pague a comercios afiliados desde su cuenta.");
         bannerCuenta(cuentaActiva);
+        abrirTarjeta();
 
         imgQr = new ImageView(this);
         imgQr.setAdjustViewBounds(true);
@@ -67,30 +69,25 @@ public final class PagosQrActivity extends VistaBaseActivity {
 
         txtTokenQr = campo("Token QR del comercio", InputType.TYPE_CLASS_TEXT);
         botonSecundario("Escanear QR en vivo", this::escanearEnVivo);
-        btnGaleria = botonSecundario("Subir imagen", () -> startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT)
+        btnGaleria = botonSecundario("Elegir imagen", () -> startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT)
                 .setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), SELECCIONAR_IMAGEN));
         txtImporte = campo("Importe a pagar", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         txtImporte.setText("25.00");
         btnPagar = accion("Confirmar pago QR", this::pagar);
         txtHistorial = salida();
-        botonSecundario("Volver al menú", this::finish);
+        cerrarTarjeta();
+        botonSecundario("‹ Volver a operaciones", this::finish);
 
         cargarDatos();
     }
 
     private void cargarDatos() {
         controlador.cargarDatosQr(token, comercios -> {
-            if (!comercios.isEmpty() && comercios.get(0).tokenQr() != null) {
-                String tok = comercios.get(0).tokenQr();
-                if (txtTokenQr.getText().toString().isBlank()) txtTokenQr.setText(tok);
-                controlador.generarQrBase64(token, tok, b64 -> {
-                    byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
-                    qrPng = bytes;
-                    qrNombre = comercios.get(0).nombre();
-                    qrToken = tok;
-                    Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                    imgQr.setImageBitmap(bmp);
-                });
+            if (revisionQr == 0 && txtTokenQr.getText().toString().isBlank()
+                    && !comercios.isEmpty() && comercios.get(0).tokenQr() != null && !comercios.get(0).tokenQr().isBlank()) {
+                var comercio = comercios.get(0);
+                txtTokenQr.setText(comercio.tokenQr());
+                actualizarVistaQr(comercio.tokenQr(), comercio.nombre(), null);
             }
         }, pagos -> {
             StringBuilder sb = new StringBuilder("Historial de pagos QR:\n");
@@ -149,6 +146,7 @@ public final class PagosQrActivity extends VistaBaseActivity {
         if (solicitud == ESCANEAR_VIVO) {
             String leido = ScanIntentResult.parseActivityResult(resultado, datos).getContents();
             if (leido == null) return;
+            actualizarVistaQr(PagoQr.tokenDeQr(leido), null, null);
             usarCodigo(leido);
             return;
         }
@@ -156,12 +154,30 @@ public final class PagosQrActivity extends VistaBaseActivity {
         if (imagen == null) return;
         String etiqueta = btnGaleria.getText().toString();
         esperar(btnGaleria);
-        controlador.leerQr(token, () -> imagenBase64(imagen), tokenQr -> {
+        int revision = ++revisionQr;
+        controlador.leerQr(token, () -> leerImagen(imagen), (codigo, foto) -> {
             listo(btnGaleria, etiqueta);
-            usarCodigo(tokenQr);
+            if (revision != revisionQr || isFinishing() || isDestroyed()) return;
+            actualizarVistaQr(PagoQr.tokenDeQr(codigo), null, foto);
+            usarCodigo(codigo);
         }, err -> {
             listo(btnGaleria, etiqueta);
             mensaje(err);
+        });
+    }
+
+    private void actualizarVistaQr(String codigo, String nombre, byte[] foto) {
+        if (codigo.isBlank()) return;
+        int revision = ++revisionQr;
+        qrPng = null;
+        imgQr.setImageBitmap(foto == null ? null : BitmapFactory.decodeByteArray(foto, 0, foto.length));
+        controlador.generarQrBase64(token, codigo, b64 -> {
+            if (revision != revisionQr || isFinishing() || isDestroyed()) return;
+            byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+            qrPng = bytes;
+            qrNombre = nombre;
+            qrToken = codigo;
+            if (foto == null) imgQr.setImageBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.length));
         });
     }
 
@@ -234,7 +250,7 @@ public final class PagosQrActivity extends VistaBaseActivity {
     }
 
     /** Reduce la imagen (hasta ~1600 px) y la codifica en Base64 (JPEG) para el servidor. */
-    private String imagenBase64(Uri imagen) throws IOException {
+    private byte[] leerImagen(Uri imagen) throws IOException {
         BitmapFactory.Options limites = new BitmapFactory.Options();
         limites.inJustDecodeBounds = true;
         try (InputStream entrada = getContentResolver().openInputStream(imagen)) {
@@ -251,7 +267,7 @@ public final class PagosQrActivity extends VistaBaseActivity {
         try {
             ByteArrayOutputStream salida = new ByteArrayOutputStream();
             bmp.compress(Bitmap.CompressFormat.JPEG, 90, salida);
-            return Base64.encodeToString(salida.toByteArray(), Base64.NO_WRAP);
+            return salida.toByteArray();
         } finally {
             bmp.recycle();
         }

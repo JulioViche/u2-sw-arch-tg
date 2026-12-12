@@ -9,6 +9,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <MauiIcon Include="Resources/AppIcon/appicon.svg" ForegroundFile="Resources/AppIcon/appiconfg.svg" Color="#B45309" />
+    <MauiImage Include="Resources/Images/login_hero.png" Resize="false" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.110" />
     <PackageReference Include="ZXing.Net.Maui.Controls" Version="0.10.4" />
     <ProjectReference Include="../04. COMPARTIDO/EurekaBank.Cliente.csproj" />

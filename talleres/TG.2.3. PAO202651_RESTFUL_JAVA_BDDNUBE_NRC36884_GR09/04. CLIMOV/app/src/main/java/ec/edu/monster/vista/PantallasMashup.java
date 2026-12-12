@@ -52,6 +52,8 @@ final class PantallasMashup {
     private TextView comercioLeido;
     private EditText importeQr;
     private byte[] qrPng;
+    private ImageView imagenQr;
+    private int revisionQr;
     private String qrNombre, qrToken;
 
     PantallasMashup(ActividadPrincipal actividad, ControladorCliente controlador, Runnable volver) {
@@ -61,16 +63,19 @@ final class PantallasMashup {
     }
 
     boolean enPantalla() { return enPantalla; }
-    void salir() { enPantalla = false; }
+    void regresar() {
+        enPantalla = false;
+        volver.run();
+    }
 
     void conversion() {
-        LinearLayout t = pantalla("Conversión de divisas", "Tasa de referencia de Frankfurter; no mueve dinero.");
+        LinearLayout t = pantalla("Conversión Monetaria", "Tasa de referencia de Frankfurter; no mueve dinero.");
         Spinner origen = monedas(t, 0), destino = monedas(t, 1);
         EditText importe = a.campo("Importe", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         importe.setText("100.00");
         t.addView(importe);
         TextView resultado = a.texto("", 20, TEXTO, true);
-        Button consultar = a.boton("Consultar conversión", true);
+        Button consultar = a.boton("Convertir divisa", true);
         consultar.setOnClickListener(v -> {
             BigDecimal monto = importe(importe);
             if (monto == null) return;
@@ -86,8 +91,9 @@ final class PantallasMashup {
     }
 
     void pagarQr() {
-        LinearLayout t = pantalla("Pagar con código QR", "Escanee con la cámara, elija una imagen, un comercio afiliado o pegue el código.");
-        ImageView imagenQr = new ImageView(a);
+        LinearLayout t = pantalla("Pagos con QR", "Escanee con la cámara, elija una imagen, un comercio afiliado o pegue el código.");
+        imagenQr = new ImageView(a);
+        revisionQr++;
         imagenQr.setAdjustViewBounds(true);
         LinearLayout.LayoutParams lpQr = new LinearLayout.LayoutParams(a.dp(180), a.dp(180));
         lpQr.gravity = android.view.Gravity.CENTER_HORIZONTAL;
@@ -95,10 +101,10 @@ final class PantallasMashup {
         qrPng = null;
         Button descargar = a.boton("Descargar QR", false);
         descargar.setOnClickListener(v -> descargarQr());
-        EditText contenidoQr = a.campo("Token del código QR", InputType.TYPE_CLASS_TEXT);
+        EditText contenidoQr = a.campo("Token QR del comercio", InputType.TYPE_CLASS_TEXT);
         this.contenidoQr = contenidoQr;
         TextView comercio = a.texto("", 16, TEXTO, true);
-        Button galeria = a.boton("Galería", false);
+        Button galeria = a.boton("Elegir imagen", false);
         Button vivo = a.boton("Escanear QR en vivo", false);
         vivo.setOnClickListener(v -> escanearEnVivo());
         t.addView(vivo);
@@ -122,14 +128,7 @@ final class PantallasMashup {
                     contenidoQr.setText(e.tokenQr());
                     importeQr.setEnabled(true);
                     comercio.setText(e.nombre() + "\nRUC " + e.ruc() + " - " + e.direccion());
-                    a.ejecutar(() -> controlador.generarQrBase64(e.tokenQr()), b64 -> {
-                        byte[] bytes = Base64.decode((String) b64, Base64.DEFAULT);
-                        qrPng = bytes;
-                        qrNombre = e.nombre();
-                        qrToken = e.tokenQr();
-                        Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                        imagenQr.setImageBitmap(bmp);
-                    });
+                    actualizarVistaQr(e.tokenQr(), e.nombre(), null);
                 });
                 comercios.addView(b);
             }
@@ -139,8 +138,11 @@ final class PantallasMashup {
         EditText importe = a.campo("Importe a pagar", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         t.addView(importe);
         this.importeQr = importe;
-        Button pagar = a.boton("Confirmar pago", true);
+        Button pagar = a.boton("Confirmar pago QR", true);
         t.addView(pagar);
+        Button verHistorial = a.boton("Ver historial de pagos", false);
+        verHistorial.setOnClickListener(v -> historial());
+        t.addView(verHistorial);
         pagar.setOnClickListener(v -> {
             Cuenta origen = (Cuenta) cuenta.getSelectedItem();
             String contenido = contenidoQr.getText().toString().trim();
@@ -229,16 +231,44 @@ final class PantallasMashup {
         if (solicitud == ESCANEAR_VIVO) {
             String leido = ScanIntentResult.parseActivityResult(resultado, datos).getContents();
             if (leido == null || contenidoQr == null) return;
-            usarCodigo(PagoQr.tokenDeQr(leido), "");
+            String codigo = PagoQr.tokenDeQr(leido);
+            actualizarVistaQr(codigo, null, null);
+            usarCodigo(codigo, "");
             return;
         }
         android.net.Uri imagen = solicitud == SELECCIONAR_IMAGEN && datos != null ? datos.getData() : null;
         if (imagen == null || contenidoQr == null) return;
         a.estado.setText("Enviando la imagen al banco para leer el QR…");
-        a.ejecutar(() -> controlador.leerQr(imagenBase64(imagen)), r -> {
-            org.json.JSONObject leido = (org.json.JSONObject) r, e = leido.optJSONObject("establecimiento");
-            usarCodigo(PagoQr.tokenDeQr(leido.optString("tokenQr")),
-                    e == null ? "" : e.optString("nombre") + "\nRUC " + e.optString("ruc") + " - " + e.optString("direccion"));
+        int revision = ++revisionQr;
+        a.ejecutar(() -> {
+            byte[] foto = leerImagen(imagen);
+            var leido = controlador.leerQr(Base64.encodeToString(foto, Base64.NO_WRAP));
+            return new LecturaImagen(leido, foto);
+        }, r -> {
+            if (revision != revisionQr) return;
+            LecturaImagen lectura = (LecturaImagen) r;
+            var establecimiento = lectura.datos().optJSONObject("establecimiento");
+            String codigo = PagoQr.tokenDeQr(lectura.datos().optString("tokenQr"));
+            actualizarVistaQr(codigo, establecimiento == null ? null : establecimiento.optString("nombre"), lectura.foto());
+            usarCodigo(codigo, establecimiento == null ? "" : establecimiento.optString("nombre") + "\nRUC "
+                    + establecimiento.optString("ruc") + " - " + establecimiento.optString("direccion"));
+        });
+    }
+
+    private record LecturaImagen(org.json.JSONObject datos, byte[] foto) {}
+
+    private void actualizarVistaQr(String codigo, String nombre, byte[] foto) {
+        if (codigo.isBlank()) return;
+        int revision = ++revisionQr;
+        qrPng = null;
+        imagenQr.setImageBitmap(foto == null ? null : BitmapFactory.decodeByteArray(foto, 0, foto.length));
+        a.ejecutar(() -> controlador.generarQrBase64(codigo), b64 -> {
+            if (revision != revisionQr) return;
+            byte[] bytes = Base64.decode((String) b64, Base64.DEFAULT);
+            qrPng = bytes;
+            qrNombre = nombre;
+            qrToken = codigo;
+            if (foto == null) imagenQr.setImageBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.length));
         });
     }
 
@@ -252,6 +282,7 @@ final class PantallasMashup {
             return;
         }
         a.ejecutar(() -> controlador.resolverSolicitudPago(codigo), r -> {
+            if (!codigo.equals(contenidoQr.getText().toString())) return;
             org.json.JSONObject s = (org.json.JSONObject) r;
             String importe = new BigDecimal(s.optString("importe", "0")).setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString();
             importeQr.setText(importe);
@@ -264,8 +295,8 @@ final class PantallasMashup {
         });
     }
 
-    /** Reduce la foto y la codifica en Base64 (JPEG) para que el servidor decodifique el QR (POST /qr/leer). */
-    private String imagenBase64(android.net.Uri imagen) throws java.io.IOException {
+    /** Reduce la foto para el lector del servidor y la vista previa del móvil. */
+    private byte[] leerImagen(android.net.Uri imagen) throws java.io.IOException {
         BitmapFactory.Options limites = new BitmapFactory.Options();
         limites.inJustDecodeBounds = true;
         try (java.io.InputStream entrada = a.getContentResolver().openInputStream(imagen)) {
@@ -284,7 +315,7 @@ final class PantallasMashup {
         try {
             java.io.ByteArrayOutputStream salida = new java.io.ByteArrayOutputStream();
             bmp.compress(Bitmap.CompressFormat.JPEG, 90, salida);
-            return Base64.encodeToString(salida.toByteArray(), Base64.NO_WRAP);
+            return salida.toByteArray();
         } finally {
             bmp.recycle();
         }
@@ -466,7 +497,7 @@ final class PantallasMashup {
     }
 
     void agencias() {
-        LinearLayout t = pantalla("Agencias cercanas", "Mapa con agencias, su ubicación (GPS o manual) y rutas alternativas por OSRM.");
+        LinearLayout t = pantalla("Agencias y Rutas", "Mapa con agencias, su ubicación (GPS o manual) y rutas alternativas por OSRM.");
         WebView web = new WebView(a);
         web.setLayoutParams(new LinearLayout.LayoutParams(-1, a.dp(640)));
         web.addJavascriptInterface(new Object() {
@@ -549,14 +580,12 @@ final class PantallasMashup {
     private LinearLayout pantalla(String titulo, String ayuda) {
         enPantalla = true;
         a.iniciarContenido();
+        a.encabezado(titulo, ayuda);
+        Button atras = a.boton(a.tieneCuentaActiva() ? "‹ Volver a operaciones" : "‹ Mis cuentas", false);
+        atras.setOnClickListener(v -> regresar());
+        a.raiz.addView(atras);
         LinearLayout t = a.tarjeta();
         a.raiz.addView(t);
-        Button atras = a.boton("< Mis cuentas", false);
-        atras.setOnClickListener(v -> { enPantalla = false; volver.run(); });
-        t.addView(atras);
-        t.addView(a.texto("SERVICIOS MASHUP", 12, TURQUESA, true));
-        t.addView(a.texto(titulo, 24, TEXTO, true));
-        t.addView(a.texto(ayuda, 14, MUTED, false));
         a.estado = a.texto("", 14, MUTED, false);
         t.addView(a.estado);
         return t;
