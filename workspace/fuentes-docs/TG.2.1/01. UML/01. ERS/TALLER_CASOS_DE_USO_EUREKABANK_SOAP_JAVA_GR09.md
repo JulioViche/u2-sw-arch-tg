@@ -1,7 +1,9 @@
 ---
 title: "Especificación de casos de uso"
 subtitle: "EurekaBank SOAP Java con base de datos — Grupo 09"
-author: "Grupo 09"
+author:
+  - "Grupo 09"
+  - "Julio Enrique Viche Castillo y Gabriel Omar Murillo Medina"
 date: "28 de octubre de 2026"
 lang: es
 ---
