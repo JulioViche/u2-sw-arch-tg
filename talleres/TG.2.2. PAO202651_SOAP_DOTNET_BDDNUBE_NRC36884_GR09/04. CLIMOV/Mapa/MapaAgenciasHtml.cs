@@ -112,9 +112,10 @@ public static class MapaAgenciasHtml
                 var h = Math.ceil(document.body.getBoundingClientRect().height);
                 if (h !== ultimo) { ultimo = h; window.location.href = '{{UrlAltura}}?h=' + h; }
               }
-              if (window.ResizeObserver) new ResizeObserver(avisar).observe(document.body);
-              window.addEventListener('load', avisar);
-              avisar();
+              window.addEventListener('load', () => {
+                if (window.ResizeObserver) new ResizeObserver(avisar).observe(document.body);
+                avisar();
+              });
             })();
             </script>
             </body>
