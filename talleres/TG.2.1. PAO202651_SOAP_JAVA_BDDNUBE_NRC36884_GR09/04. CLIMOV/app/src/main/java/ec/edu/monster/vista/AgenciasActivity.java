@@ -1,31 +1,89 @@
 package ec.edu.monster.vista;
 
-import android.content.Intent;
-import android.net.Uri;
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.webkit.GeolocationPermissions;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import ec.edu.monster.controlador.EurekaControlador;
 import ec.edu.monster.modelo.Agencia;
+import java.io.IOException;
+import java.util.Collections;
+import java.util.List;
 
+/** Agencias y rutas: la misma página que la web (mapa.js), incrustada en la pantalla de la app. */
 public final class AgenciasActivity extends VistaBaseActivity {
+    private static final int PERMISO_UBICACION = 91;
+
     private final EurekaControlador controlador = new EurekaControlador();
     private String token;
+    private WebView web;
+    private TextView estado;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         token = getIntent().getStringExtra(MenuActivity.TOKEN);
 
-        encabezado("Agencias EurekaBank", "Toque una agencia para abrir la ruta en mapas.");
-        botonSecundario("Volver al menú", this::finish);
+        encabezado("Agencias y Rutas", "Mapa de agencias con su ubicación (GPS o manual) y rutas, igual que en la web.");
 
-        controlador.listarAgencias(token, agencias -> {
-            for (Agencia a : agencias) {
-                accion(a.nombre() + " (" + a.ciudad() + ")\n" + a.direccion() + " · " + a.horario(), () -> {
-                    Uri uri = Uri.parse("https://www.openstreetmap.org/directions?to="
-                            + a.latitud() + "%2C" + a.longitud());
-                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        web = new WebView(this);
+        LinearLayout.LayoutParams lpWeb = margen(dp(12));
+        lpWeb.height = dp(640);
+        web.setLayoutParams(lpWeb);
+        web.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public void alto(final int px) {
+                // La página informa su altura: el WebView crece con su contenido y el scroll lo hace la pantalla.
+                web.post(() -> {
+                    android.view.ViewGroup.LayoutParams lp = web.getLayoutParams();
+                    lp.height = dp(px);
+                    web.setLayoutParams(lp);
                 });
             }
-        }, this::mensaje);
+        }, "AndroidAltura");
+        WebSettings ws = web.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setGeolocationEnabled(true);
+        web.setWebViewClient(new WebViewClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                callback.invoke(origin, true, false);
+            }
+        });
+        contenedor().addView(web);
+
+        estado = salida();
+        estado.setText("Cargando agencias en el mapa...");
+        botonSecundario("Volver al menú", this::finish);
+
+        pedirUbicacion();
+        controlador.listarAgencias(token, agencias -> cargarMapa(agencias == null ? Collections.<Agencia>emptyList() : agencias), msg -> {
+            estado.setText(msg);
+            mensaje(msg);
+        });
+    }
+
+    /** El WebView entrega el GPS a la página solo si la app tiene el permiso de ubicación. */
+    private void pedirUbicacion() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, PERMISO_UBICACION);
+        }
+    }
+
+    private void cargarMapa(List<Agencia> agencias) {
+        try {
+            web.loadDataWithBaseURL("https://localhost/", MapaAgenciasHtml.generar(this, agencias), "text/html", "utf-8", null);
+            estado.setText("Mapa cargado. Elija su punto de partida y una agencia.");
+        } catch (IOException e) {
+            estado.setText("No se pudo cargar el mapa.");
+        }
     }
 }

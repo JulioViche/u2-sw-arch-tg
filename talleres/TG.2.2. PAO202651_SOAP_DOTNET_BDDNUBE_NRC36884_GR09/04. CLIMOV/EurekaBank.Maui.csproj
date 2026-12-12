@@ -17,6 +17,11 @@
     <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0B1020" BaseSize="128,128" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Mismo mapa.js/mapa.css que el cliente web -->
+    <EmbeddedResource Include="../04. CLIWEB/wwwroot/js/mapa.js" LogicalName="ec.edu.monster.Mapa.mapa.js" />
+    <EmbeddedResource Include="../04. CLIWEB/wwwroot/css/mapa.css" LogicalName="ec.edu.monster.Mapa.mapa.css" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\04. COMPARTIDO\EurekaBank.SoapClient.csproj" />
   </ItemGroup>
 </Project>

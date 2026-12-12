@@ -1,5 +1,6 @@
 using System.Globalization;
 using ec.edu.monster.Controladores;
+using ec.edu.monster.Mapa;
 using ec.edu.monster.Modelos;
 using ec.edu.monster.Servicios;
 
@@ -835,13 +836,15 @@ public partial class MainPage : ContentPage
     {
         OcultarTodosLosPaneles();
         TituloSeccion.Text = "Agencias y Rutas";
-        DetalleSeccion.Text = "Toque una agencia para abrir la ruta en OpenStreetMap.";
+        DetalleSeccion.Text = "Explore el mapa, marque su origen (GPS o manual) y calcule la mejor ruta.";
         ContenedorAgencias.Children.Clear();
         PanelAgencias.IsVisible = true;
         if (_controlador == null) return;
         try
         {
             var agencias = await _controlador.ListarAgenciasAsync();
+            // Mismo mapa.js del cliente web, embebido dentro de la pantalla de agencias.
+            MapaAgenciasWebView.Source = new HtmlWebViewSource { Html = MapaAgenciasHtml.Generar(agencias, ubicacionNativa: true) };
             foreach (var a in agencias)
             {
                 var btn = new Button
@@ -851,14 +854,41 @@ public partial class MainPage : ContentPage
                     TextColor = Colors.White,
                     CornerRadius = 10
                 };
-                btn.Clicked += async (_, _) =>
-                {
-                    var uri = $"https://www.openstreetmap.org/directions?to={a.Latitud.ToString(System.Globalization.CultureInfo.InvariantCulture)}%2C{a.Longitud.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
-                    await Launcher.Default.OpenAsync(uri);
-                };
+                var codigo = a.Codigo;
+                btn.Clicked += async (_, _) => await MapaAgenciasWebView.EvaluateJavaScriptAsync(
+                    $"document.getElementById('agencia').value='{codigo}';mostrarAgencia();");
                 ContenedorAgencias.Children.Add(btn);
             }
         }
         catch (Exception ex) { MensajeGlobal.Text = $"Error: {ex.Message}"; }
+    }
+
+    private async void MapaAgenciasWebView_Navigating(object? sender, WebNavigatingEventArgs args)
+    {
+        if (args.Url.StartsWith(MapaAgenciasHtml.UrlAltura, StringComparison.OrdinalIgnoreCase))
+        {
+            // La página informa su alto: el WebView crece con su contenido y el scroll lo hace el ScrollView de la pantalla.
+            args.Cancel = true;
+            var partes = args.Url.Split("?h=");
+            if (partes.Length == 2 && int.TryParse(partes[1], out var alto)) MapaAgenciasWebView.HeightRequest = alto;
+            return;
+        }
+        if (!args.Url.StartsWith(MapaAgenciasHtml.UrlUbicacionNativa, StringComparison.OrdinalIgnoreCase)) return;
+        args.Cancel = true;
+        string script;
+        try
+        {
+            if (await Permissions.RequestAsync<Permissions.LocationWhenInUse>() != PermissionStatus.Granted)
+                throw new PermissionException("Permiso de ubicación denegado.");
+            var ubicacion = await Geolocation.Default.GetLocationAsync(new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(15)))
+                ?? throw new InvalidOperationException("Ubicación no disponible.");
+            script = string.Create(CultureInfo.InvariantCulture,
+                $"establecerUbicacionCliente({ubicacion.Latitude}, {ubicacion.Longitude}, 'Ubicación GPS obtenida.');");
+        }
+        catch (Exception)
+        {
+            script = "document.getElementById('estadoUbicacion').textContent = 'No se pudo obtener la ubicación GPS. Marca un punto en el mapa o ingresa coordenadas.';";
+        }
+        await MapaAgenciasWebView.EvaluateJavaScriptAsync(script);
     }
 }

@@ -12,13 +12,35 @@ public static class MapaAgenciasHtml
 {
     /// <summary>Esquema que la página navega cuando <c>ubicacionNativa</c> es true para pedir el GPS al host.</summary>
     public const string UrlUbicacionNativa = "eurekabank://ubicacion";
+    /// <summary>Esquema con el que la página informa su alto (el WebView crece y no tiene scroll propio).</summary>
+    public const string UrlAltura = "eurekabank://altura";
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-    public static string Generar(IEnumerable<AgenciaDto> agencias, bool ubicacionNativa = false)
+    public static string Generar(IEnumerable<AgenciaDto> agencias, bool ubicacionNativa = false, bool alturaNativa = false)
     {
         // El codificador por defecto escapa < y >, así que el JSON no puede cerrar el <script>.
         var datos = JsonSerializer.Serialize(agencias, Json);
+        var puenteAltura = alturaNativa
+            ? $$"""
+              <style>
+              #map { height: 420px !important; }
+              #map.leaflet-container { touch-action: pan-y !important; }
+              </style>
+              <script>
+              (function () {
+                var ultimo = -1;
+                function avisar() {
+                  var h = Math.ceil(document.body.getBoundingClientRect().height);
+                  if (h !== ultimo) { ultimo = h; window.location.href = '{{UrlAltura}}?h=' + h; }
+                }
+                if (window.ResizeObserver) new ResizeObserver(avisar).observe(document.body);
+                window.addEventListener('load', avisar);
+                avisar();
+              })();
+              </script>
+              """
+            : string.Empty;
         var puenteGps = ubicacionNativa
             ? $$"""
               <script>
@@ -72,6 +94,8 @@ public static class MapaAgenciasHtml
                   <h3>Destino</h3>
                   <label for="agencia">Agencia</label>
                   <select id="agencia" required><option value="">Elige una agencia</option></select>
+                  <button type="button" id="btnRecomendar" class="map-secondary">Recomendar la agencia más conveniente</button>
+                  <div id="recomendacion" class="agencia-box" aria-live="polite"></div>
                   <div id="datosAgencia" class="agencia-box" aria-live="polite"></div>
                   <label for="criterio">Tipo de ruta</label>
                   <select id="criterio">
@@ -91,12 +115,13 @@ public static class MapaAgenciasHtml
                 </section>
               </div>
             </div>
-            <script id="agencias-datos" type="application/json">{{datos}}</script>
+            <script id="datos-agencias" type="application/json">{{datos}}</script>
             <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
             <script>
             {{Recurso("mapa.js")}}
             </script>
             {{puenteGps}}
+            {{puenteAltura}}
             </body>
             </html>
             """;

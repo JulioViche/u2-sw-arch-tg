@@ -232,6 +232,9 @@
 
             <!-- 10. PANEL DE AGENCIAS Y RUTAS -->
             <VerticalStackLayout x:Name="PanelAgencias" IsVisible="False" Spacing="10">
+                <Frame Padding="0" CornerRadius="12" IsClippedToBounds="True" HasShadow="False" BorderColor="{StaticResource Borde}">
+                    <WebView x:Name="MapaAgenciasWebView" HeightRequest="640" Navigating="MapaAgenciasWebView_Navigating" />
+                </Frame>
                 <VerticalStackLayout x:Name="ContenedorAgencias" Spacing="8" />
                 <Button Text="‹ Volver a operaciones" Clicked="VolverAOperaciones_Clicked" Style="{StaticResource BotonSecundario}" Margin="0,8,0,0" />
             </VerticalStackLayout>

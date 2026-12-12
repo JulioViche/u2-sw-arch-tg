@@ -694,13 +694,14 @@ public partial class MainPage : ContentPage
     {
         OcultarTodosLosPaneles();
         TituloSeccion.Text = "Agencias y Rutas";
-        DetalleSeccion.Text = "Abra el mapa para ver las agencias, su ubicación GPS y las rutas.";
+        DetalleSeccion.Text = "Explore el mapa, marque su origen (GPS o manual) y calcule la mejor ruta.";
         ContenedorAgencias.Children.Clear();
         PanelAgencias.IsVisible = true;
         try
         {
             var agencias = await _controlador.ListarAgenciasAsync();
             _agencias = agencias;
+            MostrarMapaAgencias(agencias);
             foreach (var a in agencias)
             {
                 var btn = new Button
@@ -711,7 +712,7 @@ public partial class MainPage : ContentPage
                     CornerRadius = 10
                 };
                 var codigo = a.Codigo;
-                btn.Clicked += async (_, _) => await AbrirMapaAsync(agencias, codigo);
+                btn.Clicked += async (_, _) => await SeleccionarAgenciaEnMapaAsync(codigo);
                 ContenedorAgencias.Children.Add(btn);
             }
         }

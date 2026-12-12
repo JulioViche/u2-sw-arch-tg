@@ -30,6 +30,7 @@ import ec.edu.monster.modelo.PagoQr;
 import ec.edu.monster.modelo.TasaCambio;
 import com.journeyapps.barcodescanner.ScanIntentResult;
 import com.journeyapps.barcodescanner.ScanOptions;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -475,19 +476,19 @@ final class PantallasMashup {
 
     void agencias() {
         LinearLayout t = pantalla("Agencias cercanas", "Mapa con agencias, su ubicación (GPS o manual) y rutas alternativas por OSRM.");
-        EditText ubicacion = a.campo("lat, lon (manual)", InputType.TYPE_CLASS_TEXT);
-        ubicacion.setText(LAT_ESPE + ", " + LON_ESPE);
-        t.addView(ubicacion);
-        LinearLayout filaBtns = new LinearLayout(a);
-        filaBtns.setOrientation(LinearLayout.HORIZONTAL);
-        Button gps = a.boton("Mi ubicación (GPS)", false), recargar = a.boton("Cargar mapa", true);
-        LinearLayout.LayoutParams g1 = new LinearLayout.LayoutParams(0, -2, 1); g1.rightMargin = a.dp(6);
-        LinearLayout.LayoutParams g2 = new LinearLayout.LayoutParams(0, -2, 1);
-        gps.setLayoutParams(g1); recargar.setLayoutParams(g2);
-        filaBtns.addView(gps); filaBtns.addView(recargar); t.addView(filaBtns);
-
         WebView web = new WebView(a);
-        web.setLayoutParams(new LinearLayout.LayoutParams(-1, a.dp(420)));
+        web.setLayoutParams(new LinearLayout.LayoutParams(-1, a.dp(640)));
+        web.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public void alto(final int px) {
+                // La página informa su altura: el WebView crece con su contenido y el scroll lo hace la pantalla.
+                web.post(() -> {
+                    android.view.ViewGroup.LayoutParams lp = web.getLayoutParams();
+                    lp.height = a.dp(px);
+                    web.setLayoutParams(lp);
+                });
+            }
+        }, "AndroidAltura");
         WebSettings ws = web.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
@@ -499,27 +500,18 @@ final class PantallasMashup {
             }
         });
         t.addView(web);
-        t.addView(a.texto("Seleccione una agencia en el mapa para ver rutas alternativas (distancia/tiempo) y la recomendada.", 13, MUTED, false));
+        t.addView(a.texto("Elija su punto de partida (GPS, mapa o coordenadas) y una agencia; la app calcula las rutas igual que la web.", 13, MUTED, false));
 
-        Runnable cargar = () -> {
-            double[] yo = coordenadas(ubicacion);
-            a.ejecutar(controlador::listarAgencias, r -> {
-                @SuppressWarnings("unchecked") List<Agencia> datos = (List<Agencia>) r;
-                web.loadDataWithBaseURL("https://localhost/", htmlAgencias(datos, yo[0], yo[1]), "text/html", "utf-8", null);
-                a.estado.setText("Mapa cargado. Toque una agencia para calcular rutas.");
-            });
-        };
-        gps.setOnClickListener(v -> {
-            alPermisoUbicacion = () -> {
-                double[] pos = posicionActual();
-                ubicacion.setText(pos[0] + ", " + pos[1]);
-                a.estado.setText("Ubicación obtenida.");
-                cargar.run();
-            };
-            pedirUbicacion();
+        pedirUbicacion(); // el WebView entrega el GPS a la página solo con el permiso de la app
+        a.ejecutar(controlador::listarAgencias, r -> {
+            @SuppressWarnings("unchecked") List<Agencia> datos = (List<Agencia>) r;
+            try {
+                web.loadDataWithBaseURL("https://localhost/", MapaAgenciasHtml.generar(a, datos), "text/html", "utf-8", null);
+                a.estado.setText("Mapa cargado. Elija su punto de partida y una agencia.");
+            } catch (IOException ex) {
+                a.estado.setText("No se pudo cargar el mapa.");
+            }
         });
-        recargar.setOnClickListener(v -> cargar.run());
-        cargar.run();
     }
 
     private void pedirUbicacion() {
@@ -550,69 +542,7 @@ final class PantallasMashup {
         else a.estado.setText("Sin permiso de ubicación: use la posición manual o la ESPE.");
     }
 
-    private double[] posicionActual() {
-        try {
-            LocationManager lm = (LocationManager) a.getSystemService(Activity.LOCATION_SERVICE);
-            if (lm == null) return new double[]{LAT_ESPE, LON_ESPE};
-            Location mejor = null;
-            for (String prov : lm.getProviders(true)) {
-                try {
-                    Location l = lm.getLastKnownLocation(prov);
-                    if (l != null && (mejor == null || l.getAccuracy() < mejor.getAccuracy())) mejor = l;
-                } catch (SecurityException ignorada) { }
-            }
-            if (mejor != null) return new double[]{mejor.getLatitude(), mejor.getLongitude()};
-        } catch (Exception ignorada) { }
-        return new double[]{LAT_ESPE, LON_ESPE};
-    }
-
-    private String htmlAgencias(List<Agencia> datos, double lat, double lon) {
-        StringBuilder arr = new StringBuilder("[");
-        for (Agencia ag : datos) {
-            if (ag.latitud() == null || ag.longitud() == null) continue;
-            if (arr.length() > 1) arr.append(',');
-            arr.append("{nombre:").append(js(ag.nombre()))
-               .append(",direccion:").append(js(ag.direccion())).append(",ciudad:").append(js(ag.ciudad()))
-               .append(",provincia:").append(js(ag.provincia())).append(",telefono:").append(js(ag.telefono()))
-               .append(",horario:").append(js(ag.horario())).append(",servicios:").append(js(ag.servicios()))
-               .append(",lat:").append(ag.latitud().toPlainString()).append(",lng:").append(ag.longitud().toPlainString()).append("}");
-        }
-        arr.append(']');
-        return "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'/>"
-            + "<link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'/>"
-            + "<script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'></script>"
-            + "<style>body{margin:0;font-family:sans-serif;background:#f7f5fb}#map{height:260px}.panel{padding:10px}"
-            + ".card{background:#fff;border-radius:10px;padding:10px;margin:8px 0;border:1px solid #e7e0ef}"
-            + "button{background:#5c35b2;color:#fff;border:0;border-radius:8px;padding:8px 10px;margin:4px 4px 0 0}"
-            + ".muted{color:#655d74;font-size:12px}.best{background:#f0e9ff;border:1px solid #5c35b2}</style></head><body>"
-            + "<div id='map'></div><div class='panel'><div id='info' class='muted'>Toque un marcador de agencia.</div><div id='rutas'></div></div>"
-            + "<script>const agencias=" + arr + ";const yo={lat:" + lat + ",lng:" + lon + "};"
-            + "const map=L.map('map');L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);"
-            + "L.circleMarker(yo,{radius:8,color:'#5c35b2',fillColor:'#5c35b2',fillOpacity:0.9}).addTo(map).bindPopup('Usted está aquí');"
-            + "let lineas=[];function limpiar(){lineas.forEach(l=>map.removeLayer(l));lineas=[];}"
-            + "function esc(s){return String(s||'').replace(/[&<>\"']/g,c=>'&#'+c.charCodeAt(0)+';');}"
-            + "agencias.forEach(a=>{const m=L.marker([a.lat,a.lng]).addTo(map);m.on('click',()=>sel(a));});"
-            + "map.fitBounds(L.latLngBounds([yo,...agencias.map(a=>[a.lat,a.lng])]),{padding:[20,20]});"
-            + "async function sel(a){document.getElementById('info').innerHTML='<div class=card><b>'+esc(a.nombre)+'</b><br>'+esc(a.direccion)+', '+esc(a.ciudad)+' ('+esc(a.provincia)+')'"
-            + "+(a.telefono?'<br>Tel: '+esc(a.telefono):'')+(a.horario?'<br>Horario: '+esc(a.horario):'')+(a.servicios?'<br>Servicios: '+esc(a.servicios):'')"
-            + "+'<br><span class=muted>Calculando rutas...</span></div>';limpiar();"
-            + "try{const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${yo.lng},${yo.lat};${a.lng},${a.lat}?overview=full&geometries=geojson&alternatives=true`);"
-            + "const d=await r.json(); if(d.code!=='Ok') throw 0;"
-            + "const rutas=d.routes.map((rt,i)=>({i,km:rt.distance/1000,min:rt.duration/60,geo:rt.geometry}));"
-            + "let mejor=0; rutas.forEach((r,i)=>{if(r.km<rutas[mejor].km || (r.km===rutas[mejor].km && r.min<rutas[mejor].min)) mejor=i;});"
-            + "rutas.forEach((r,i)=>{const l=L.geoJSON(r.geo,{style:{color:i===mejor?'#5c35b2':'#8aa',weight:i===mejor?6:4,dashArray:i===mejor?null:'6 6'}}).addTo(map); lineas.push(l);});"
-            + "map.fitBounds(L.geoJSON(rutas[0].geo).getBounds(),{padding:[20,20]});"
-            + "document.getElementById('rutas').innerHTML='<div class=card><b>Rutas alternativas</b>' + rutas.map((r,i)=>`<div class=\"card ${i===mejor?'best':''}\">Ruta ${i+1}: ${r.km.toFixed(2)} km, ${r.min.toFixed(0)} min ${i===mejor?'<b>(recomendada: menor distancia/tiempo)</b>':''}</div>`).join('')+'</div>';"
-            + "}catch(e){document.getElementById('rutas').innerHTML='<div class=card>Ruta en mapa no disponible (OSRM). Destino: '+a.lat+', '+a.lng+'</div>';}}"
-            + "</script></body></html>";
-    }
-
     /** Literal JS seguro: se escapan comillas y "<" para que ningún dato cierre la etiqueta script. */
-    private static String js(String s) {
-        if (s == null) return "\"\"";
-        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("<", "\\u003c").replace("\n", " ").replace("\r", " ") + "\"";
-    }
-
     private LinearLayout pantalla(String titulo, String ayuda) {
         enPantalla = true;
         a.iniciarContenido();
@@ -656,15 +586,4 @@ final class PantallasMashup {
         return null;
     }
 
-    private static double[] coordenadas(EditText campo) {
-        String[] p = campo.getText().toString().split(",");
-        try {
-            double lat = Double.parseDouble(p[0].trim()), lon = Double.parseDouble(p[1].trim());
-            if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180) return new double[]{lat, lon};
-        } catch (RuntimeException ignorada) {
-            // Valor inválido: se vuelve a la ESPE.
-        }
-        campo.setText(LAT_ESPE + ", " + LON_ESPE);
-        return new double[]{LAT_ESPE, LON_ESPE};
-    }
 }
