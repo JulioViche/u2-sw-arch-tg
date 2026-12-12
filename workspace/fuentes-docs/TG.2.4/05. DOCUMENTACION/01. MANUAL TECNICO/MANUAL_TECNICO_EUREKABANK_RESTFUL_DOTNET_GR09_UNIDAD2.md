@@ -845,6 +845,22 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Cuenta WHERE chr_cuencodigo = '00400001')
 UPDATE dbo.Sucursal SET int_sucucontcuenta = 1 WHERE chr_sucucodigo = '004' AND int_sucucontcuenta < 1;
 GO
 
+-- Bases ya migradas con la cuenta en soles: pasarla a dólares solo si aún no tiene movimientos ni saldo.
+UPDATE dbo.Cuenta SET chr_monecodigo = '02'
+WHERE chr_cuencodigo = '00400001' AND chr_monecodigo <> '02' AND int_cuencontmov = 0 AND dec_cuensaldo = 0;
+GO
+
+-- Si 00400001 ya tenía pagos en soles no se convierte (cambiaría el valor de su historial): el comercio
+-- pasa a cobrar en la cuenta nueva 00400002 en dólares y 00400001 conserva su saldo y movimientos.
+IF NOT EXISTS (SELECT 1 FROM dbo.Cuenta WHERE chr_cuencodigo = '00400002')
+   AND EXISTS (SELECT 1 FROM dbo.Cuenta WHERE chr_cuencodigo = '00400001' AND chr_monecodigo <> '02')
+    INSERT INTO dbo.Cuenta (chr_cuencodigo, chr_monecodigo, chr_sucucodigo, chr_emplcreacuenta, chr_cliecodigo,
+        dec_cuensaldo, dtt_cuenfechacreacion, vch_cuenestado, int_cuencontmov, chr_cuenclave)
+    VALUES ('00400002', '02', '004', '0001', '00021', 0.00, GETDATE(), 'ACTIVO', 0, '123456');
+UPDATE dbo.Sucursal SET int_sucucontcuenta = 2
+WHERE chr_sucucodigo = '004' AND int_sucucontcuenta < 2 AND EXISTS (SELECT 1 FROM dbo.Cuenta WHERE chr_cuencodigo = '00400002');
+GO
+
 -- Cuenta en dólares 00900001 del cliente 00001 (datos de prueba de cuentas en dos monedas).
 IF NOT EXISTS (SELECT 1 FROM dbo.Cuenta WHERE chr_cuencodigo = '00900001')
     INSERT INTO dbo.Cuenta (chr_cuencodigo, chr_monecodigo, chr_sucucodigo, chr_emplcreacuenta, chr_cliecodigo,
@@ -860,6 +876,12 @@ ON t.vch_estruc = s.ruc
 WHEN MATCHED THEN UPDATE SET chr_cuencodigo = s.cuenta
 WHEN NOT MATCHED THEN INSERT (vch_estnombre, vch_estruc, vch_estdireccion, vch_esttelefono, vch_estcorreo, chr_cuencodigo, vch_estestado)
     VALUES (s.nombre, s.ruc, s.direccion, s.telefono, s.correo, s.cuenta, s.estado);
+GO
+
+-- El comercio cobra en dólares: usa 00400002 cuando 00400001 quedó en soles.
+UPDATE dbo.Establecimiento SET chr_cuencodigo = '00400002'
+WHERE vch_estruc = '1799999999001' AND chr_cuencodigo = '00400001'
+  AND EXISTS (SELECT 1 FROM dbo.Cuenta WHERE chr_cuencodigo = '00400002' AND chr_monecodigo = '02');
 GO
 
 IF NOT EXISTS (SELECT 1 FROM dbo.CodigoQR WHERE chr_qrtoken = 'a3f15d8e-9a21-4e72-8d51-3c7f6b2a91d0')

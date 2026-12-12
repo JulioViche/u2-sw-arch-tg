@@ -971,6 +971,16 @@ UPDATE Contador SET int_contitem = 21 WHERE vch_conttabla = 'Cliente' AND int_co
 INSERT IGNORE INTO Cuenta (chr_cuencodigo, chr_monecodigo, chr_sucucodigo, chr_emplcreacuenta, chr_cliecodigo, dec_cuensaldo, dtt_cuenfechacreacion, vch_cuenestado, int_cuencontmov, chr_cuenclave)
 VALUES ('00400001', '02', '004', '0001', '00021', 0.00, CURDATE(), 'ACTIVO', 0, '123456');
 UPDATE Sucursal SET int_sucucontcuenta = 1 WHERE chr_sucucodigo = '004' AND int_sucucontcuenta < 1;
+-- Bases ya migradas con la cuenta en soles: pasarla a dólares solo si aún no tiene movimientos ni saldo.
+UPDATE Cuenta SET chr_monecodigo = '02'
+WHERE chr_cuencodigo = '00400001' AND chr_monecodigo <> '02' AND int_cuencontmov = 0 AND dec_cuensaldo = 0;
+-- Si 00400001 ya tenía pagos en soles no se convierte (cambiaría el valor de su historial): el comercio
+-- pasa a cobrar en la cuenta nueva 00400002 en dólares y 00400001 conserva su saldo y movimientos.
+INSERT IGNORE INTO Cuenta (chr_cuencodigo, chr_monecodigo, chr_sucucodigo, chr_emplcreacuenta, chr_cliecodigo, dec_cuensaldo, dtt_cuenfechacreacion, vch_cuenestado, int_cuencontmov, chr_cuenclave)
+SELECT '00400002', '02', '004', '0001', '00021', 0.00, CURDATE(), 'ACTIVO', 0, '123456'
+FROM Cuenta WHERE chr_cuencodigo = '00400001' AND chr_monecodigo <> '02';
+UPDATE Sucursal SET int_sucucontcuenta = 2
+WHERE chr_sucucodigo = '004' AND int_sucucontcuenta < 2 AND EXISTS (SELECT 1 FROM Cuenta WHERE chr_cuencodigo = '00400002');
 
 -- Cuenta en dólares 00900001 del cliente 00001 (datos de prueba de cuentas en dos monedas).
 INSERT IGNORE INTO Cuenta (chr_cuencodigo, chr_monecodigo, chr_sucucodigo, chr_emplcreacuenta, chr_cliecodigo, dec_cuensaldo, dtt_cuenfechacreacion, vch_cuenestado, int_cuencontmov, chr_cuenclave)
@@ -980,6 +990,9 @@ INSERT INTO Establecimiento (int_estid, vch_estnombre, vch_estruc, vch_estdirecc
 VALUES (1, 'Supermercado Los Andes', '1799999999001', 'Av. Principal y Calle Central', '022345678', 'pagos@losandes.example', '00400001', 'ACTIVO')
 AS nuevo
 ON DUPLICATE KEY UPDATE chr_cuencodigo = nuevo.chr_cuencodigo;
+-- El comercio cobra en dólares: usa 00400002 cuando 00400001 quedó en soles.
+UPDATE Establecimiento e JOIN Cuenta c ON c.chr_cuencodigo = '00400002' AND c.chr_monecodigo = '02'
+SET e.chr_cuencodigo = '00400002' WHERE e.int_estid = 1 AND e.chr_cuencodigo = '00400001';
 
 INSERT IGNORE INTO CodigoQR (int_qrid, int_estid, chr_qrtoken, vch_qrestado, dtt_qrexpiracion)
 VALUES (1, 1, 'a3f15d8e-9a21-4e72-8d51-3c7f6b2a91d0', 'ACTIVO', NULL);
