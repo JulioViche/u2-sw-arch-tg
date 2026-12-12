@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Mi perfil, comprobante de pago QR y, para ADMIN, comercios/códigos QR y clientes (operaciones SOAP del servidor). */
-@WebServlet({"/perfil", "/comprobante", "/admin/qr", "/admin/qr/comercio", "/admin/qr/emitir", "/admin/clientes"})
+@WebServlet({"/perfil", "/comprobante", "/admin/qr", "/admin/qr/comercio", "/admin/qr/emitir", "/admin/qr/cobro", "/admin/clientes"})
 public final class AdministracionServlet extends ControladorProtegido {
     private static final List<String> CAMPOS_COMERCIO = List.of("nombre", "ruc", "direccion", "telefono", "correo", "cuentaReceptora");
     private static final List<String> CAMPOS_CLIENTE = List.of("nombre", "paterno", "materno", "dni", "ciudad", "direccion",
@@ -34,7 +34,11 @@ public final class AdministracionServlet extends ControladorProtegido {
                     req.setAttribute("cuentas", req.getSession().getAttribute("cuentas"));
                 }
                 case "/comprobante" -> req.setAttribute("pago", servicio.obtenerComprobante(token, String.valueOf(req.getParameter("ref"))));
-                case "/admin/qr" -> cargarAdminQr(req, token);
+                case "/admin/qr" -> {
+                    cargarAdminQr(req, token);
+                    String cobro = req.getParameter("cobro");
+                    if (EurekaService.esTokenSolicitud(cobro)) req.setAttribute("solicitud", servicio.resolverSolicitudPago(token, cobro));
+                }
                 case "/admin/clientes" -> {
                     String codigo = req.getParameter("codigo");
                     if (codigo != null && codigo.matches("\\d{5}")) req.setAttribute("detalle", servicio.obtenerCliente(token, codigo));
@@ -69,6 +73,16 @@ public final class AdministracionServlet extends ControladorProtegido {
                     String id = req.getParameter("idEstablecimiento");
                     if (id == null || !id.matches("\\d{1,9}")) throw new IllegalArgumentException("Seleccione un comercio.");
                     res.sendRedirect(req.getContextPath() + "/admin/qr?emitido=" + servicio.emitirCodigoQr(token, Integer.parseInt(id)).get("idQr"));
+                }
+                case "/admin/qr/cobro" -> {
+                    String id = req.getParameter("idEstablecimiento");
+                    String importe = req.getParameter("importe");
+                    if (id == null || !id.matches("\\d{1,9}")) throw new IllegalArgumentException("Seleccione un comercio.");
+                    if (importe == null || !importe.strip().replace(',', '.').matches("\\d{1,10}(\\.\\d{1,2})?"))
+                        throw new IllegalArgumentException("Ingrese un importe válido, con hasta dos decimales.");
+                    Map<String, Object> s = servicio.crearSolicitudPago(token, Integer.parseInt(id),
+                            new java.math.BigDecimal(importe.strip().replace(',', '.')));
+                    res.sendRedirect(req.getContextPath() + "/admin/qr?cobro=" + url(String.valueOf(s.get("token"))));
                 }
                 case "/admin/clientes" -> {
                     Map<String, String> datos = campos(req, CAMPOS_CLIENTE);

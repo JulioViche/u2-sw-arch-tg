@@ -295,6 +295,20 @@ public class WSEureka {
         return ejecutar(() -> service.listarCodigosQr(token), "listar los códigos QR");
     }
 
+    @WebMethod(operationName = "crearSolicitudPago")
+    @WebResult(name = "solicitudPago")
+    public Administracion.SolicitudPago crearSolicitudPago(@WebParam(name = "token") String token,
+            @WebParam(name = "idEstablecimiento") int idEstablecimiento, @WebParam(name = "importe") BigDecimal importe) {
+        return ejecutar(() -> service.crearSolicitudPago(token, idEstablecimiento, importe), "crear la solicitud de pago");
+    }
+
+    @WebMethod(operationName = "resolverSolicitudPago")
+    @WebResult(name = "solicitudPago")
+    public Administracion.SolicitudPago resolverSolicitudPago(@WebParam(name = "token") String token,
+            @WebParam(name = "tokenSolicitud") String tokenSolicitud) {
+        return ejecutar(() -> service.resolverSolicitudPago(token, tokenSolicitud), "consultar la solicitud de pago");
+    }
+
     @WebMethod(operationName = "listarClientes")
     @WebResult(name = "cliente")
     public List<Administracion.ClienteResumen> listarClientes(@WebParam(name = "token") String token,

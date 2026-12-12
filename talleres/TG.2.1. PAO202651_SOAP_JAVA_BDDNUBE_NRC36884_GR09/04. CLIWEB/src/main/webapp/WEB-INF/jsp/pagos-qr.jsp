@@ -1,5 +1,6 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -47,9 +48,27 @@
                     <label for="tokenQr">Código del establecimiento</label>
                     <input type="text" id="tokenQr" name="tokenQr" required autocomplete="off" autocapitalize="none" spellcheck="false"
                            placeholder="a3f15d8e-9a21-4e72-8d51-3c7f6b2a91d0"
-                           value="<c:out value='${not empty establecimientos ? establecimientos[0].tokenQr() : ""}'/>">
-                    <label for="importe">Importe a pagar</label>
-                    <input type="number" id="importe" name="importe" min="0.01" step="0.01" inputmode="decimal" required placeholder="25.00">
+                           value="<c:out value='${not empty param.tokenQr ? param.tokenQr : (not empty establecimientos ? establecimientos[0].tokenQr() : "")}'/>">
+                    <c:choose>
+                    <c:when test="${not empty solicitud}">
+                        <%-- Cobro con QR dinámico: el importe lo fija el comercio en el servidor y no se puede cambiar. --%>
+                        <div class="alert ${solicitud.vigente eq 'true' ? 'alert-success' : 'alert-error'}" role="status">
+                            <strong><c:out value="${solicitud.establecimiento}" /></strong> · RUC <c:out value="${solicitud.ruc}" /><br>
+                            Importe: <strong><c:out value="${solicitud.moneda}" /> <c:out value="${solicitud.importe}" /></strong><br>
+                            <c:choose>
+                                <c:when test="${solicitud.pagada eq 'true'}">Este cobro ya fue pagado.</c:when>
+                                <c:when test="${solicitud.vigente ne 'true'}">Este cobro venció; pida al comercio un código nuevo.</c:when>
+                                <c:otherwise>Vence: <c:out value="${fn:replace(solicitud.expira, 'T', ' ')}" /></c:otherwise>
+                            </c:choose>
+                        </div>
+                        <label for="importe">Importe a pagar</label>
+                        <input type="text" id="importe" name="importe" readonly value="<c:out value='${solicitud.importe}'/>">
+                    </c:when>
+                    <c:otherwise>
+                        <label for="importe">Importe a pagar</label>
+                        <input type="number" id="importe" name="importe" min="0.01" step="0.01" inputmode="decimal" required placeholder="25.00">
+                    </c:otherwise>
+                    </c:choose>
                     <div class="form-actions">
                         <button type="submit">Confirmar pago QR</button>
                     </div>
@@ -135,9 +154,15 @@
 <script>
 const campoToken = document.getElementById('tokenQr');
 function usarCodigo(texto) {
-    campoToken.value = (texto || '').trim().replace(/^EUREKABANK\|PAY\|/, '');
-    document.getElementById('importe').focus();
+    const codigo = (texto || '').trim().replace(/^EUREKABANK\|PAY\|/, '');
+    // Cobro dinámico (64 hex): se recarga para que el servidor muestre comercio, importe y vigencia.
+    if (/^[0-9a-f]{64}$/i.test(codigo)) { location.search = '?tokenQr=' + encodeURIComponent(codigo); return; }
+    campoToken.value = codigo;
+    const importe = document.getElementById('importe');
+    if (importe.readOnly) { location.search = '?tokenQr=' + encodeURIComponent(codigo); return; }
+    importe.focus();
 }
+campoToken.addEventListener('change', () => usarCodigo(campoToken.value));
 document.querySelectorAll('[data-token]').forEach(boton =>
     boton.addEventListener('click', () => usarCodigo(boton.dataset.token)));
 

@@ -19,6 +19,7 @@ import java.util.Map;
 
 public final class EurekaService {
     private static final String EMPLEADO_DEPOSITO = "0001";
+    private static final java.security.SecureRandom ALEATORIO = new java.security.SecureRandom();
     private final EurekaBankDao dao = new EurekaBankDao();
     private final FrankfurterClient frankfurter = new FrankfurterClient();
     private final QrGenerator qrGenerator = new QrGenerator();
@@ -171,12 +172,17 @@ public final class EurekaService {
         if (sesion.codigoCliente() == null) {
             throw new SecurityException("Cliente no asociado a la sesión.");
         }
-        if (cuentaOrigen == null || cuentaOrigen.isBlank() || tokenQr == null || tokenQr.isBlank() || importe == null) {
-            throw new IllegalArgumentException("Cuenta origen, código QR e importe son obligatorios.");
+        if (cuentaOrigen == null || cuentaOrigen.isBlank() || tokenQr == null || tokenQr.isBlank()) {
+            throw new IllegalArgumentException("Cuenta origen y código QR son obligatorios.");
         }
-        BigDecimal importeNormalizado = importe.setScale(2, RoundingMode.HALF_UP);
-        if (importeNormalizado.signum() <= 0) {
-            throw new IllegalArgumentException("El importe del pago QR debe ser mayor que cero.");
+        // Con QR dinámico el importe sale de la solicitud guardada en el servidor; el que envía el cliente no se usa.
+        BigDecimal importeNormalizado = null;
+        if (!EurekaBankDao.esTokenSolicitud(tokenQr)) {
+            if (importe == null) throw new IllegalArgumentException("Indique el importe del pago QR.");
+            importeNormalizado = importe.setScale(2, RoundingMode.HALF_UP);
+            if (importeNormalizado.signum() <= 0) {
+                throw new IllegalArgumentException("El importe del pago QR debe ser mayor que cero.");
+            }
         }
         String idemp = (claveIdempotencia == null || claveIdempotencia.isBlank())
                 ? java.util.UUID.randomUUID().toString()
@@ -238,6 +244,48 @@ public final class EurekaService {
     public List<Administracion.CodigoQr> listarCodigosQr(String token) {
         exigirAdmin(token);
         return jpa.listarCodigosQr().stream().map(m -> Administracion.de(m, new Administracion.CodigoQr())).toList();
+    }
+
+    /** ADMIN: cobro con QR dinámico; el importe queda fijado en el servidor, vence a los 10 minutos y se paga una vez. */
+    public Administracion.SolicitudPago crearSolicitudPago(String token, int idEstablecimiento, BigDecimal importe) {
+        exigirAdmin(token);
+        if (idEstablecimiento <= 0) throw new IllegalArgumentException("Indique el comercio.");
+        if (importe == null) throw new IllegalArgumentException("Indique el importe del cobro.");
+        BigDecimal valor;
+        try {
+            valor = importe.setScale(2, RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException("El importe admite como máximo dos decimales.");
+        }
+        if (valor.signum() <= 0 || valor.compareTo(new BigDecimal("9999999999.99")) > 0) {
+            throw new IllegalArgumentException("El importe debe ser mayor que cero.");
+        }
+        byte[] aleatorio = new byte[32];
+        ALEATORIO.nextBytes(aleatorio);
+        String tokenSolicitud = java.util.HexFormat.of().withUpperCase().formatHex(aleatorio);
+        try {
+            Administracion.SolicitudPago s = Administracion.de(
+                    dao.crearSolicitudPago(idEstablecimiento, valor, tokenSolicitud), new Administracion.SolicitudPago());
+            s.qrBase64 = qrGenerator.generarPngBase64(s.contenido);
+            return s;
+        } catch (SQLException e) {
+            throw new IllegalStateException("No se pudo crear la solicitud de pago.", e);
+        }
+    }
+
+    /** Comercio, importe y vigencia de un cobro dinámico, para mostrarlos antes de confirmar el pago. */
+    public Administracion.SolicitudPago resolverSolicitudPago(String token, String tokenSolicitud) {
+        exigirSesion(token);
+        if (!EurekaBankDao.esTokenSolicitud(tokenSolicitud)) {
+            throw new IllegalArgumentException("El código no corresponde a un cobro con importe.");
+        }
+        try {
+            Map<String, Object> m = dao.resolverSolicitudPago(tokenSolicitud);
+            if (m == null) throw new IllegalArgumentException("Solicitud de pago no encontrada.");
+            return Administracion.de(m, new Administracion.SolicitudPago());
+        } catch (SQLException e) {
+            throw new IllegalStateException("No se pudo consultar la solicitud de pago.", e);
+        }
     }
 
     /** ADMIN (RF02/RF03): clientes filtrados por código, documento o nombre. */

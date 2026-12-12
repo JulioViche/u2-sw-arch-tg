@@ -38,6 +38,13 @@
                         <Entry x:Name="Usuario" Placeholder="Ingrese su usuario" MaxLength="30" />
                         <Label Text="Contraseña" Style="{StaticResource EtiquetaCampo}" />
                         <Entry x:Name="Contrasena" Placeholder="Ingrese su contraseña" IsPassword="True" MaxLength="1024" />
+                        <Button Text="Mostrar contraseña" Clicked="CambiarVisibilidadContrasena_Clicked" Style="{StaticResource BotonSecundario}">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding IsPassword, Source={x:Reference Contrasena}}" Value="False">
+                                    <Setter Property="Text" Value="Ocultar contraseña" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
                         <Button x:Name="BtnIngresar" Text="Ingresar" Clicked="IniciarSesion_Click"
                                 BackgroundColor="{StaticResource Acento}" CornerRadius="12" HeightRequest="52" Margin="0,6,0,0" />
                     </VerticalStackLayout>
@@ -214,12 +221,9 @@
                         <Image x:Name="ImagenQrComercio" WidthRequest="180" HeightRequest="180" HorizontalOptions="Center" />
                         <Button Text="Descargar QR" Clicked="DescargarQr_Clicked" Style="{StaticResource BotonSecundario}" />
                         <Button Text="Escanear QR en vivo" Clicked="EscanearQrEnVivo_Clicked" Margin="0,6,0,0" />
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,6,0,6">
-                            <Button Text="Escanear con cámara" Clicked="EscanearQrCamara_Clicked" Style="{StaticResource BotonSecundario}" />
-                            <Button Grid.Column="1" Text="Subir imagen" Clicked="ElegirImagenQr_Clicked" Style="{StaticResource BotonSecundario}" />
-                        </Grid>
+                        <Button Text="Subir imagen" Clicked="ElegirImagenQr_Clicked" Style="{StaticResource BotonSecundario}" />
                         <Label Text="Token QR del comercio" Style="{StaticResource EtiquetaCampo}" />
-                        <Entry x:Name="TokenQrEntry" Placeholder="Token QR" />
+                        <Entry x:Name="TokenQrEntry" Placeholder="Token QR" TextChanged="TokenQrEntry_TextChanged" />
                         <Label Text="Importe a pagar" Style="{StaticResource EtiquetaCampo}" />
                         <Entry x:Name="ImporteQrEntry" Placeholder="25.00" Keyboard="Numeric" Text="25.00" />
                         <Button Text="Confirmar pago QR" Clicked="PagarQr_Clicked" Margin="0,6,0,0" />

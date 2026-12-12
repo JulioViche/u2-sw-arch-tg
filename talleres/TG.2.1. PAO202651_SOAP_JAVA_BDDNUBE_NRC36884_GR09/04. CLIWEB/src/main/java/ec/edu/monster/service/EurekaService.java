@@ -124,6 +124,20 @@ public final class EurekaService {
         return seguras.registros("listarCodigosQr", Map.of("token", token), "codigoQr");
     }
 
+    /** Token de un cobro con QR dinámico (64 hexadecimales); el QR estático usa un UUID. */
+    public static boolean esTokenSolicitud(String tokenQr) {
+        return tokenQr != null && tokenQr.strip().replaceFirst("^EUREKABANK\\|PAY\\|", "").matches("[0-9A-Fa-f]{64}");
+    }
+
+    public Map<String, Object> crearSolicitudPago(String token, int idEstablecimiento, BigDecimal importe) throws java.io.IOException {
+        return uno(seguras.registros("crearSolicitudPago", Map.of("token", token,
+                "idEstablecimiento", String.valueOf(idEstablecimiento), "importe", importe.toPlainString()), "solicitudPago"));
+    }
+
+    public Map<String, Object> resolverSolicitudPago(String token, String tokenSolicitud) throws java.io.IOException {
+        return uno(seguras.registros("resolverSolicitudPago", Map.of("token", token, "tokenSolicitud", tokenSolicitud), "solicitudPago"));
+    }
+
     public Map<String, Object> emitirCodigoQr(String token, int idEstablecimiento) throws java.io.IOException {
         return uno(seguras.registros("emitirCodigoQr", Map.of("token", token, "idEstablecimiento", String.valueOf(idEstablecimiento)), "codigoQr"));
     }

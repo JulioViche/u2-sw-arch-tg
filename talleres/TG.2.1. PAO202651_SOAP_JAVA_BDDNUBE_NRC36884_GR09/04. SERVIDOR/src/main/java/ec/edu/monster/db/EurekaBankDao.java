@@ -12,6 +12,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -447,24 +449,56 @@ public final class EurekaBankDao {
                     return existente;
                 }
 
-                int idQr;
+                Integer idQr = null;
+                Integer idSolicitud = null;
                 int idEstablecimiento;
                 String nombreEstablecimiento;
                 String cuentaComercio;
-                try (PreparedStatement ps = cn.prepareStatement(
-                        "SELECT q.int_qrid, e.int_estid, e.vch_estnombre, e.chr_cuencodigo "
-                        + "FROM CodigoQR q JOIN Establecimiento e ON e.int_estid = q.int_estid "
-                        + "WHERE q.chr_qrtoken = ? AND q.vch_qrestado = 'ACTIVO' AND e.vch_estestado = 'ACTIVO' "
-                        + "AND (q.dtt_qrexpiracion IS NULL OR q.dtt_qrexpiracion > NOW())")) {
-                    ps.setString(1, tokenLimpio);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (!rs.next()) {
-                            throw new SQLException("El código QR no existe, está inactivo o expiró.");
+                if (esTokenSolicitud(tokenLimpio)) {
+                    // QR dinámico: el importe lo fija la solicitud en el servidor; el que envía el cliente se ignora.
+                    // FOR UPDATE bloquea la solicitud: un segundo pago simultáneo espera y luego la ve pagada.
+                    try (PreparedStatement ps = cn.prepareStatement(
+                            "SELECT s.int_solid, e.int_estid, e.vch_estnombre, e.chr_cuencodigo, s.dec_solimporte, "
+                            + "s.bit_solpagada, (s.dtt_solexpiracion > NOW()) AS vigente "
+                            + "FROM SolicitudPagoQR s JOIN Establecimiento e ON e.int_estid = s.int_estid "
+                            + "WHERE s.chr_soltoken = ? AND e.vch_estestado = 'ACTIVO' FOR UPDATE")) {
+                        ps.setString(1, tokenLimpio);
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (!rs.next()) {
+                                throw new SQLException("La solicitud de pago no existe o el comercio no está activo.");
+                            }
+                            if (rs.getBoolean("bit_solpagada")) {
+                                throw new SQLException("Esta solicitud de pago ya fue pagada.");
+                            }
+                            if (!rs.getBoolean("vigente")) {
+                                throw new SQLException("La solicitud de pago venció; pida al comercio un nuevo código.");
+                            }
+                            idSolicitud = rs.getInt("int_solid");
+                            idEstablecimiento = rs.getInt("int_estid");
+                            nombreEstablecimiento = rs.getString("vch_estnombre");
+                            cuentaComercio = rs.getString("chr_cuencodigo");
+                            importe = rs.getBigDecimal("dec_solimporte");
                         }
-                        idQr = rs.getInt("int_qrid");
-                        idEstablecimiento = rs.getInt("int_estid");
-                        nombreEstablecimiento = rs.getString("vch_estnombre");
-                        cuentaComercio = rs.getString("chr_cuencodigo");
+                    }
+                } else {
+                    if (importe == null || importe.signum() <= 0) {
+                        throw new SQLException("El importe del pago QR debe ser mayor que cero.");
+                    }
+                    try (PreparedStatement ps = cn.prepareStatement(
+                            "SELECT q.int_qrid, e.int_estid, e.vch_estnombre, e.chr_cuencodigo "
+                            + "FROM CodigoQR q JOIN Establecimiento e ON e.int_estid = q.int_estid "
+                            + "WHERE q.chr_qrtoken = ? AND q.vch_qrestado = 'ACTIVO' AND e.vch_estestado = 'ACTIVO' "
+                            + "AND (q.dtt_qrexpiracion IS NULL OR q.dtt_qrexpiracion > NOW())")) {
+                        ps.setString(1, tokenLimpio);
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (!rs.next()) {
+                                throw new SQLException("El código QR no existe, está inactivo o expiró.");
+                            }
+                            idQr = rs.getInt("int_qrid");
+                            idEstablecimiento = rs.getInt("int_estid");
+                            nombreEstablecimiento = rs.getString("vch_estnombre");
+                            cuentaComercio = rs.getString("chr_cuencodigo");
+                        }
                     }
                 }
 
@@ -520,18 +554,31 @@ public final class EurekaBankDao {
                     ps.executeUpdate();
                 }
 
+                int idPago;
                 try (PreparedStatement ps = cn.prepareStatement(
                         "INSERT INTO PagoQR (vch_pagoreferencia, chr_cliecodigo, chr_cuenorigen, int_estid, int_qrid, dec_pagoimporte, vch_pagomoneda, vch_pagoestado, vch_pagoidempotencia) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, 'PAGADO', ?)")) {
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, 'PAGADO', ?)", Statement.RETURN_GENERATED_KEYS)) {
                     ps.setString(1, referencia);
                     ps.setString(2, codigoCliente);
                     ps.setString(3, cuentaOrigen);
                     ps.setInt(4, idEstablecimiento);
-                    ps.setInt(5, idQr);
+                    if (idQr == null) ps.setNull(5, Types.INTEGER); else ps.setInt(5, idQr);
                     ps.setBigDecimal(6, importe);
                     ps.setString(7, moneda);
                     ps.setString(8, claveIdempotencia);
                     ps.executeUpdate();
+                    try (ResultSet claves = ps.getGeneratedKeys()) {
+                        if (!claves.next()) throw new SQLException("No se obtuvo el identificador del pago QR.");
+                        idPago = claves.getInt(1);
+                    }
+                }
+                if (idSolicitud != null) {
+                    try (PreparedStatement ps = cn.prepareStatement(
+                            "UPDATE SolicitudPagoQR SET bit_solpagada = 1, int_pagoid = ? WHERE int_solid = ?")) {
+                        ps.setInt(1, idPago);
+                        ps.setInt(2, idSolicitud);
+                        ps.executeUpdate();
+                    }
                 }
 
                 cn.commit();
@@ -608,6 +655,74 @@ public final class EurekaBankDao {
             } catch (SQLException e) {
                 cn.rollback();
                 throw e;
+            }
+        }
+    }
+
+    /** Longitud del token de una SolicitudPagoQR (32 bytes en hexadecimal); el QR estático usa un UUID de 36. */
+    public static final int LONGITUD_TOKEN_SOLICITUD = 64;
+    private static final int MINUTOS_VIGENCIA_SOLICITUD = 10;
+
+    /** True si el texto leído del QR es el token de un cobro dinámico (SolicitudPagoQR). */
+    public static boolean esTokenSolicitud(String tokenQr) {
+        String t = limpiarTokenQr(tokenQr);
+        return t.length() == LONGITUD_TOKEN_SOLICITUD && t.chars().allMatch(c -> Character.digit(c, 16) >= 0);
+    }
+
+    /** Crea un cobro con QR dinámico; la vigencia se calcula con el reloj de MySQL, el mismo que usa el pago. */
+    public Map<String, Object> crearSolicitudPago(int idEstablecimiento, BigDecimal importe, String token) throws SQLException {
+        try (Connection cn = ConexionDB.getInstancia().getConnection()) {
+            String moneda;
+            try (PreparedStatement ps = cn.prepareStatement(
+                    "SELECT c.chr_monecodigo FROM Establecimiento e JOIN Cuenta c ON c.chr_cuencodigo = e.chr_cuencodigo "
+                    + "WHERE e.int_estid = ? AND e.vch_estestado = 'ACTIVO'")) {
+                ps.setInt(1, idEstablecimiento);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) throw new IllegalArgumentException("El comercio no existe o no está activo.");
+                    moneda = codigoMoneda(rs.getString(1));
+                }
+            }
+            try (PreparedStatement ps = cn.prepareStatement(
+                    "INSERT INTO SolicitudPagoQR (chr_soltoken, int_estid, dec_solimporte, vch_solmoneda, dtt_solcreacion, dtt_solexpiracion) "
+                    + "VALUES (?, ?, ?, ?, NOW(), NOW() + INTERVAL " + MINUTOS_VIGENCIA_SOLICITUD + " MINUTE)")) {
+                ps.setString(1, token);
+                ps.setInt(2, idEstablecimiento);
+                ps.setBigDecimal(3, importe);
+                ps.setString(4, moneda);
+                ps.executeUpdate();
+            }
+            return resolverSolicitudPago(cn, token);
+        }
+    }
+
+    /** Datos de un cobro dinámico (comercio, importe, vigencia), o null si el token no existe. */
+    public Map<String, Object> resolverSolicitudPago(String token) throws SQLException {
+        try (Connection cn = ConexionDB.getInstancia().getConnection()) {
+            return resolverSolicitudPago(cn, limpiarTokenQr(token));
+        }
+    }
+
+    private Map<String, Object> resolverSolicitudPago(Connection cn, String token) throws SQLException {
+        try (PreparedStatement ps = cn.prepareStatement(
+                "SELECT s.chr_soltoken, s.int_estid, e.vch_estnombre, e.vch_estruc, s.dec_solimporte, s.vch_solmoneda, "
+                + "s.dtt_solexpiracion, s.bit_solpagada, (s.dtt_solexpiracion > NOW()) AS vigente "
+                + "FROM SolicitudPagoQR s JOIN Establecimiento e ON e.int_estid = s.int_estid WHERE s.chr_soltoken = ?")) {
+            ps.setString(1, token);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return null;
+                boolean pagada = rs.getBoolean("bit_solpagada");
+                Map<String, Object> m = new HashMap<>();
+                m.put("token", rs.getString("chr_soltoken"));
+                m.put("contenido", "EUREKABANK|PAY|" + rs.getString("chr_soltoken"));
+                m.put("idEstablecimiento", rs.getInt("int_estid"));
+                m.put("establecimiento", rs.getString("vch_estnombre"));
+                m.put("ruc", rs.getString("vch_estruc"));
+                m.put("importe", rs.getBigDecimal("dec_solimporte"));
+                m.put("moneda", rs.getString("vch_solmoneda"));
+                m.put("expira", rs.getTimestamp("dtt_solexpiracion").toLocalDateTime().toString());
+                m.put("pagada", pagada);
+                m.put("vigente", !pagada && rs.getBoolean("vigente"));
+                return m;
             }
         }
     }

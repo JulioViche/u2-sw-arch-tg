@@ -333,6 +333,27 @@ public class ControladorEureka {
         }
     }
 
+    /** ADMIN: cobro con QR dinámico. Cuerpo: {"idEstablecimiento": 1, "importe": 12.50}. */
+    @POST
+    @Path("qr/solicitudes")
+    public Response crearSolicitudPago(@HeaderParam("Authorization") String authorization, java.util.Map<String, Object> body) {
+        return admin(() -> {
+            Object id = body == null ? null : body.get("idEstablecimiento");
+            Object importe = body == null ? null : body.get("importe");
+            return Response.status(Response.Status.CREATED).entity(servicio.crearSolicitudPago(extraerToken(authorization),
+                    id == null ? null : Integer.valueOf(String.valueOf(id).strip()),
+                    importe == null ? null : new java.math.BigDecimal(String.valueOf(importe).strip()))).build();
+        }, "crear la solicitud de pago");
+    }
+
+    @GET
+    @Path("qr/solicitudes/{token}")
+    public Response resolverSolicitudPago(@HeaderParam("Authorization") String authorization,
+                                          @jakarta.ws.rs.PathParam("token") String token) {
+        return admin(() -> Response.ok(servicio.resolverSolicitudPago(extraerToken(authorization), token)).build(),
+                "consultar la solicitud de pago");
+    }
+
     @GET
     @Path("admin/clientes")
     public Response listarClientes(@HeaderParam("Authorization") String authorization, @QueryParam("filtro") String filtro) {

@@ -95,7 +95,7 @@ public static class MapaAgenciasHtml
                 </section>
               </div>
             </div>
-            <script id="datos-agencias" type="application/json">{{datos}}</script>
+            <script id="agencias-datos" type="application/json">{{datos}}</script>
             <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
             <script>
             {{Recurso("mapa.js")}}

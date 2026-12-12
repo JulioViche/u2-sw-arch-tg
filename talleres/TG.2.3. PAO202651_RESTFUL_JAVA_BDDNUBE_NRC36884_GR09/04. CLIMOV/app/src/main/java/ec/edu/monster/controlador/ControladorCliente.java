@@ -97,6 +97,12 @@ public final class ControladorCliente {
         catch (IOException e) { expirarSiCorresponde(e); throw e; }
     }
 
+    public org.json.JSONObject resolverSolicitudPago(String tokenSolicitud) throws IOException {
+        exigirSesion();
+        try { return cliente.resolverSolicitudPago(token, tokenSolicitud); }
+        catch (IOException e) { expirarSiCorresponde(e); throw e; }
+    }
+
     public org.json.JSONObject comprobante(String referencia) throws IOException {
         exigirSesion();
         try { return cliente.comprobante(token, referencia); }

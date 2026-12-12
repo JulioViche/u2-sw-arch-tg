@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 /** ADMIN: lista comercios y códigos QR, registra comercios (POST /qr/establecimientos) y emite códigos (POST /qr/emitir). */
-@WebServlet({"/admin/qr", "/admin/qr/emitir", "/admin/qr/comercio"})
+@WebServlet({"/admin/qr", "/admin/qr/emitir", "/admin/qr/comercio", "/admin/qr/cobro"})
 public class ServletAdminQr extends HttpServlet {
     private final ClienteEurekaRest cliente = new ClienteEurekaRest();
     private final ObjectMapper json = new ObjectMapper();
@@ -27,7 +27,10 @@ public class ServletAdminQr extends HttpServlet {
         if (sesion == null) return;
         if (!"ADMIN".equals(sesion.getAttribute("rol"))) { res.sendError(HttpServletResponse.SC_FORBIDDEN); return; }
         try {
-            cargar(req, (String) sesion.getAttribute("token"));
+            String token = (String) sesion.getAttribute("token");
+            cargar(req, token);
+            String cobro = req.getParameter("cobro");
+            if (ClienteEurekaRest.esTokenSolicitud(cobro)) req.setAttribute("solicitud", cliente.resolverSolicitudPago(token, cobro));
         } catch (Exception e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             req.setAttribute("error", mensaje(e));
@@ -58,6 +61,16 @@ public class ServletAdminQr extends HttpServlet {
             }
             String id = req.getParameter("idEstablecimiento");
             if (id == null || !id.matches("\\d{1,9}")) throw new IllegalArgumentException("Seleccione un comercio.");
+            if ("/admin/qr/cobro".equals(req.getServletPath())) {
+                // POST -> redirect -> GET: recargar la página no crea otro cobro.
+                String importe = valor(req, "importe").replace(',', '.');
+                if (!importe.matches("\\d{1,10}(\\.\\d{1,2})?"))
+                    throw new IllegalArgumentException("Ingrese un importe válido, con hasta dos decimales.");
+                var s = cliente.crearSolicitudPago(token, Integer.parseInt(id), new java.math.BigDecimal(importe));
+                res.sendRedirect(req.getContextPath() + "/admin/qr?cobro="
+                        + java.net.URLEncoder.encode(String.valueOf(s.get("token")), StandardCharsets.UTF_8));
+                return;
+            }
             long idQr = cliente.emitirCodigoQr(token, Integer.parseInt(id)).path("idQr").asLong();
             res.sendRedirect(req.getContextPath() + "/admin/qr?emitido=" + idQr);
         } catch (Exception e) {

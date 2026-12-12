@@ -68,6 +68,39 @@
             </form>
         </section>
 
+        <section class="card" aria-labelledby="tituloCobro">
+            <h2 id="tituloCobro">Cobro con importe (QR dinámico)</h2>
+            <p class="muted">El importe queda fijado en el servidor; el código vence a los 10 minutos y solo se puede pagar una vez.</p>
+            <form method="POST" action="${base}/admin/qr/cobro">
+                <input type="hidden" name="_csrf" value="<c:out value='${csrf}'/>">
+                <div class="form-grid">
+                    <div>
+                        <label for="cobroComercio">Comercio</label>
+                        <select id="cobroComercio" name="idEstablecimiento" required>
+                            <c:forEach var="e" items="${comercios}">
+                                <option value="<c:out value='${e.idEstablecimiento()}'/>"><c:out value="${e.nombre()}" /></option>
+                            </c:forEach>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="cobroImporte">Importe</label>
+                        <input type="number" id="cobroImporte" name="importe" min="0.01" step="0.01" inputmode="decimal" required placeholder="12.50">
+                    </div>
+                </div>
+                <div class="form-actions"><button type="submit">Generar QR de cobro</button></div>
+            </form>
+            <c:if test="${not empty solicitud}">
+                <div class="alert alert-success" role="status" style="margin-top:16px;">
+                    <strong><c:out value="${solicitud.establecimiento}" /></strong> cobra
+                    <strong><c:out value="${solicitud.moneda}" /> <c:out value="${solicitud.importe}" /></strong>.
+                    Estado: <c:out value="${solicitud.pagada eq 'true' ? 'PAGADO' : (solicitud.vigente eq 'true' ? 'VIGENTE' : 'VENCIDO')}" />.
+                </div>
+                <img src="${base}/qr-imagen?tokenQr=<c:out value='${solicitud.token}'/>" alt="QR de cobro de <c:out value='${solicitud.establecimiento}'/>"
+                     width="220" height="220" style="border:1px solid var(--line);border-radius:8px;">
+                <p class="muted"><code><c:out value="${solicitud.contenido}" /></code></p>
+            </c:if>
+        </section>
+
         <section class="card">
             <h2>Comercios activos</h2>
             <c:choose>

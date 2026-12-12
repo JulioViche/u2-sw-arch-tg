@@ -51,7 +51,19 @@ public final class AgenciasActivity extends VistaBaseActivity {
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
         ws.setGeolocationEnabled(true);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest r) {
+                // El enlace de navegación abre la app de mapas del teléfono en lugar de cargarse dentro del mapa.
+                if (!"www.google.com".equals(r.getUrl().getHost())) return false;
+                try {
+                    v.getContext().startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, r.getUrl()));
+                } catch (android.content.ActivityNotFoundException ignorada) {
+                    // Sin navegador ni app de mapas: el enlace no hace nada.
+                }
+                return true;
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {

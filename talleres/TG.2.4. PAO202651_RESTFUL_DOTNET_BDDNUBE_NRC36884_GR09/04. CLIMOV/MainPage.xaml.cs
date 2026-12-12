@@ -42,6 +42,9 @@ public partial class MainPage : ContentPage
         PanelLogin.IsVisible = true;
     }
 
+    private void CambiarVisibilidadContrasena_Clicked(object? sender, EventArgs e) =>
+        Contrasena.IsPassword = !Contrasena.IsPassword;
+
     private async void IniciarSesion_Click(object? sender, EventArgs e)
     {
         var user = Usuario.Text?.Trim() ?? "";
@@ -62,6 +65,7 @@ public partial class MainPage : ContentPage
             if (await _controlador.IniciarSesionAsync(user, pass))
             {
                 Contrasena.Text = "";
+                Contrasena.IsPassword = true;
                 MensajeGlobal.Text = "";
                 BtnAdminQr.IsVisible = _controlador.EsAdmin;
                 MostrarDashboardCuentas();
@@ -594,6 +598,7 @@ public partial class MainPage : ContentPage
         _cuentaActiva = null;
         Usuario.Text = "";
         Contrasena.Text = "";
+        Contrasena.IsPassword = true;
         MostrarLogin();
     }
 

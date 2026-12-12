@@ -220,6 +220,18 @@ public final class EurekaControlador {
         });
     }
 
+    public void resolverSolicitudPago(String token, String tokenSolicitud,
+                                      Consumer<java.util.Map<String, String>> respuesta, Consumer<String> error) {
+        RED.execute(() -> {
+            try {
+                var solicitud = servicio.resolverSolicitudPago(token, tokenSolicitud);
+                UI.post(() -> respuesta.accept(solicitud));
+            } catch (IOException | RuntimeException e) {
+                UI.post(() -> error.accept(e.getMessage() != null ? e.getMessage() : "No se pudo consultar el cobro."));
+            }
+        });
+    }
+
     public void pagarConQr(String token, String cuentaOrigen, String tokenQr, String importeTxt,
                            Consumer<PagoQr> respuesta, Consumer<String> error) {
         try {

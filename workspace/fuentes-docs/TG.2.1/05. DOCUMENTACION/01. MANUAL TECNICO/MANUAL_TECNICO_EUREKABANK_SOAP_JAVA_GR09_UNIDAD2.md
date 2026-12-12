@@ -95,6 +95,7 @@ Tabla: 14.3 Tablas y columnas incorporadas por la Unidad 2.
 | Agencia | Agencias con dirección, ciudad, coordenadas, horario, servicios y estado. |
 | Establecimiento | Comercios afiliados con RUC, contacto y cuenta receptora única. |
 | CodigoQR | Códigos emitidos por comercio con token único, estado y expiración. |
+| SolicitudPagoQR | Cobros con QR dinámico: token de 64 hexadecimales, importe y moneda fijados por el servidor, vencimiento a los 10 minutos y un solo pago (PagoQR.int_qrid queda NULL). |
 | PagoQR | Pagos con referencia única, cuenta de origen, importe, moneda, estado y clave de idempotencia única. |
 | Credenciales.vch_rol | Rol CLIENTE o ADMIN que autoriza las operaciones de administración. |
 
@@ -168,7 +169,7 @@ Tabla: 15.1 Orden de ejecución de los scripts.
 |---|---|---|---|
 | 1 | Crea_BD.sql | DDL | Crea el esquema base de EurekaBank: tablas, claves, restricciones y transferencias. |
 | 2 | Carga_Datos.sql | DML | Carga catálogos, clientes, cuentas, movimientos y credenciales de demostración. |
-| 3 | Migrar_Mashup_MySQL.sql | DDL y DML | Crea Agencia, Establecimiento, CodigoQR y PagoQR y carga sus datos iniciales. |
+| 3 | Migrar_Mashup_MySQL.sql | DDL y DML | Crea Agencia, Establecimiento, CodigoQR, PagoQR y SolicitudPagoQR y carga sus datos iniciales. |
 | 4 | Migrar_Perfil_Admin_MySQL.sql | DDL y DML | Agrega el rol CLIENTE/ADMIN a Credenciales en una base existente. |
 | 5 | Migrar_Usuarios_Prueba_MySQL.sql | DML | Registra o actualiza los usuarios de prueba del Mashup. |
 | 6 | Migrar_Credencial_Monster.sql | DML | Actualiza la credencial del usuario MONSTER. |
@@ -835,7 +836,7 @@ VALUES ('MONSTER', '<hash PBKDF2 omitido>', '00005');
 
 ### 15.4 Migrar_Mashup_MySQL.sql
 
-Script: 03. BDD/Migrar_Mashup_MySQL.sql. DDL y DML. Crea Agencia, Establecimiento, CodigoQR y PagoQR y carga sus datos iniciales.
+Script: 03. BDD/Migrar_Mashup_MySQL.sql. DDL y DML. Crea Agencia, Establecimiento, CodigoQR, PagoQR y SolicitudPagoQR y carga sus datos iniciales.
 
 ```sql
 -- =============================================================================
@@ -922,6 +923,30 @@ CREATE TABLE IF NOT EXISTS PagoQR (
     CONSTRAINT chk_pago_estado CHECK (vch_pagoestado IN ('PENDIENTE', 'PAGADO', 'ANULADO'))
 ) ENGINE = INNODB;
 
+-- QR dinámico (cobro con importe): el comercio fija el importe en el servidor, la solicitud vence a los
+-- 10 minutos y solo puede pagarse una vez (reglas RQ02, RQ08 y RQ12 del taller de pagos QR).
+CREATE TABLE IF NOT EXISTS SolicitudPagoQR (
+    int_solid           INT AUTO_INCREMENT PRIMARY KEY,
+    chr_soltoken        CHAR(64) NOT NULL UNIQUE,
+    int_estid           INT NOT NULL,
+    dec_solimporte      DECIMAL(12,2) NOT NULL,
+    vch_solmoneda       VARCHAR(3) NOT NULL,
+    dtt_solcreacion     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    dtt_solexpiracion   DATETIME NOT NULL,
+    bit_solpagada       TINYINT(1) NOT NULL DEFAULT 0,
+    int_pagoid          INT NULL UNIQUE,
+    CONSTRAINT fk_solicitud_establecimiento
+        FOREIGN KEY (int_estid) REFERENCES Establecimiento (int_estid)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_solicitud_pago
+        FOREIGN KEY (int_pagoid) REFERENCES PagoQR (int_pagoid)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT chk_solicitud_importe CHECK (dec_solimporte > 0)
+) ENGINE = INNODB;
+
+-- Un pago con QR dinámico no usa un CodigoQR estático.
+ALTER TABLE PagoQR MODIFY int_qrid INT NULL;
+
 -- Datos semilla de Agencias (Ecuador)
 INSERT INTO Agencia (chr_agencodigo, vch_agennombre, vch_agendireccion, vch_agenciudad, vch_agenprovincia, vch_agentelefono, vch_agencorreo, dec_agenlatitud, dec_agenlongitud, vch_agenhorario, vch_agenservicios, vch_agenestado)
 VALUES
@@ -935,8 +960,8 @@ AS nueva
 ON DUPLICATE KEY UPDATE vch_agennombre = nueva.vch_agennombre, vch_agendireccion = nueva.vch_agendireccion,
     vch_agenhorario = nueva.vch_agenhorario, vch_agenservicios = nueva.vch_agenservicios, vch_agenestado = nueva.vch_agenestado;
 
--- El comercio es un cliente propio con su propia cuenta en soles: los pagos QR no pueden acreditarse
--- en la cuenta de un cliente particular ni en otra moneda.
+-- El comercio es un cliente propio con su propia cuenta en dólares (USD, moneda '02', la de Ecuador):
+-- los pagos QR no pueden acreditarse en la cuenta de un cliente particular ni en otra moneda.
 INSERT IGNORE INTO Cliente (chr_cliecodigo, vch_cliepaterno, vch_cliematerno, vch_clienombre, chr_cliedni,
     vch_clieciudad, vch_cliedireccion, vch_clietelefono, vch_clieemail)
 VALUES ('00021', 'LOS ANDES', 'COMERCIAL', 'SUPERMERCADO', '99999901', 'QUITO',
@@ -944,7 +969,7 @@ VALUES ('00021', 'LOS ANDES', 'COMERCIAL', 'SUPERMERCADO', '99999901', 'QUITO',
 UPDATE Contador SET int_contitem = 21 WHERE vch_conttabla = 'Cliente' AND int_contitem < 21;
 
 INSERT IGNORE INTO Cuenta (chr_cuencodigo, chr_monecodigo, chr_sucucodigo, chr_emplcreacuenta, chr_cliecodigo, dec_cuensaldo, dtt_cuenfechacreacion, vch_cuenestado, int_cuencontmov, chr_cuenclave)
-VALUES ('00400001', '01', '004', '0001', '00021', 0.00, CURDATE(), 'ACTIVO', 0, '123456');
+VALUES ('00400001', '02', '004', '0001', '00021', 0.00, CURDATE(), 'ACTIVO', 0, '123456');
 UPDATE Sucursal SET int_sucucontcuenta = 1 WHERE chr_sucucodigo = '004' AND int_sucucontcuenta < 1;
 
 -- Cuenta en dólares 00900001 del cliente 00001 (datos de prueba de cuentas en dos monedas).

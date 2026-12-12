@@ -9,6 +9,24 @@ public partial class MainPage
 {
     private IReadOnlyList<AgenciaDto> _agencias = [];
 
+    // Cobro con QR dinámico: el importe lo fija el comercio en el servidor; se muestra y se bloquea antes de confirmar.
+    private async void TokenQrEntry_TextChanged(object? sender, TextChangedEventArgs e)
+    {
+        ImporteQrEntry.IsEnabled = true;
+        var codigo = e.NewTextValue?.Trim() ?? "";
+        if (!SolicitudPagoDto.EsTokenSolicitud(codigo)) return;
+        try
+        {
+            var s = await _controlador.ResolverSolicitudPagoAsync(codigo);
+            if ((TokenQrEntry.Text?.Trim() ?? "") != codigo) return; // el usuario ya cambió el código
+            ImporteQrEntry.Text = s.Importe.ToString("0.00", CultureInfo.InvariantCulture);
+            ImporteQrEntry.IsEnabled = false;
+            MensajePagosQr.Text = $"{s.Establecimiento} cobra {s.Moneda} {ImporteQrEntry.Text} — "
+                + (s.Pagada ? "ya fue pagado." : s.Vigente ? $"vence {s.Expira.Replace('T', ' ')}." : "venció; pida un código nuevo.");
+        }
+        catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
+    }
+
     private static readonly Color ColorTexto = Color.FromArgb("#211933");
     private static readonly Color ColorMuted = Color.FromArgb("#655D74");
     private static readonly Color ColorAcento = Color.FromArgb("#5C35B2");
@@ -88,17 +106,6 @@ public partial class MainPage
     }
 
     // RF13: la foto (cámara o galería) se envía al servidor, que decodifica el QR.
-    private async void EscanearQrCamara_Clicked(object? sender, EventArgs e)
-    {
-        if (!MediaPicker.Default.IsCaptureSupported) { MensajePagosQr.Text = "Este dispositivo no tiene cámara disponible."; return; }
-        if (await Permissions.RequestAsync<Permissions.Camera>() != PermissionStatus.Granted)
-        {
-            MensajePagosQr.Text = "Se necesita permiso de cámara para escanear el QR.";
-            return;
-        }
-        await LeerQrAsync(() => MediaPicker.Default.CapturePhotoAsync(OpcionesFoto()));
-    }
-
     private async void ElegirImagenQr_Clicked(object? sender, EventArgs e) =>
         await LeerQrAsync(async () =>
         {
@@ -219,6 +226,13 @@ public partial class MainPage
             args.Cancel = true;
             var partes = args.Url.Split("?h=");
             if (partes.Length == 2 && int.TryParse(partes[1], out var alto)) MapaAgenciasWebView.HeightRequest = alto;
+            return;
+        }
+        if (args.Url.StartsWith("https://www.google.com/maps/", StringComparison.OrdinalIgnoreCase))
+        {
+            // Navegación hasta la agencia: se abre la app de mapas del teléfono, no dentro del WebView.
+            args.Cancel = true;
+            await Launcher.Default.OpenAsync(args.Url);
             return;
         }
         if (!args.Url.StartsWith(MapaAgenciasHtml.UrlUbicacionNativa, StringComparison.OrdinalIgnoreCase)) return;

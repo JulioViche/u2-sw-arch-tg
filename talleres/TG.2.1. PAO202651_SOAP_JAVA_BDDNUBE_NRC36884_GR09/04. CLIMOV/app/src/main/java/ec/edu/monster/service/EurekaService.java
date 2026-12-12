@@ -237,6 +237,16 @@ public final class EurekaService {
         return lista.get(0);
     }
 
+    /** Cobro con QR dinámico: comercio, importe fijado por el servidor y vigencia. */
+    public java.util.Map<String, String> resolverSolicitudPago(String token, String tokenSolicitud) throws IOException {
+        Document doc = invocar("resolverSolicitudPago", "<token>" + xml(token) + "</token><tokenSolicitud>"
+                + xml(tokenSolicitud) + "</tokenSolicitud>");
+        java.util.Map<String, String> s = new java.util.HashMap<>();
+        for (String campo : new String[]{"establecimiento", "importe", "moneda", "expira", "pagada", "vigente"})
+            s.put(campo, texto(doc, campo));
+        return s;
+    }
+
     public List<PagoQr> listarPagosQr(String token) throws IOException {
         return parsePagosQr(invocar("listarPagosQr", "<token>" + xml(token) + "</token>"));
     }

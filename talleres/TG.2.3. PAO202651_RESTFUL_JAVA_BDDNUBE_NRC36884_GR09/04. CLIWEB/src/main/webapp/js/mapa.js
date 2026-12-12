@@ -201,6 +201,14 @@ function mostrarAgencia() {
     linea('Horario', agencia.horario);
     linea('Servicios', agencia.servicios);
 
+    // Navegación guiada hasta la agencia en la app de mapas (en el móvil la abre fuera del WebView).
+    const navegar = document.createElement('a');
+    navegar.href = `https://www.google.com/maps/dir/?api=1&destination=${posicion[0]},${posicion[1]}&travelmode=driving`;
+    navegar.target = '_blank';
+    navegar.rel = 'noopener';
+    navegar.textContent = 'Abrir navegación hasta la agencia';
+    datosEl.append(document.createElement('br'), navegar);
+
     mapa.setView(posicion, 14);
 }
 

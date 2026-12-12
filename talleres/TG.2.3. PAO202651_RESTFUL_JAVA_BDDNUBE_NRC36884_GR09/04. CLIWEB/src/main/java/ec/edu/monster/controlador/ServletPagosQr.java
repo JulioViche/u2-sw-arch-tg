@@ -23,6 +23,7 @@ public class ServletPagosQr extends HttpServlet {
             return;
         }
         cargarVista(request);
+        cargarSolicitud(request, request.getParameter("tokenQr"));
         request.getRequestDispatcher("/WEB-INF/vista/pagos-qr.jsp").forward(request, response);
     }
 
@@ -46,7 +47,10 @@ public class ServletPagosQr extends HttpServlet {
             } else {
                 String cuentaOrigen = request.getParameter("cuentaOrigen");
                 String tokenQr = request.getParameter("tokenQr");
-                BigDecimal importe = new BigDecimal(request.getParameter("importe").trim().replace(',', '.'));
+                // Cobro dinámico: el servidor usa el importe de la solicitud e ignora el que llegue aquí.
+                String importeTexto = request.getParameter("importe");
+                BigDecimal importe = ClienteEurekaRest.esTokenSolicitud(tokenQr) ? BigDecimal.ZERO
+                        : new BigDecimal(importeTexto == null ? "" : importeTexto.trim().replace(',', '.'));
                 String idemp = request.getParameter("claveIdempotencia");
                 if (idemp == null || idemp.isBlank()) idemp = UUID.randomUUID().toString();
                 var pago = cliente.pagarConQr(token, cuentaOrigen, tokenQr, importe, idemp);
@@ -60,7 +64,21 @@ public class ServletPagosQr extends HttpServlet {
             request.setAttribute("mensaje", e.getMessage() == null ? "No se pudo procesar el pago QR." : e.getMessage());
         }
         cargarVista(request);
+        cargarSolicitud(request, request.getParameter("tokenQr"));
         request.getRequestDispatcher("/WEB-INF/vista/pagos-qr.jsp").forward(request, response);
+    }
+
+    /** Si el código es un cobro dinámico, muestra comercio, importe y vigencia antes de confirmar. */
+    private void cargarSolicitud(HttpServletRequest request, String tokenQr) {
+        if (!ClienteEurekaRest.esTokenSolicitud(tokenQr)) return;
+        try {
+            request.setAttribute("solicitud", cliente.resolverSolicitudPago(
+                    (String) request.getSession(false).getAttribute("token"), tokenQr));
+        } catch (Exception e) {
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+            request.setAttribute("error", true);
+            request.setAttribute("mensaje", e.getMessage() == null ? "No se pudo consultar el cobro." : e.getMessage());
+        }
     }
 
     private void cargarVista(HttpServletRequest request) {

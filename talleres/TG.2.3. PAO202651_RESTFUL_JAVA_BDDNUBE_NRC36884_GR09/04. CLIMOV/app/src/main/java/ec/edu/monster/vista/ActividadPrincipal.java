@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.text.method.PasswordTransformationMethod;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -81,6 +82,16 @@ public final class ActividadPrincipal extends Activity {
         contrasena = campo("Contraseña", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         tarjeta.addView(usuario);
         tarjeta.addView(contrasena);
+
+        Button visibilidad = boton("Mostrar contraseña", false);
+        tarjeta.addView(visibilidad);
+
+        visibilidad.setOnClickListener(v -> {
+            boolean mostrar = contrasena.getTransformationMethod() instanceof PasswordTransformationMethod;
+            contrasena.setTransformationMethod(mostrar ? null : PasswordTransformationMethod.getInstance());
+            contrasena.setSelection(contrasena.length());
+            visibilidad.setText(mostrar ? "Ocultar contraseña" : "Mostrar contraseña");
+        });
 
         botonAccion = boton("Iniciar sesión", true);
         tarjeta.addView(botonAccion);

@@ -32,6 +32,12 @@ public interface RepositorioEurekaBank {
         throw new UnsupportedOperationException("No implementado");
     }
     default List<java.util.Map<String, Object>> listarCodigosQr() throws SQLException { return List.of(); }
+    /** Cobro con QR dinámico: importe fijado en el servidor, vigencia corta y un solo pago. */
+    default java.util.Map<String, Object> crearSolicitudPago(int idEstablecimiento, BigDecimal importe, String token) throws SQLException {
+        throw new UnsupportedOperationException("No implementado");
+    }
+    /** Datos del cobro dinámico con ese token, o null si no existe. */
+    default java.util.Map<String, Object> resolverSolicitudPago(String token) throws SQLException { return null; }
     default java.util.Map<String, Object> registrarEstablecimiento(EstablecimientoDto datos) throws SQLException {
         throw new UnsupportedOperationException("No implementado");
     }

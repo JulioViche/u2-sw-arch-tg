@@ -115,8 +115,8 @@ WHEN NOT MATCHED THEN INSERT (chr_agencodigo, vch_agennombre, vch_agendireccion,
             s.horario, s.servicios, s.estado);
 GO
 
--- El comercio es un cliente propio con su propia cuenta en soles: los pagos QR no pueden acreditarse
--- en la cuenta de un cliente particular ni en otra moneda.
+-- El comercio es un cliente propio con su propia cuenta en dólares (USD, moneda '02', la de Ecuador):
+-- los pagos QR no pueden acreditarse en la cuenta de un cliente particular ni en otra moneda.
 IF NOT EXISTS (SELECT 1 FROM dbo.Cliente WHERE chr_cliecodigo = '00021')
     INSERT INTO dbo.Cliente (chr_cliecodigo, vch_cliepaterno, vch_cliematerno, vch_clienombre, chr_cliedni,
         vch_clieciudad, vch_cliedireccion, vch_clietelefono, vch_clieemail)
@@ -128,8 +128,13 @@ GO
 IF NOT EXISTS (SELECT 1 FROM dbo.Cuenta WHERE chr_cuencodigo = '00400001')
     INSERT INTO dbo.Cuenta (chr_cuencodigo, chr_monecodigo, chr_sucucodigo, chr_emplcreacuenta, chr_cliecodigo,
         dec_cuensaldo, dtt_cuenfechacreacion, vch_cuenestado, int_cuencontmov, chr_cuenclave)
-    VALUES ('00400001', '01', '004', '0001', '00021', 0.00, GETDATE(), 'ACTIVO', 0, '123456');
+    VALUES ('00400001', '02', '004', '0001', '00021', 0.00, GETDATE(), 'ACTIVO', 0, '123456');
 UPDATE dbo.Sucursal SET int_sucucontcuenta = 1 WHERE chr_sucucodigo = '004' AND int_sucucontcuenta < 1;
+GO
+
+-- Bases ya migradas con la cuenta en soles: pasarla a dólares solo si aún no tiene movimientos ni saldo.
+UPDATE dbo.Cuenta SET chr_monecodigo = '02'
+WHERE chr_cuencodigo = '00400001' AND chr_monecodigo <> '02' AND int_cuencontmov = 0 AND dec_cuensaldo = 0;
 GO
 
 -- Cuenta en dólares 00900001 del cliente 00001 (datos de prueba de cuentas en dos monedas).

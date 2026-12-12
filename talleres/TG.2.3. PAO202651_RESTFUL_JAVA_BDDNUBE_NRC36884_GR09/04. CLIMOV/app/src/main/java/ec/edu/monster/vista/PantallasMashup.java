@@ -37,9 +37,8 @@ import java.util.List;
 /** Pantallas del Mashup en el móvil: conversión, pagos QR, historial y agencias con mapa. */
 final class PantallasMashup {
     private static final int SELECCIONAR_IMAGEN = 41;
-    private static final int TOMAR_FOTO = 42;
     private static final int PERMISO_UBICACION = 43;
-    private static final int PERMISO_CAMARA = 44, PERMISO_CAMARA_VIVO = 45, ESCANEAR_VIVO = 46, PERMISO_GALERIA = 47;
+    private static final int PERMISO_CAMARA_VIVO = 45, ESCANEAR_VIVO = 46, PERMISO_GALERIA = 47;
     private static final int TEXTO = Color.rgb(33, 25, 51), MUTED = Color.rgb(101, 93, 116), TURQUESA = Color.rgb(92, 53, 178);
     private static final String[] MONEDAS = {"USD", "EUR", "GBP", "MXN", "COP", "PEN", "BRL", "CHF", "JPY"};
 
@@ -51,7 +50,7 @@ final class PantallasMashup {
     private Runnable alPermisoUbicacion = () -> { };
     private EditText contenidoQr;
     private TextView comercioLeido;
-    private android.net.Uri fotoUri;
+    private EditText importeQr;
     private byte[] qrPng;
     private String qrNombre, qrToken;
 
@@ -99,19 +98,11 @@ final class PantallasMashup {
         EditText contenidoQr = a.campo("Token del código QR", InputType.TYPE_CLASS_TEXT);
         this.contenidoQr = contenidoQr;
         TextView comercio = a.texto("", 16, TEXTO, true);
-        LinearLayout fila = new LinearLayout(a);
-        fila.setOrientation(LinearLayout.HORIZONTAL);
-        Button camara = a.boton("Tomar foto", false), galeria = a.boton("Galería", false);
-        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, -2, 1); p1.rightMargin = a.dp(6);
-        camara.setLayoutParams(p1);
-        galeria.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-        fila.addView(camara);
-        fila.addView(galeria);
+        Button galeria = a.boton("Galería", false);
         Button vivo = a.boton("Escanear QR en vivo", false);
         vivo.setOnClickListener(v -> escanearEnVivo());
         t.addView(vivo);
-        t.addView(fila);
-        camara.setOnClickListener(v -> abrirCamara());
+        t.addView(galeria);
         galeria.setOnClickListener(v -> a.startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT)
                 .setType("image/*").addCategory(android.content.Intent.CATEGORY_OPENABLE), SELECCIONAR_IMAGEN));
         LinearLayout comercios = new LinearLayout(a);
@@ -129,6 +120,7 @@ final class PantallasMashup {
                 Button b = a.boton(e.nombre(), false);
                 b.setOnClickListener(v -> {
                     contenidoQr.setText(e.tokenQr());
+                    importeQr.setEnabled(true);
                     comercio.setText(e.nombre() + "\nRUC " + e.ruc() + " - " + e.direccion());
                     a.ejecutar(() -> controlador.generarQrBase64(e.tokenQr()), b64 -> {
                         byte[] bytes = Base64.decode((String) b64, Base64.DEFAULT);
@@ -146,6 +138,7 @@ final class PantallasMashup {
         Spinner cuenta = cuentas(t);
         EditText importe = a.campo("Importe a pagar", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         t.addView(importe);
+        this.importeQr = importe;
         Button pagar = a.boton("Confirmar pago", true);
         t.addView(pagar);
         pagar.setOnClickListener(v -> {
@@ -231,45 +224,43 @@ final class PantallasMashup {
                 .setOrientationLocked(true).createScanIntent(a), ESCANEAR_VIVO);
     }
 
-    private void abrirCamara() {
-        // Con CAMERA declarado en el manifiesto, ACTION_IMAGE_CAPTURE exige el permiso concedido.
-        if (a.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            a.requestPermissions(new String[]{Manifest.permission.CAMERA}, PERMISO_CAMARA);
-            return;
-        }
-        try {
-            java.io.File dir = new java.io.File(a.getCacheDir(), "images");
-            if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("No se pudo preparar la carpeta de fotos.");
-            java.io.File foto = java.io.File.createTempFile("qr_", ".jpg", dir);
-            fotoUri = androidx.core.content.FileProvider.getUriForFile(a, a.getPackageName() + ".fileprovider", foto);
-            android.content.Intent i = new android.content.Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
-            i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, fotoUri);
-            i.addFlags(android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION | android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            a.startActivityForResult(i, TOMAR_FOTO);
-        } catch (Exception e) {
-            a.estado.setText("No se pudo abrir la cámara: " + e.getMessage());
-        }
-    }
-
     void alSeleccionarImagen(int solicitud, int resultado, android.content.Intent datos) {
         if (resultado != Activity.RESULT_OK) return;
         if (solicitud == ESCANEAR_VIVO) {
             String leido = ScanIntentResult.parseActivityResult(resultado, datos).getContents();
             if (leido == null || contenidoQr == null) return;
-            contenidoQr.setText(PagoQr.tokenDeQr(leido));
-            comercioLeido.setText("");
-            a.estado.setText("Código QR leído. Elija la cuenta y el importe, y confirme.");
+            usarCodigo(PagoQr.tokenDeQr(leido), "");
             return;
         }
-        android.net.Uri imagen = solicitud == TOMAR_FOTO ? fotoUri
-                : solicitud == SELECCIONAR_IMAGEN && datos != null ? datos.getData() : null;
+        android.net.Uri imagen = solicitud == SELECCIONAR_IMAGEN && datos != null ? datos.getData() : null;
         if (imagen == null || contenidoQr == null) return;
         a.estado.setText("Enviando la imagen al banco para leer el QR…");
         a.ejecutar(() -> controlador.leerQr(imagenBase64(imagen)), r -> {
             org.json.JSONObject leido = (org.json.JSONObject) r, e = leido.optJSONObject("establecimiento");
-            contenidoQr.setText(leido.optString("tokenQr"));
-            if (e != null) comercioLeido.setText(e.optString("nombre") + "\nRUC " + e.optString("ruc") + " - " + e.optString("direccion"));
-            a.estado.setText("QR leído por el servidor. Elija la cuenta y el importe, y confirme.");
+            usarCodigo(PagoQr.tokenDeQr(leido.optString("tokenQr")),
+                    e == null ? "" : e.optString("nombre") + "\nRUC " + e.optString("ruc") + " - " + e.optString("direccion"));
+        });
+    }
+
+    /** QR estático: el cliente escribe el importe. Cobro dinámico (64 hex): el importe lo fija el servidor y se bloquea. */
+    private void usarCodigo(String codigo, String datosComercio) {
+        contenidoQr.setText(codigo);
+        comercioLeido.setText(datosComercio);
+        importeQr.setEnabled(true);
+        if (!codigo.matches("[0-9A-Fa-f]{64}")) {
+            a.estado.setText("Código QR leído. Elija la cuenta y el importe, y confirme.");
+            return;
+        }
+        a.ejecutar(() -> controlador.resolverSolicitudPago(codigo), r -> {
+            org.json.JSONObject s = (org.json.JSONObject) r;
+            String importe = new BigDecimal(s.optString("importe", "0")).setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString();
+            importeQr.setText(importe);
+            importeQr.setEnabled(false);
+            comercioLeido.setText(s.optString("establecimiento") + "\nRUC " + s.optString("ruc")
+                    + "\nCobra " + s.optString("moneda") + " " + importe);
+            a.estado.setText(s.optBoolean("pagada") ? "Este cobro ya fue pagado."
+                    : s.optBoolean("vigente") ? "Cobro vigente hasta " + s.optString("expira").replace('T', ' ') + ". Confirme el pago."
+                    : "Este cobro venció; pida al comercio un código nuevo.");
         });
     }
 
@@ -493,7 +484,19 @@ final class PantallasMashup {
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
         ws.setGeolocationEnabled(true);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest r) {
+                // El enlace de navegación abre la app de mapas del teléfono en lugar de cargarse dentro del mapa.
+                if (!"www.google.com".equals(r.getUrl().getHost())) return false;
+                try {
+                    v.getContext().startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, r.getUrl()));
+                } catch (android.content.ActivityNotFoundException ignorada) {
+                    // Sin navegador ni app de mapas: el enlace no hace nada.
+                }
+                return true;
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
                 callback.invoke(origin, true, false);
@@ -529,9 +532,9 @@ final class PantallasMashup {
             else a.estado.setText("Se necesita el permiso de almacenamiento para guardar el código QR.");
             return;
         }
-        if (requestCode == PERMISO_CAMARA || requestCode == PERMISO_CAMARA_VIVO) {
+        if (requestCode == PERMISO_CAMARA_VIVO) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                if (requestCode == PERMISO_CAMARA) abrirCamara(); else escanearEnVivo();
+                escanearEnVivo();
             } else a.estado.setText("Se necesita el permiso de cámara para escanear el código QR.");
             return;
         }
