@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using System.Text.Json;
 using ec.edu.monster.Modelos;
 
@@ -39,7 +39,7 @@ public static class MapaAgenciasHtml
             <meta charset="utf-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1" />
             <title>Agencias y rutas · EurekaBank</title>
-            <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
             <style>
             :root { --ink:#211933; --muted:#655d74; --primary:#5c35b2; --primary-hover:#47238f; --soft:#f0e9ff; --line:#e7e0ef;
                     --canvas:#f7f5fb; --radius:16px; --shadow:0 8px 24px #291a4b14; }
@@ -50,6 +50,7 @@ public static class MapaAgenciasHtml
             button { min-height:40px; padding:8px 14px; border:1px solid var(--primary); border-radius:10px; background:var(--primary); color:#fff; font:inherit; font-weight:650; cursor:pointer; }
             button:hover { background:var(--primary-hover); }
             .map-controls button { margin-top:8px; }
+            {{LeafletCss()}}
             {{Recurso("mapa.css")}}
             </style>
             </head>
@@ -71,8 +72,10 @@ public static class MapaAgenciasHtml
                   <button type="button" id="btnAplicarManual" class="map-secondary">Aplicar coordenadas</button>
                 </details>
                 <div class="map-destination">
-                  <h3>Destino</h3>
-                  <label for="agencia">Agencia</label>
+                <h3>Punto de partida por agencia</h3>
+                  <label for="agenciaOrigen">Agencia de partida</label><select id="agenciaOrigen"><option value="">Usar GPS o marcar otro punto</option></select>
+                <h3>Destino</h3>
+                <label for="agencia">Agencia</label>
                   <select id="agencia" required><option value="">Elige una agencia</option></select>
                   <button type="button" id="btnRecomendar" class="map-secondary">Recomendar la agencia más conveniente</button>
                   <div id="recomendacion" class="agencia-box" aria-live="polite"></div>
@@ -96,7 +99,8 @@ public static class MapaAgenciasHtml
               </div>
             </div>
             <script id="agencias-datos" type="application/json">{{datos}}</script>
-            <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+            <script>{{Recurso("leaflet.js")}}</script>
+            <script>{{LeafletIcons()}}</script>
             <script>
             {{Recurso("mapa.js")}}
             </script>
@@ -129,5 +133,37 @@ public static class MapaAgenciasHtml
             ?? throw new InvalidOperationException($"Falta el recurso incrustado {nombre}.");
         using var lector = new StreamReader(flujo);
         return lector.ReadToEnd();
+    }
+
+    private static string LeafletCss()
+    {
+        var css = Recurso("leaflet.css");
+        foreach (var imagen in new[] { "layers.png", "layers-2x.png", "marker-icon.png" })
+        {
+            var bytes = RecursoBytes($"leaflet.{imagen}");
+            css = css.Replace($"url(images/{imagen})", $"url(data:image/png;base64,{Convert.ToBase64String(bytes)})");
+        }
+        return css;
+    }
+
+    private static string LeafletIcons()
+    {
+        string Data(string archivo) => $"data:image/png;base64,{Convert.ToBase64String(RecursoBytes($"leaflet.{archivo}"))}";
+        var opciones = new Dictionary<string, string>
+        {
+            ["iconRetinaUrl"] = Data("marker-icon-2x.png"),
+            ["iconUrl"] = Data("marker-icon.png"),
+            ["shadowUrl"] = Data("marker-shadow.png")
+        };
+        return $"L.Icon.Default.mergeOptions({JsonSerializer.Serialize(opciones)});";
+    }
+
+    private static byte[] RecursoBytes(string nombre)
+    {
+        using var flujo = Assembly.GetExecutingAssembly().GetManifestResourceStream($"ec.edu.monster.Mapa.{nombre}")
+            ?? throw new InvalidOperationException($"Falta el recurso incrustado {nombre}.");
+        using var memoria = new MemoryStream();
+        flujo.CopyTo(memoria);
+        return memoria.ToArray();
     }
 }

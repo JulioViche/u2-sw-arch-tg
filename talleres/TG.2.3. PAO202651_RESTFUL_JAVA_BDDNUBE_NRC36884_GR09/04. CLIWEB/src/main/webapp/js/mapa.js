@@ -2,11 +2,16 @@
 // Mashup de Geolocalizacion de Agencias y Rutas (Leaflet + OSM + OSRM)
 // ============================================================================
 
-const mapa = L.map('map').setView([-0.180653, -78.467834], 12);
-
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Rutas: <a href="https://project-osrm.org/">OSRM</a>'
-}).addTo(mapa);
+const mapa = typeof L === 'undefined' ? null : L.map('map').setView([-0.180653, -78.467834], 12);
+if (mapa) {
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Rutas: <a href="https://project-osrm.org/">OSRM</a>'
+    }).addTo(mapa);
+} else {
+    document.getElementById('map').textContent =
+        'El mapa no está disponible. Puedes seleccionar una agencia y consultar la ruta.';
+    document.getElementById('btnUbicacionMapa').disabled = true;
+}
 
 let ubicacionCliente = null;
 let marcadorCliente = null;
@@ -23,6 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btnUbicacion').addEventListener('click', obtenerUbicacion);
     document.getElementById('btnUbicacionMapa').addEventListener('click', activarSeleccionManualEnMapa);
     document.getElementById('btnAplicarManual').addEventListener('click', aplicarCoordenadasManuales);
+    document.getElementById('agenciaOrigen')?.addEventListener('change', establecerAgenciaOrigen);
     document.getElementById('agencia').addEventListener('change', mostrarAgencia);
     document.getElementById('btnRutas').addEventListener('click', calcularRutas);
     document.getElementById('btnRecomendar').addEventListener('click', recomendarAgencia);
@@ -32,7 +38,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    mapa.on('click', (e) => {
+    mapa?.on('click', (e) => {
         if (!seleccionManualEnMapa) {
             return;
         }
@@ -58,6 +64,7 @@ function establecerUbicacionCliente(latitud, longitud, mensaje) {
     document.getElementById('latManual').value = latitud.toFixed(6);
     document.getElementById('lngManual').value = longitud.toFixed(6);
 
+    if (!mapa) return;
     if (marcadorCliente) {
         mapa.removeLayer(marcadorCliente);
     }
@@ -138,12 +145,15 @@ function cargarAgencias() {
         agencias = JSON.parse(datos.textContent || '[]');
 
         const combo = document.getElementById('agencia');
+        const origen = document.getElementById('agenciaOrigen');
         agencias.forEach((a) => {
             const opcion = document.createElement('option');
             opcion.value = a.codigo;
             opcion.textContent = `${a.nombre} - ${a.ciudad}`;
             combo.appendChild(opcion);
+            origen?.appendChild(opcion.cloneNode(true));
 
+            if (!mapa) return;
             const marcador = L.marker([Number(a.latitud), Number(a.longitud)]).addTo(mapa);
             marcador.bindPopup(
                 `<b>${escapeHTML(a.nombre)}</b><br>`
@@ -157,11 +167,23 @@ function cargarAgencias() {
                 mostrarAgencia();
             });
         });
+        if (mapa && agencias.length) {
+            const puntos = agencias.map(a => [Number(a.latitud), Number(a.longitud)]);
+            mapa.fitBounds(L.latLngBounds(puntos), { padding: [24, 24], maxZoom: 12 });
+        }
     } catch (error) {
         console.error(error);
         document.getElementById('estadoUbicacion').textContent =
             'No fue posible cargar las agencias desde el servidor.';
     }
+}
+
+function establecerAgenciaOrigen() {
+    const id = document.getElementById('agenciaOrigen').value;
+    const agencia = agencias.find(a => String(a.codigo) === id);
+    if (!agencia) return;
+    establecerUbicacionCliente(Number(agencia.latitud), Number(agencia.longitud),
+        `Punto de partida: ${agencia.nombre}.`);
 }
 
 function mostrarAgencia() {
@@ -176,13 +198,14 @@ function mostrarAgencia() {
     }
 
     const posicion = [Number(agencia.latitud), Number(agencia.longitud)];
-    if (marcadorAgencia) {
-        mapa.removeLayer(marcadorAgencia);
+    if (mapa) {
+        if (marcadorAgencia) mapa.removeLayer(marcadorAgencia);
+        marcadorAgencia = L.marker(posicion)
+            .addTo(mapa)
+            .bindPopup(`<b>${escapeHTML(agencia.nombre)}</b>`);
+        marcadorAgencia.openPopup();
+        mapa.setView(posicion, 14);
     }
-    marcadorAgencia = L.marker(posicion)
-        .addTo(mapa)
-        .bindPopup(`<b>${escapeHTML(agencia.nombre)}</b>`);
-    marcadorAgencia.openPopup();
 
     datosEl.replaceChildren();
     const nombre = document.createElement('strong');
@@ -208,8 +231,6 @@ function mostrarAgencia() {
     navegar.rel = 'noopener';
     navegar.textContent = 'Abrir navegación hasta la agencia';
     datosEl.append(document.createElement('br'), navegar);
-
-    mapa.setView(posicion, 14);
 }
 
 // OSRM Table API: tiempo y distancia por carretera desde el origen hacia todas las agencias en una sola consulta.
@@ -366,6 +387,12 @@ function seleccionarRuta(indice, rutas) {
     document.querySelectorAll('#resultadosRutas .ruta').forEach((el) => {
         el.setAttribute('aria-pressed', String(el.dataset.indice === String(indice)));
     });
+
+    if (!mapa) {
+        document.getElementById('estadoRutas').textContent = `Ruta ${indice + 1} seleccionada.`;
+        mostrarInstrucciones(rutaSeleccionada);
+        return;
+    }
 
     // Alternativas en azul debajo; la recomendada/seleccionada en verde encima. Clic en una alternativa la selecciona.
     rutas.forEach((ruta, i) => {

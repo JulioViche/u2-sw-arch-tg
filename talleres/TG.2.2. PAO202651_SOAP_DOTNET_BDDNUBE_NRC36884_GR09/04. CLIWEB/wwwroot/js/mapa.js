@@ -28,6 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btnUbicacion').addEventListener('click', obtenerUbicacion);
     document.getElementById('btnUbicacionMapa').addEventListener('click', activarSeleccionManualEnMapa);
     document.getElementById('btnAplicarManual').addEventListener('click', aplicarCoordenadasManuales);
+    document.getElementById('agenciaOrigen')?.addEventListener('change', establecerAgenciaOrigen);
     document.getElementById('agencia').addEventListener('change', mostrarAgencia);
     document.getElementById('btnRutas').addEventListener('click', calcularRutas);
     document.getElementById('btnRecomendar').addEventListener('click', recomendarAgencia);
@@ -144,11 +145,13 @@ function cargarAgencias() {
         agencias = JSON.parse(datos.textContent || '[]');
 
         const combo = document.getElementById('agencia');
+        const origen = document.getElementById('agenciaOrigen');
         agencias.forEach((a) => {
             const opcion = document.createElement('option');
             opcion.value = a.codigo;
             opcion.textContent = `${a.nombre} - ${a.ciudad}`;
             combo.appendChild(opcion);
+            origen?.appendChild(opcion.cloneNode(true));
 
             if (!mapa) return;
             const marcador = L.marker([Number(a.latitud), Number(a.longitud)]).addTo(mapa);
@@ -164,11 +167,23 @@ function cargarAgencias() {
                 mostrarAgencia();
             });
         });
+        if (mapa && agencias.length) {
+            const puntos = agencias.map(a => [Number(a.latitud), Number(a.longitud)]);
+            mapa.fitBounds(L.latLngBounds(puntos), { padding: [24, 24], maxZoom: 12 });
+        }
     } catch (error) {
         console.error(error);
         document.getElementById('estadoUbicacion').textContent =
             'No fue posible cargar las agencias desde el servidor.';
     }
+}
+
+function establecerAgenciaOrigen() {
+    const id = document.getElementById('agenciaOrigen').value;
+    const agencia = agencias.find(a => String(a.codigo) === id);
+    if (!agencia) return;
+    establecerUbicacionCliente(Number(agencia.latitud), Number(agencia.longitud),
+        `Punto de partida: ${agencia.nombre}.`);
 }
 
 function mostrarAgencia() {
