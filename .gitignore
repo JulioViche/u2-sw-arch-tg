@@ -19,6 +19,8 @@ TestResults/
 *.jar
 *.war
 *.ear
+*.apk
+*.aab
 *.zip
 *.tar.gz
 *.rar
