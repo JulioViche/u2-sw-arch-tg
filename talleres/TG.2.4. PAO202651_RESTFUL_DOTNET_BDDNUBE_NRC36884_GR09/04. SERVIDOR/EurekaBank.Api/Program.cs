@@ -20,6 +20,7 @@ builder.Services.AddScoped<IEurekaBankService, EurekaBankService>();
 
 var app = builder.Build();
 app.MapControllers();
+app.MapGet("/", () => Results.Text("EurekaBank REST disponible. Las operaciones están en /api/eureka (piden iniciar sesión)."));
 app.Run();
 
 public partial class Program { }
