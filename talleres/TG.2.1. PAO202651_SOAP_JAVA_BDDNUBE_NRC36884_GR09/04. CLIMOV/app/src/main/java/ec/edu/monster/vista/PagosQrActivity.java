@@ -45,6 +45,7 @@ public final class PagosQrActivity extends VistaBaseActivity {
     private ImageView imgQr;
     private Button btnPagar;
     private TextView txtHistorial;
+    private TextView txtAviso;
     private Button btnGaleria;
     private byte[] qrPng;
     private int revisionQr;
@@ -74,6 +75,7 @@ public final class PagosQrActivity extends VistaBaseActivity {
         txtImporte = campo("Importe a pagar", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         txtImporte.setText("25.00");
         btnPagar = accion("Confirmar pago QR", this::pagar);
+        txtAviso = salida();
         txtHistorial = salida();
         cerrarTarjeta();
         botonSecundario("‹ Volver a operaciones", this::finish);
@@ -98,19 +100,28 @@ public final class PagosQrActivity extends VistaBaseActivity {
                   .append(" (").append(p.estado()).append(")\n");
             }
             txtHistorial.setText(sb.toString());
-        }, this::mensaje);
+        }, err -> error(txtAviso, err));
     }
 
     private void pagar() {
+        String codigo = txtTokenQr.getText().toString().trim();
+        String importe = txtImporte.getText().toString().trim();
+        if (codigo.isEmpty()) { error(txtAviso, "Escanee o elija el código QR del comercio antes de pagar."); return; }
+        if (importe.isEmpty()) { error(txtAviso, ec.edu.monster.controlador.MensajeError.IMPORTE); return; }
+        confirmar("Confirmar pago", "¿Pagar " + importe + " al comercio con la cuenta " + cuentaActiva.numero() + "?", "Pagar",
+                () -> enviarPago(codigo, importe), () -> info(txtAviso, "Pago cancelado. No se movió dinero."));
+    }
+
+    private void enviarPago(String codigo, String importe) {
+        info(txtAviso, "Procesando el pago…");
         esperar(btnPagar);
-        controlador.pagarConQr(token, cuentaActiva.numero(), txtTokenQr.getText().toString(),
-                txtImporte.getText().toString(), pago -> {
+        controlador.pagarConQr(token, cuentaActiva.numero(), codigo, importe, pago -> {
             listo(btnPagar, "Confirmar pago QR");
-            mensaje("Pago confirmado: " + pago.referencia());
+            exito(txtAviso, "Pago confirmado. Referencia: " + pago.referencia());
             cargarDatos();
         }, err -> {
             listo(btnPagar, "Confirmar pago QR");
-            mensaje(err);
+            error(txtAviso, err);
         });
     }
 
@@ -130,13 +141,13 @@ public final class PagosQrActivity extends VistaBaseActivity {
         super.onRequestPermissionsResult(solicitud, permisos, resultados);
         if (solicitud == PERMISO_GALERIA) {
             if (resultados.length > 0 && resultados[0] == PackageManager.PERMISSION_GRANTED) descargarQr();
-            else mensaje("Se necesita el permiso de almacenamiento para guardar el código QR.");
+            else error(txtAviso, "Se necesita el permiso de almacenamiento para guardar el código QR. Actívelo en los ajustes del teléfono.");
             return;
         }
         if (solicitud != PERMISO_CAMARA_VIVO) return;
         if (resultados.length > 0 && resultados[0] == PackageManager.PERMISSION_GRANTED) {
             escanearEnVivo();
-        } else mensaje("Se necesita el permiso de cámara para escanear el código QR.");
+        } else error(txtAviso, "Se necesita el permiso de cámara para escanear el código QR. Actívelo en los ajustes del teléfono.");
     }
 
     @Override
@@ -162,7 +173,7 @@ public final class PagosQrActivity extends VistaBaseActivity {
             usarCodigo(codigo);
         }, err -> {
             listo(btnGaleria, etiqueta);
-            mensaje(err);
+            error(txtAviso, err);
         });
     }
 
@@ -187,22 +198,23 @@ public final class PagosQrActivity extends VistaBaseActivity {
         txtTokenQr.setText(codigo);
         txtImporte.setEnabled(true);
         if (!codigo.matches("[0-9A-Fa-f]{64}")) {
-            mensaje("Código QR leído. Ingrese el importe.");
+            exito(txtAviso, "Código QR leído. Ingrese el importe y confirme el pago.");
             return;
         }
         controlador.resolverSolicitudPago(token, codigo, s -> {
             txtImporte.setText(s.get("importe"));
             txtImporte.setEnabled(false);
-            String estado = "true".equals(s.get("pagada")) ? "ya fue pagado"
-                    : "true".equals(s.get("vigente")) ? "vence " + s.get("expira").replace('T', ' ') : "venció; pida un código nuevo";
-            mensaje(s.get("establecimiento") + " cobra " + s.get("moneda") + " " + s.get("importe") + " (" + estado + ").");
-        }, this::mensaje);
+            String cobro = s.get("establecimiento") + " cobra " + s.get("moneda") + " " + s.get("importe");
+            if ("true".equals(s.get("pagada"))) error(txtAviso, cobro + ": este cobro ya fue pagado.");
+            else if ("true".equals(s.get("vigente"))) info(txtAviso, cobro + ". Vence " + s.get("expira").replace('T', ' ') + ".");
+            else error(txtAviso, cobro + ": el código venció. Pida al comercio uno nuevo.");
+        }, err -> error(txtAviso, err));
     }
 
     /** Guarda en la galería (Imágenes/EurekaBank) el PNG tal como lo generó el servidor. */
     private void descargarQr() {
         if (qrPng == null) {
-            mensaje("El código QR aún no está disponible.");
+            error(txtAviso, "El código QR aún no está disponible.");
             return;
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
@@ -212,9 +224,9 @@ public final class PagosQrActivity extends VistaBaseActivity {
         }
         try {
             guardarEnGaleria(qrPng, Establecimiento.nombreArchivoQr(qrNombre, qrToken));
-            mensaje("QR guardado en la galería.");
+            exito(txtAviso, "QR guardado en la galería.");
         } catch (IOException | RuntimeException e) {
-            mensaje("No se pudo guardar el QR: " + e.getMessage());
+            error(txtAviso, "No se pudo guardar el QR en la galería. Revise el espacio y los permisos del teléfono.");
         }
     }
 

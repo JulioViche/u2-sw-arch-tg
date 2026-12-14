@@ -64,7 +64,9 @@ public final class MovimientosActivity extends VistaBaseActivity {
             if (isFinishing() || isDestroyed()) return;
             listo(consultar, "Actualizar movimientos");
             todasLasCuentas.setEnabled(true);
-            contenedor.addView(rotulo(error, 14, muted, false));
+            TextView aviso = new TextView(this);
+            error(aviso, error);
+            contenedor.addView(aviso);
             if (error.contains("sesión caducó")) {
                 startActivity(new Intent(this, LoginActivity.class));
                 finish();

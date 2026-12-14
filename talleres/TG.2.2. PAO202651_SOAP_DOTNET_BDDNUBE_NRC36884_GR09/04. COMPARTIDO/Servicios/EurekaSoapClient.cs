@@ -358,7 +358,7 @@ public sealed class EurekaSoapClient : IEurekaSoapClient, IDisposable
         if (fallo is not null)
             throw new InvalidOperationException(fallo.Descendants().FirstOrDefault(elemento => elemento.Name.LocalName is "faultstring" or "Text")?.Value ?? "Falló la operación SOAP.");
         if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException($"El servicio SOAP respondió HTTP {(int)response.StatusCode}.");
+            throw new HttpRequestException($"El servicio SOAP respondió HTTP {(int)response.StatusCode}.", null, response.StatusCode);
         return documento;
     }
 

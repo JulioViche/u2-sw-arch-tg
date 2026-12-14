@@ -96,13 +96,13 @@ public partial class MainPage : ContentPage
 
         if (string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(pass))
         {
-            MensajeGlobal.Text = "Ingrese usuario y contraseña.";
+            Avisos.Error(MensajeGlobal, string.IsNullOrWhiteSpace(user) ? "Ingrese su usuario." : "Ingrese su contraseña.");
             return;
         }
 
         BtnIngresar.IsEnabled = false;
         BtnIngresar.Text = "Conectando...";
-        MensajeGlobal.Text = "Verificando conexión con el servidor...";
+        Avisos.Info(MensajeGlobal, "Verificando conexión con el servidor...");
 
         try
         {
@@ -154,18 +154,14 @@ public partial class MainPage : ContentPage
             }
             else
             {
-                MensajeGlobal.Text = respondio
+                Avisos.Error(MensajeGlobal, respondio
                     ? "Usuario o contraseña incorrectos."
-                    : "No se pudo conectar con el servidor. Verifique que esté en ejecución.";
+                    : "No hay conexión con el servidor. Verifique su red y que el servidor esté en ejecución.");
             }
-        }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
-        {
-            MensajeGlobal.Text = "No se pudo conectar con el servidor. Verifique que esté en ejecución.";
         }
         catch (Exception ex)
         {
-            MensajeGlobal.Text = $"Error: {ex.Message}";
+            Avisos.Error(MensajeGlobal, ex);
         }
         finally
         {
@@ -489,7 +485,7 @@ public partial class MainPage : ContentPage
         {
             ContenedorMovimientos.Children.Add(new Label
             {
-                Text = $"Error al consultar movimientos: {ex.Message}",
+                Text = $"⚠ No se pudieron consultar los movimientos. {Avisos.Texto(ex)}",
                 TextColor = Color.FromArgb("#A33445"),
                 FontSize = 13
             });
@@ -518,35 +514,32 @@ public partial class MainPage : ContentPage
     private async void Depositar_Clicked(object? sender, EventArgs e)
     {
         if (_controlador == null || _cuentaActiva == null) return;
-        if (!decimal.TryParse(ImporteDeposito.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var monto) || monto <= 0)
+        if (!Avisos.LeerImporte(ImporteDeposito.Text, out var monto))
         {
-            MensajeDeposito.Text = "Ingrese un importe válido mayor a cero.";
-            MensajeDeposito.TextColor = Color.FromArgb("#A33445");
+            Avisos.Error(MensajeDeposito, Avisos.ImporteInvalido);
             return;
         }
 
         BtnDepositar.IsEnabled = false;
         BtnDepositar.Text = "Procesando...";
+        Avisos.Info(MensajeDeposito, "Registrando el depósito…");
 
         try
         {
             if (await _controlador.RegistrarDepositoAsync(_cuentaActiva.Numero, monto))
             {
                 await RefrescarSaldosDesdeServidorAsync();
-                MensajeDeposito.TextColor = Color.FromArgb("#5C35B2");
-                MensajeDeposito.Text = $"¡Depósito exitoso!\nNuevo saldo disponible: {_cuentaActiva.Simbolo} {_cuentaActiva.SaldoFormateado}";
+                Avisos.Exito(MensajeDeposito, $"Depósito registrado.\nNuevo saldo disponible: {_cuentaActiva.Simbolo} {_cuentaActiva.SaldoFormateado}");
                 ImporteDeposito.Text = "";
             }
             else
             {
-                MensajeDeposito.TextColor = Color.FromArgb("#A33445");
-                MensajeDeposito.Text = "El servidor rechazó el depósito.";
+                Avisos.Error(MensajeDeposito, "El servidor rechazó el depósito. Verifique que la cuenta esté activa.");
             }
         }
         catch (Exception ex)
         {
-            MensajeDeposito.TextColor = Color.FromArgb("#A33445");
-            MensajeDeposito.Text = $"Error: {ex.Message}";
+            Avisos.Error(MensajeDeposito, ex);
         }
         finally
         {
@@ -571,35 +564,37 @@ public partial class MainPage : ContentPage
     private async void Retirar_Clicked(object? sender, EventArgs e)
     {
         if (_controlador == null || _cuentaActiva == null) return;
-        if (!decimal.TryParse(ImporteRetiro.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var monto) || monto <= 0)
+        if (!Avisos.LeerImporte(ImporteRetiro.Text, out var monto))
         {
-            MensajeRetiro.Text = "Ingrese un importe válido mayor a cero.";
-            MensajeRetiro.TextColor = Color.FromArgb("#A33445");
+            Avisos.Error(MensajeRetiro, Avisos.ImporteInvalido);
+            return;
+        }
+        if (monto > _cuentaActiva.Saldo)
+        {
+            Avisos.Error(MensajeRetiro, $"Saldo insuficiente: dispone de {_cuentaActiva.Simbolo} {_cuentaActiva.SaldoFormateado}.");
             return;
         }
 
         BtnRetirar.IsEnabled = false;
         BtnRetirar.Text = "Procesando...";
+        Avisos.Info(MensajeRetiro, "Registrando el retiro…");
 
         try
         {
             if (await _controlador.RegistrarRetiroAsync(_cuentaActiva.Numero, monto))
             {
                 await RefrescarSaldosDesdeServidorAsync();
-                MensajeRetiro.TextColor = Color.FromArgb("#5C35B2");
-                MensajeRetiro.Text = $"¡Retiro exitoso!\nNuevo saldo disponible: {_cuentaActiva.Simbolo} {_cuentaActiva.SaldoFormateado}";
+                Avisos.Exito(MensajeRetiro, $"Retiro registrado.\nNuevo saldo disponible: {_cuentaActiva.Simbolo} {_cuentaActiva.SaldoFormateado}");
                 ImporteRetiro.Text = "";
             }
             else
             {
-                MensajeRetiro.TextColor = Color.FromArgb("#A33445");
-                MensajeRetiro.Text = "El servidor rechazó el retiro (verifique saldo disponible).";
+                Avisos.Error(MensajeRetiro, "El servidor rechazó el retiro. Verifique su saldo disponible.");
             }
         }
         catch (Exception ex)
         {
-            MensajeRetiro.TextColor = Color.FromArgb("#A33445");
-            MensajeRetiro.Text = $"Error: {ex.Message}";
+            Avisos.Error(MensajeRetiro, ex);
         }
         finally
         {
@@ -639,42 +634,54 @@ public partial class MainPage : ContentPage
     {
         if (_controlador == null || _cuentaActiva == null) return;
         var destino = (EntradaDestino.Text ?? "").Trim();
-        if (!System.Text.RegularExpressions.Regex.IsMatch(destino, "^[0-9]{8}$") || destino == _cuentaActiva.Numero)
+        if (!System.Text.RegularExpressions.Regex.IsMatch(destino, "^[0-9]{8}$"))
         {
-            MensajeTransferencia.TextColor = Color.FromArgb("#A33445");
-            MensajeTransferencia.Text = "Escriba una cuenta de destino de 8 dígitos, distinta de la de origen.";
+            Avisos.Error(MensajeTransferencia, "La cuenta de destino debe tener exactamente 8 dígitos.");
             return;
         }
-
-        if (!decimal.TryParse(ImporteTransferencia.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var monto) || monto <= 0)
+        if (destino == _cuentaActiva.Numero)
         {
-            MensajeTransferencia.TextColor = Color.FromArgb("#A33445");
-            MensajeTransferencia.Text = "Ingrese un importe válido mayor a cero.";
+            Avisos.Error(MensajeTransferencia, "La cuenta de destino debe ser distinta de la cuenta de origen.");
+            return;
+        }
+        if (!Avisos.LeerImporte(ImporteTransferencia.Text, out var monto))
+        {
+            Avisos.Error(MensajeTransferencia, Avisos.ImporteInvalido);
+            return;
+        }
+        if (monto > _cuentaActiva.Saldo)
+        {
+            Avisos.Error(MensajeTransferencia, $"Saldo insuficiente: dispone de {_cuentaActiva.Simbolo} {_cuentaActiva.SaldoFormateado}.");
+            return;
+        }
+        if (!await DisplayAlertAsync("Confirmar transferencia",
+                $"¿Transferir {_cuentaActiva.Simbolo} {monto:N2} desde la cuenta {_cuentaActiva.Numero} a la cuenta {destino}?",
+                "Transferir", "Cancelar"))
+        {
+            Avisos.Info(MensajeTransferencia, "Transferencia cancelada. No se movió dinero.");
             return;
         }
 
         BtnTransferir.IsEnabled = false;
         BtnTransferir.Text = "Procesando...";
+        Avisos.Info(MensajeTransferencia, "Registrando la transferencia…");
 
         try
         {
             if (await _controlador.TransferirAsync(_cuentaActiva.Numero, destino, monto))
             {
                 await RefrescarSaldosDesdeServidorAsync();
-                MensajeTransferencia.TextColor = Color.FromArgb("#5C35B2");
-                MensajeTransferencia.Text = $"¡Transferencia exitosa!\nNuevo saldo disponible: {_cuentaActiva.Simbolo} {_cuentaActiva.SaldoFormateado}";
+                Avisos.Exito(MensajeTransferencia, $"Transferencia registrada a la cuenta {destino}.\nNuevo saldo disponible: {_cuentaActiva.Simbolo} {_cuentaActiva.SaldoFormateado}");
                 ImporteTransferencia.Text = "";
             }
             else
             {
-                MensajeTransferencia.TextColor = Color.FromArgb("#A33445");
-                MensajeTransferencia.Text = "Transferencia rechazada. Verifique que la cuenta de destino exista, esté activa, sea de la misma moneda y que tenga saldo suficiente.";
+                Avisos.Error(MensajeTransferencia, "Transferencia rechazada. Verifique que la cuenta de destino exista, esté activa y sea de la misma moneda.");
             }
         }
         catch (Exception ex)
         {
-            MensajeTransferencia.TextColor = Color.FromArgb("#A33445");
-            MensajeTransferencia.Text = $"Error: {ex.Message}";
+            Avisos.Error(MensajeTransferencia, ex);
         }
         finally
         {
@@ -727,15 +734,25 @@ public partial class MainPage : ContentPage
     private async void Convertir_Clicked(object? sender, EventArgs e)
     {
         if (_controlador == null) return;
+        if (!Avisos.LeerImporte(MontoConversion.Text, out var monto))
+        {
+            Avisos.Error(MensajeConversion, "Ingrese un monto mayor a cero, con hasta dos decimales.");
+            return;
+        }
+        var orig = PickerMonedaOrigen.SelectedItem as string ?? "USD";
+        var dest = PickerMonedaDestino.SelectedItem as string ?? "EUR";
+        if (orig == dest)
+        {
+            Avisos.Error(MensajeConversion, "Elija dos monedas distintas.");
+            return;
+        }
+        Avisos.Info(MensajeConversion, "Consultando la tasa de cambio…");
         try
         {
-            var monto = decimal.Parse((MontoConversion.Text ?? "0").Trim().Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture);
-            var orig = PickerMonedaOrigen.SelectedItem as string ?? "USD";
-            var dest = PickerMonedaDestino.SelectedItem as string ?? "EUR";
             var tc = await _controlador.ConvertirMonedaAsync(orig, dest, monto);
-            MensajeConversion.Text = $"{tc.MontoOriginal:N2} {tc.Origen} = {tc.MontoConvertido:N2} {tc.Destino}\nTasa: 1 {tc.Origen} = {tc.Tasa} {tc.Destino} ({tc.Fecha})";
+            Avisos.Exito(MensajeConversion, $"{tc.MontoOriginal:N2} {tc.Origen} = {tc.MontoConvertido:N2} {tc.Destino}\nTasa: 1 {tc.Origen} = {tc.Tasa} {tc.Destino} ({tc.Fecha})");
         }
-        catch (Exception ex) { MensajeConversion.Text = $"Error: {ex.Message}"; }
+        catch (Exception ex) { Avisos.Error(MensajeConversion, ex); }
     }
 
     private async void IrAPagosQr_Clicked(object? sender, EventArgs e)
@@ -768,7 +785,7 @@ public partial class MainPage : ContentPage
     private string _qrArchivo = "";
 
     private async void DescargarQr_Clicked(object? sender, EventArgs e) =>
-        MensajePagosQr.Text = await GaleriaQr.GuardarAsync(_qrPng, _qrArchivo);
+        Avisos.Info(MensajePagosQr, await GaleriaQr.GuardarAsync(_qrPng, _qrArchivo));
 
     private async Task CargarPagosQrAsync()
     {
@@ -796,7 +813,7 @@ public partial class MainPage : ContentPage
                 });
             }
         }
-        catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
+        catch (Exception ex) { Avisos.Error(MensajePagosQr, ex); }
     }
 
     // Escaneo en vivo: el QR se decodifica en el teléfono, sin enviar foto al servidor.
@@ -804,7 +821,7 @@ public partial class MainPage : ContentPage
     {
         if (await Permissions.RequestAsync<Permissions.Camera>() != PermissionStatus.Granted)
         {
-            MensajePagosQr.Text = "Se necesita permiso de cámara para escanear el QR.";
+            Avisos.Error(MensajePagosQr, "Se necesita permiso de cámara para escanear el QR. Actívelo en los ajustes del teléfono.");
             return;
         }
         try
@@ -813,11 +830,11 @@ public partial class MainPage : ContentPage
             if (texto is null) return;
             var codigo = EscaneoQrPage.ExtraerToken(texto);
             if (string.IsNullOrWhiteSpace(codigo)) return;
-            MensajePagosQr.Text = "Código QR leído.";
+            Avisos.Exito(MensajePagosQr, "Código QR leído. Revise el importe y pulse Pagar.");
             TokenQrEntry.Text = codigo;
             await ActualizarVistaQrAsync(codigo, null);
         }
-        catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
+        catch (Exception ex) { Avisos.Error(MensajePagosQr, ex); }
     }
 
     private async void ElegirImagenQr_Clicked(object? sender, EventArgs e) =>
@@ -835,7 +852,7 @@ public partial class MainPage : ContentPage
         {
             var foto = await obtenerFoto();
             if (foto is null) return;
-            MensajePagosQr.Text = "Leyendo el código QR en el servidor…";
+            Avisos.Info(MensajePagosQr, "Leyendo el código QR en el servidor…");
             var revision = ++_revisionVistaQr;
             using var flujo = await foto.OpenReadAsync();
             using var memoria = new MemoryStream();
@@ -843,11 +860,11 @@ public partial class MainPage : ContentPage
             var bytes = memoria.ToArray();
             var codigo = await _controlador.LeerQrAsync(bytes);
             if (revision != _revisionVistaQr || !PanelPagosQr.IsVisible || string.IsNullOrWhiteSpace(codigo)) return;
-            MensajePagosQr.Text = "Código QR leído.";
+            Avisos.Exito(MensajePagosQr, "Código QR leído. Revise el importe y pulse Pagar.");
             TokenQrEntry.Text = codigo;
             await ActualizarVistaQrAsync(codigo, null, bytes);
         }
-        catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
+        catch (Exception ex) { Avisos.Error(MensajePagosQr, ex); }
     }
 
     // Cobro con QR dinámico: el importe lo fija el comercio en el servidor; se muestra y se bloquea antes de confirmar.
@@ -862,24 +879,50 @@ public partial class MainPage : ContentPage
             if ((TokenQrEntry.Text?.Trim() ?? "") != codigo) return; // el usuario ya cambió el código
             ImporteQrEntry.Text = s.Importe.ToString("0.00", CultureInfo.InvariantCulture);
             ImporteQrEntry.IsEnabled = false;
-            MensajePagosQr.Text = $"{s.Establecimiento} cobra {s.Moneda} {ImporteQrEntry.Text} — "
-                + (s.Pagada ? "ya fue pagado." : s.Vigente ? $"vence {s.Expira.Replace('T', ' ')}." : "venció; pida un código nuevo.");
+            var cobro = $"{s.Establecimiento} cobra {s.Moneda} {ImporteQrEntry.Text}";
+            if (s.Pagada) Avisos.Error(MensajePagosQr, $"{cobro}: este cobro ya fue pagado.");
+            else if (!s.Vigente) Avisos.Error(MensajePagosQr, $"{cobro}: el código venció. Pida al comercio uno nuevo.");
+            else Avisos.Info(MensajePagosQr, $"{cobro}. Vence {s.Expira.Replace('T', ' ')}.");
         }
-        catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
+        catch (Exception ex) { Avisos.Error(MensajePagosQr, ex); }
     }
 
     private async void PagarQr_Clicked(object? sender, EventArgs e)
     {
-        if (_controlador == null || _cuentaActiva == null) return;
+        if (_controlador == null) return;
+        if (_cuentaActiva == null)
+        {
+            Avisos.Error(MensajePagosQr, "Seleccione primero la cuenta con la que va a pagar.");
+            return;
+        }
+        var codigo = TokenQrEntry.Text?.Trim() ?? "";
+        if (codigo.Length == 0)
+        {
+            Avisos.Error(MensajePagosQr, "Escanee o elija el código QR del comercio antes de pagar.");
+            return;
+        }
+        if (!Avisos.LeerImporte(ImporteQrEntry.Text, out var imp))
+        {
+            Avisos.Error(MensajePagosQr, Avisos.ImporteInvalido);
+            return;
+        }
+        if (!await DisplayAlertAsync("Confirmar pago", $"¿Pagar {imp:N2} al comercio con la cuenta {_cuentaActiva.Numero}?", "Pagar", "Cancelar"))
+        {
+            Avisos.Info(MensajePagosQr, "Pago cancelado. No se movió dinero.");
+            return;
+        }
+        var boton = sender as Button;
+        if (boton != null) boton.IsEnabled = false;
+        Avisos.Info(MensajePagosQr, "Procesando el pago…");
         try
         {
-            var imp = decimal.Parse((ImporteQrEntry.Text ?? "0").Trim().Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture);
-            var pago = await _controlador.PagarConQrAsync(_cuentaActiva.Numero, TokenQrEntry.Text?.Trim() ?? "", imp);
-            MensajePagosQr.Text = $"Pago confirmado: {pago.Referencia}";
+            var pago = await _controlador.PagarConQrAsync(_cuentaActiva.Numero, codigo, imp);
+            Avisos.Exito(MensajePagosQr, $"Pago confirmado. Referencia: {pago.Referencia}");
             await RefrescarSaldosDesdeServidorAsync();
             await CargarPagosQrAsync();
         }
-        catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
+        catch (Exception ex) { Avisos.Error(MensajePagosQr, ex); }
+        finally { if (boton != null) boton.IsEnabled = true; }
     }
 
     private async void IrAAgencias_Clicked(object? sender, EventArgs e)
@@ -911,7 +954,7 @@ public partial class MainPage : ContentPage
                 ContenedorAgencias.Children.Add(btn);
             }
         }
-        catch (Exception ex) { MensajeGlobal.Text = $"Error: {ex.Message}"; }
+        catch (Exception ex) { Avisos.Error(MensajeGlobal, ex); }
     }
 
     private async void MapaAgenciasWebView_Navigating(object? sender, WebNavigatingEventArgs args)
@@ -920,8 +963,9 @@ public partial class MainPage : ContentPage
         {
             // La página informa su alto: el WebView crece con su contenido y el scroll lo hace el ScrollView de la pantalla.
             args.Cancel = true;
-            var partes = args.Url.Split("?h=");
-            if (partes.Length == 2 && int.TryParse(partes[1], out var alto)) MapaAgenciasWebView.HeightRequest = alto;
+            var datos = System.Web.HttpUtility.ParseQueryString(new Uri(args.Url).Query);
+            if (int.TryParse(datos["h"], out var alto)) MapaAgenciasWebView.HeightRequest = alto;
+            if (int.TryParse(datos["mt"], out var arriba) && int.TryParse(datos["mb"], out var abajo)) MauiProgram.ZonaMapa = (arriba, abajo);
             return;
         }
         if (args.Url.StartsWith("https://www.google.com/maps/", StringComparison.OrdinalIgnoreCase))

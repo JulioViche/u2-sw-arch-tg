@@ -171,14 +171,18 @@ final class MapaAgenciasHtml {
             </script>
             <style>
             #map { height: 420px !important; }
-            #map.leaflet-container { touch-action: pan-y !important; }
+            #map.leaflet-container { touch-action: none !important; }
             </style>
             <script>
             (function () {
-              var ultimo = -1;
+              var ultimo = '';
+              // Además del alto, la franja vertical del mapa: el host le cede a él los gestos que empiezan encima.
               function avisar() {
                 var h = Math.ceil(document.body.getBoundingClientRect().height);
-                if (h !== ultimo && window.AndroidAltura) { ultimo = h; AndroidAltura.alto(h); }
+                var m = document.getElementById('map').getBoundingClientRect();
+                var arriba = Math.floor(m.top + scrollY), abajo = Math.ceil(m.bottom + scrollY);
+                var clave = h + ':' + arriba + ':' + abajo;
+                if (clave !== ultimo && window.AndroidAltura) { ultimo = clave; AndroidAltura.alto(h); AndroidAltura.mapa(arriba, abajo); }
               }
               if (window.ResizeObserver) new ResizeObserver(avisar).observe(document.body);
               window.addEventListener('load', avisar);

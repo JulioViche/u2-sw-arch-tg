@@ -15,6 +15,18 @@ public static class MapaAgenciasHtml
     /// <summary>Esquema con el que la página informa su alto (el WebView crece y no tiene scroll propio).</summary>
     public const string UrlAltura = "eurekabank://altura";
 
+    // Avisa al host desde un iframe oculto: una navegación de la página principal a eurekabank:// no siempre
+    // llega a Navigating y, si ocurre mientras la página carga, la corta (sin agencias ni eventos).
+    private const string AvisarHostJs = """
+        function avisarHost(url) {
+          var marco = document.createElement('iframe');
+          marco.style.display = 'none';
+          marco.src = url;
+          document.body.appendChild(marco);
+          setTimeout(function () { marco.remove(); }, 1000);
+        }
+        """;
+
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     public static string Generar(IEnumerable<Agencia> agencias, bool ubicacionNativa = false)
@@ -24,10 +36,11 @@ public static class MapaAgenciasHtml
         var puenteGps = ubicacionNativa
             ? $$"""
               <script>
+                {{AvisarHostJs}}
                 // El host (MAUI) obtiene el GPS y llama a establecerUbicacionCliente(lat, lng, mensaje).
                 function obtenerUbicacion() {
                     document.getElementById('estadoUbicacion').textContent = 'Buscando tu ubicación…';
-                    window.location.href = '{{UrlUbicacionNativa}}';
+                    avisarHost('{{UrlUbicacionNativa}}');
                 }
               </script>
               """
@@ -107,14 +120,18 @@ public static class MapaAgenciasHtml
             {{puenteGps}}
             <style>
             #map { height: 420px !important; }
-            #map.leaflet-container { touch-action: pan-y !important; }
+            #map.leaflet-container { touch-action: none !important; }
             </style>
             <script>
+            {{AvisarHostJs}}
             (function () {
-              var ultimo = -1;
+              var ultimo = '';
+              // Además del alto, la franja vertical del mapa: el host le cede a él los gestos que empiezan encima.
               function avisar() {
                 var h = Math.ceil(document.body.getBoundingClientRect().height);
-                if (h !== ultimo) { ultimo = h; window.location.href = '{{UrlAltura}}?h=' + h; }
+                var m = document.getElementById('map').getBoundingClientRect();
+                var q = 'h=' + h + '&mt=' + Math.floor(m.top + scrollY) + '&mb=' + Math.ceil(m.bottom + scrollY);
+                if (q !== ultimo) { ultimo = q; avisarHost('{{UrlAltura}}?' + q); }
               }
               window.addEventListener('load', () => {
                 if (window.ResizeObserver) new ResizeObserver(avisar).observe(document.body);

@@ -25,6 +25,7 @@ import org.w3c.dom.NodeList;
 
 public final class EurekaService {
     private static final String NS = "http://ws.monster.edu.ec/";
+    private static final String SERVIDOR_FALLO = "El servidor de EurekaBank tuvo un problema y no completó la operación. Inténtelo en unos minutos.";
 
     public static final String EMULATOR_URL = "http://10.0.2.2:8080/eurekabank-soap-java-servidor/WSEureka";
     public static final String HOTSPOT_URL = "http://192.168.137.1:8080/eurekabank-soap-java-servidor/WSEureka";
@@ -312,11 +313,15 @@ public final class EurekaService {
                     fabrica.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
                 } catch (Throwable ignored) {
                 }
-                Document respuesta = fabrica.newDocumentBuilder().parse(stream);
+                Document respuesta;
+                // Un 5xx sin SOAP Fault suele traer una página HTML de error que no se puede leer como XML.
+                try { respuesta = fabrica.newDocumentBuilder().parse(stream); }
+                catch (Exception e) { if (estado >= 500) throw new IOException(SERVIDOR_FALLO, e); throw e; }
                 if (estado >= 400) {
                     NodeList fallos = respuesta.getElementsByTagNameNS("*", "faultstring");
                     String detalle = fallos.getLength() == 0 ? "" : fallos.item(0).getTextContent().strip();
-                    throw new IOException(detalle.isBlank() ? "El servicio EurekaBank rechazó la operación." : detalle);
+                    throw new IOException(!detalle.isBlank() ? detalle
+                            : estado >= 500 ? SERVIDOR_FALLO : "El servicio EurekaBank rechazó la operación.");
                 }
                 return respuesta;
             }
