@@ -80,10 +80,11 @@ final class PantallasMashup {
             BigDecimal monto = importe(importe);
             if (monto == null) return;
             String o = (String) origen.getSelectedItem(), d = (String) destino.getSelectedItem();
+            if (o.equals(d)) { a.error("Elija dos monedas distintas."); return; }
             a.ejecutar(() -> controlador.convertirMoneda(o, d, monto), r -> {
                 TasaCambio tc = (TasaCambio) r;
                 resultado.setText(tc.montoOriginal() + " " + tc.origen() + " = " + tc.montoConvertido() + " " + tc.destino());
-                a.estado.setText("Tasa " + tc.tasa() + "  referencia " + tc.fecha());
+                a.exito("Tasa: 1 " + tc.origen() + " = " + tc.tasa() + " " + tc.destino() + " (referencia " + tc.fecha() + ")");
             });
         });
         t.addView(consultar);
@@ -146,12 +147,13 @@ final class PantallasMashup {
         pagar.setOnClickListener(v -> {
             Cuenta origen = (Cuenta) cuenta.getSelectedItem();
             String contenido = contenidoQr.getText().toString().trim();
+            if (origen == null) { a.error("Seleccione la cuenta con la que va a pagar."); return; }
+            if (contenido.isEmpty()) { a.error("Escanee o elija el código QR del comercio antes de pagar."); return; }
             BigDecimal monto = importe(importe);
-            if (origen == null || monto == null) return;
-            if (contenido.isEmpty()) { a.estado.setText("Elija un comercio o ingrese el código QR."); return; }
+            if (monto == null) return;
             new android.app.AlertDialog.Builder(a).setTitle("Confirmar pago")
-                    .setMessage("¿Pagar " + monto + " desde " + origen.numero() + "?")
-                    .setNegativeButton("Cancelar", null)
+                    .setMessage("¿Pagar " + monto + " al comercio con la cuenta " + origen.numero() + "?")
+                    .setNegativeButton("Cancelar", (d, w) -> a.info("Pago cancelado. No se movió dinero."))
                     .setPositiveButton("Pagar", (d, w) -> a.ejecutar(() -> {
                         PagoQr pago = controlador.pagarConQr(origen.numero(), contenido, monto);
                         controlador.refrescarCuentas();
@@ -163,7 +165,7 @@ final class PantallasMashup {
     /** Guarda en la galería (Imágenes/EurekaBank) el PNG tal como lo generó el servidor. */
     private void descargarQr() {
         if (qrPng == null) {
-            a.estado.setText("Elija un comercio para ver su código QR.");
+            a.error("Elija un comercio para ver su código QR.");
             return;
         }
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q
@@ -180,7 +182,7 @@ final class PantallasMashup {
                 throw new java.io.IOException("No se pudo guardar el QR: " + e.getMessage(), e);
             }
             return archivo;
-        }, r -> a.estado.setText("QR guardado en la galería."));
+        }, r -> a.exito("QR guardado en la galería."));
     }
 
     private void guardarEnGaleria(byte[] png, String archivo) throws java.io.IOException {
@@ -238,7 +240,7 @@ final class PantallasMashup {
         }
         android.net.Uri imagen = solicitud == SELECCIONAR_IMAGEN && datos != null ? datos.getData() : null;
         if (imagen == null || contenidoQr == null) return;
-        a.estado.setText("Enviando la imagen al banco para leer el QR…");
+        a.info("Enviando la imagen al banco para leer el QR…");
         int revision = ++revisionQr;
         a.ejecutar(() -> {
             byte[] foto = leerImagen(imagen);
@@ -278,7 +280,7 @@ final class PantallasMashup {
         comercioLeido.setText(datosComercio);
         importeQr.setEnabled(true);
         if (!codigo.matches("[0-9A-Fa-f]{64}")) {
-            a.estado.setText("Código QR leído. Elija la cuenta y el importe, y confirme.");
+            a.exito("Código QR leído. Elija la cuenta y el importe, y confirme.");
             return;
         }
         a.ejecutar(() -> controlador.resolverSolicitudPago(codigo), r -> {
@@ -289,9 +291,9 @@ final class PantallasMashup {
             importeQr.setEnabled(false);
             comercioLeido.setText(s.optString("establecimiento") + "\nRUC " + s.optString("ruc")
                     + "\nCobra " + s.optString("moneda") + " " + importe);
-            a.estado.setText(s.optBoolean("pagada") ? "Este cobro ya fue pagado."
-                    : s.optBoolean("vigente") ? "Cobro vigente hasta " + s.optString("expira").replace('T', ' ') + ". Confirme el pago."
-                    : "Este cobro venció; pida al comercio un código nuevo.");
+            if (s.optBoolean("pagada")) a.error("Este cobro ya fue pagado.");
+            else if (s.optBoolean("vigente")) a.info("Cobro vigente hasta " + s.optString("expira").replace('T', ' ') + ". Confirme el pago.");
+            else a.error("Este cobro venció; pida al comercio un código nuevo.");
         });
     }
 
@@ -336,7 +338,7 @@ final class PantallasMashup {
             Button historial = a.boton("Ver historial de pagos", false);
             historial.setOnClickListener(v -> historial());
             t.addView(historial);
-            if (aviso != null) a.estado.setText(aviso);
+            if (aviso != null) a.exito(aviso);
         });
     }
 
@@ -391,8 +393,8 @@ final class PantallasMashup {
         registrar.setOnClickListener(v -> {
             org.json.JSONObject datos = new org.json.JSONObject();
             try { for (int i = 0; i < campos.length; i++) datos.put(campos[i], entradas[i].getText().toString().trim()); }
-            catch (org.json.JSONException e) { a.estado.setText("Datos inválidos."); return; }
-            if (!datos.optString("ruc").matches("\\d{13}")) { a.estado.setText("El RUC debe tener 13 dígitos."); return; }
+            catch (org.json.JSONException e) { a.error("Revise los datos del comercio."); return; }
+            if (!datos.optString("ruc").matches("\\d{13}")) { a.error("El RUC debe tener exactamente 13 dígitos."); return; }
             a.ejecutar(() -> controlador.registrarEstablecimiento(datos), r -> {
                 org.json.JSONObject creado = (org.json.JSONObject) r;
                 emitirQr(creado);
@@ -427,7 +429,7 @@ final class PantallasMashup {
                     byte[] bytes = Base64.decode((String) b64, Base64.DEFAULT);
                     imagenQr.setImageBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.length));
                     imagenQr.setVisibility(android.view.View.VISIBLE);
-                    a.estado.setText(recienEmitido.has("idQr") ? "QR emitido. idQr=" + recienEmitido.optLong("idQr") + "; el anterior quedó inactivo."
+                    a.exito(recienEmitido.has("idQr") ? "QR emitido. idQr=" + recienEmitido.optLong("idQr") + "; el anterior quedó inactivo."
                             : "Comercio «" + recienEmitido.optString("nombre") + "» registrado con su primer QR ACTIVO.");
                 });
             }
@@ -487,19 +489,21 @@ final class PantallasMashup {
                     .setNegativeButton("Cerrar", null)
                     .setPositiveButton("Anular", (d, w) -> a.ejecutar(() -> {
                         boolean ok = controlador.anularPagoQr(p.referencia());
-                        avisoHistorial = ok ? "Pago anulado." : "No se pudo anular el pago.";
+                        avisoHistorial = ok ? "Pago anulado." : "\u26A0 No se pudo anular el pago.";
                         controlador.refrescarCuentas();
                         return controlador.listarPagosQr();
                     }, r2 -> mostrarListaPagos(lista, castPagos(r2)))).show());
             lista.addView(fila);
         }
-        if (aviso != null) a.estado.setText(aviso);
+        if (aviso != null && aviso.startsWith("\u26A0")) a.error(aviso.substring(2));
+        else if (aviso != null) a.exito(aviso);
     }
 
     void agencias() {
         LinearLayout t = pantalla("Agencias y Rutas", "Mapa con agencias, su ubicación (GPS o manual) y rutas alternativas por OSRM.");
         WebView web = new WebView(a);
         web.setLayoutParams(new LinearLayout.LayoutParams(-1, a.dp(640)));
+        final int[] zonaMapa = {0, 0}; // franja vertical del mapa en la página (px CSS = dp)
         web.addJavascriptInterface(new Object() {
             @android.webkit.JavascriptInterface
             public void alto(final int px) {
@@ -510,7 +514,20 @@ final class PantallasMashup {
                     web.setLayoutParams(lp);
                 });
             }
+
+            @android.webkit.JavascriptInterface
+            public void mapa(final int arriba, final int abajo) {
+                web.post(() -> { zonaMapa[0] = arriba; zonaMapa[1] = abajo; });
+            }
         }, "AndroidAltura");
+        // Un gesto que empieza sobre el mapa es del mapa (arrastre en cualquier dirección y zoom): la pantalla no lo intercepta.
+        web.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                float y = (e.getY() + v.getScrollY()) / v.getResources().getDisplayMetrics().density;
+                if (y >= zonaMapa[0] && y <= zonaMapa[1]) v.getParent().requestDisallowInterceptTouchEvent(true);
+            }
+            return false;
+        });
         WebSettings ws = web.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
@@ -541,9 +558,9 @@ final class PantallasMashup {
             @SuppressWarnings("unchecked") List<Agencia> datos = (List<Agencia>) r;
             try {
                 web.loadDataWithBaseURL("https://localhost/", MapaAgenciasHtml.generar(a, datos), "text/html", "utf-8", null);
-                a.estado.setText("Mapa cargado. Elija su punto de partida y una agencia.");
+                a.info("Mapa cargado. Elija su punto de partida y una agencia.");
             } catch (IOException ex) {
-                a.estado.setText("No se pudo cargar el mapa.");
+                a.error("No se pudo cargar el mapa. Vuelva a abrir Agencias y Rutas.");
             }
         });
     }
@@ -560,20 +577,20 @@ final class PantallasMashup {
     void alResultadoPermiso(int requestCode, int[] grantResults) {
         if (requestCode == PERMISO_GALERIA) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) descargarQr();
-            else a.estado.setText("Se necesita el permiso de almacenamiento para guardar el código QR.");
+            else a.error("Se necesita el permiso de almacenamiento para guardar el código QR. Actívelo en los ajustes del teléfono.");
             return;
         }
         if (requestCode == PERMISO_CAMARA_VIVO) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 escanearEnVivo();
-            } else a.estado.setText("Se necesita el permiso de cámara para escanear el código QR.");
+            } else a.error("Se necesita el permiso de cámara para escanear el código QR. Actívelo en los ajustes del teléfono.");
             return;
         }
         if (requestCode != PERMISO_UBICACION) return;
         boolean ok = false;
         for (int g : grantResults) if (g == PackageManager.PERMISSION_GRANTED) ok = true;
         if (ok) alPermisoUbicacion.run();
-        else a.estado.setText("Sin permiso de ubicación: use la posición manual o la ESPE.");
+        else a.info("Sin permiso de ubicación: marque su punto de partida en el mapa o ingrese coordenadas.");
     }
 
     /** Literal JS seguro: se escapan comillas y "<" para que ningún dato cierre la etiqueta script. */
@@ -614,7 +631,7 @@ final class PantallasMashup {
         } catch (NumberFormatException ignorada) {
             // Se informa abajo.
         }
-        a.estado.setText("Ingrese un importe positivo con hasta 2 decimales.");
+        a.error(ec.edu.monster.controlador.MensajeError.IMPORTE);
         return null;
     }
 

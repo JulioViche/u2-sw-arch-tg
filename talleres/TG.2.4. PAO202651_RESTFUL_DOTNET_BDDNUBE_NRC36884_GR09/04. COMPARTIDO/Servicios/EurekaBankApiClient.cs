@@ -273,7 +273,8 @@ public sealed class EurekaBankApiClient(HttpClient httpClient) : IEurekaBankApiC
             System.Net.HttpStatusCode.Unauthorized => "La sesión caducó. Inicie sesión nuevamente.",
             System.Net.HttpStatusCode.Forbidden => "Esta operación requiere el rol ADMIN.",
             System.Net.HttpStatusCode.NotFound => "Recurso no encontrado.",
-            _ => $"El servidor respondió {(int)response.StatusCode} ({response.ReasonPhrase})."
+            >= System.Net.HttpStatusCode.InternalServerError => "El servidor de EurekaBank tuvo un problema y no completó la operación. Inténtelo en unos minutos.",
+            _ => $"El servidor rechazó la solicitud (HTTP {(int)response.StatusCode})."
         };
         throw new HttpRequestException(mensaje, null, response.StatusCode);
     }

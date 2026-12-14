@@ -291,6 +291,25 @@ abstract class VistaBaseActivity extends Activity {
         Toast.makeText(this, textoMsg, Toast.LENGTH_LONG).show();
     }
 
+    /** Avisos al usuario en una etiqueta: verde si salió bien, rojo si falló, gris si solo informa. */
+    final void exito(TextView vista, String valor) { avisar(vista, "\u2713 " + valor, Color.rgb(21, 128, 61)); }
+    final void error(TextView vista, String valor) { avisar(vista, "\u26A0 " + valor, Color.rgb(185, 28, 28)); }
+    final void info(TextView vista, String valor) { avisar(vista, valor, muted); }
+
+    private void avisar(TextView vista, String valor, int color) {
+        vista.setTextColor(color);
+        vista.setText(valor);
+    }
+
+    /** Pide confirmación antes de mover dinero; {@code alConfirmar} solo corre si el usuario acepta. */
+    final void confirmar(String titulo, String detalle, String accion, Runnable alConfirmar, Runnable alCancelar) {
+        new android.app.AlertDialog.Builder(this).setTitle(titulo).setMessage(detalle)
+                .setPositiveButton(accion, (d, w) -> alConfirmar.run())
+                .setNegativeButton("Cancelar", (d, w) -> alCancelar.run())
+                .setOnCancelListener(d -> alCancelar.run())
+                .show();
+    }
+
     final void esperar(Button boton) {
         boton.setEnabled(false);
         boton.setText("Procesando...");

@@ -39,26 +39,27 @@ public final class RetirosActivity extends VistaBaseActivity {
     private void registrar() {
         String textoImporte = importe.getText().toString().trim();
         if (textoImporte.isEmpty()) {
-            resultado.setText("Ingrese un importe a retirar.");
+            error(resultado, "Ingrese un importe a retirar.");
             return;
         }
 
         try {
-            BigDecimal valor = new BigDecimal(textoImporte);
-            if (valor.compareTo(BigDecimal.ZERO) <= 0) {
-                resultado.setText("El importe debe ser mayor a cero.");
+            BigDecimal valor = new BigDecimal(textoImporte.replace(',', '.'));
+            if (valor.compareTo(BigDecimal.ZERO) <= 0 || valor.scale() > 2) {
+                error(resultado, ec.edu.monster.controlador.MensajeError.IMPORTE);
                 return;
             }
             if (cuentaActiva.saldo() != null && valor.compareTo(cuentaActiva.saldo()) > 0) {
-                resultado.setText("Saldo insuficiente. Saldo disponible: " + cuentaActiva.simbolo() + " " + cuentaActiva.saldoFormateado());
+                error(resultado, "Saldo insuficiente: dispone de " + cuentaActiva.simbolo() + " " + cuentaActiva.saldoFormateado() + ".");
                 return;
             }
         } catch (NumberFormatException e) {
-            resultado.setText("Ingrese un número decimal válido.");
+            error(resultado, ec.edu.monster.controlador.MensajeError.IMPORTE);
             return;
         }
 
         esperar(retirar);
+        info(resultado, "Registrando el retiro…");
         controlador.registrarRetiro(token, cuentaActiva.numero(), textoImporte, exito -> {
             if (exito) {
                 // Actualizar inmediatamente montos en pantalla desde la base de datos
@@ -71,17 +72,16 @@ public final class RetirosActivity extends VistaBaseActivity {
                             break;
                         }
                     }
-                    resultado.setText("¡Retiro registrado con éxito!\nNuevo saldo disponible: " + cuentaActiva.simbolo() + " " + cuentaActiva.saldoFormateado());
+                    exito(resultado, "Retiro registrado.\nNuevo saldo disponible: " + cuentaActiva.simbolo() + " " + cuentaActiva.saldoFormateado());
                     importe.setText("");
-                    mensaje("Retiro registrado con éxito.");
                 }, null);
             } else {
                 listo(retirar, "Registrar retiro");
-                mensaje("El servidor rechazó el retiro. Verifique saldo suficiente.");
+                error(resultado, "El servidor rechazó el retiro. Verifique su saldo disponible.");
             }
         }, error -> {
             listo(retirar, "Registrar retiro");
-            mensaje(error);
+            error(resultado, error);
             if (error.contains("sesión caducó")) {
                 startActivity(new Intent(this, LoginActivity.class));
                 finish();

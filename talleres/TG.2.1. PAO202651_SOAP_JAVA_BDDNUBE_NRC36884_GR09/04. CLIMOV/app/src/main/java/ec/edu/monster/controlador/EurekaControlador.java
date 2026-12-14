@@ -34,7 +34,7 @@ public final class EurekaControlador {
         RED.execute(() -> {
             try {
                 if (usuario == null || usuario.isBlank() || contrasena == null || contrasena.isEmpty()) {
-                    if (error != null) UI.post(() -> error.accept("Ingrese usuario y contrasena."));
+                    if (error != null) UI.post(() -> error.accept("Ingrese usuario y contraseña."));
                     else UI.post(() -> respuesta.accept(null));
                     return;
                 }
@@ -46,7 +46,7 @@ public final class EurekaControlador {
                     else UI.post(() -> respuesta.accept(null));
                 }
             } catch (IOException e) {
-                if (error != null) UI.post(() -> error.accept("No se pudo conectar con el servidor. Verifique que esté en ejecución."));
+                if (error != null) UI.post(() -> error.accept(MensajeError.de(e, MensajeError.SIN_CONEXION)));
                 else UI.post(() -> respuesta.accept(null));
             }
         });
@@ -63,7 +63,7 @@ public final class EurekaControlador {
                 List<Movimiento> resultado = servicio.traerMovimientos(token, cuenta.strip());
                 UI.post(() -> respuesta.accept(resultado));
             } catch (IOException | RuntimeException e) {
-                UI.post(() -> error.accept(tokenExpirado(e) ? "La sesión caducó. Inicie sesión nuevamente." : "No se pudieron consultar los movimientos."));
+                UI.post(() -> error.accept(MensajeError.de(e, "No se pudieron consultar los movimientos.")));
             }
         });
     }
@@ -81,8 +81,7 @@ public final class EurekaControlador {
                 }
                 UI.post(() -> respuesta.accept(historial));
             } catch (IOException | RuntimeException e) {
-                UI.post(() -> error.accept(tokenExpirado(e) ? "La sesión caducó. Inicie sesión nuevamente."
-                        : "No se pudo cargar el historial de movimientos."));
+                UI.post(() -> error.accept(MensajeError.de(e, "No se pudo cargar el historial de movimientos.")));
             }
         });
     }
@@ -93,7 +92,8 @@ public final class EurekaControlador {
                 List<Cuenta> cuentas = servicio.traerCuentas(token);
                 UI.post(() -> respuesta.accept(cuentas));
             } catch (IOException | RuntimeException e) {
-                UI.post(() -> error.accept(tokenExpirado(e) ? "La sesión caducó. Inicie sesión nuevamente." : "No se pudieron cargar las cuentas."));
+                // Tras un depósito o retiro se recargan las cuentas sin manejador de error: no hay a quién avisar.
+                if (error != null) UI.post(() -> error.accept(MensajeError.de(e, "No se pudieron cargar las cuentas.")));
             }
         });
     }
@@ -103,7 +103,7 @@ public final class EurekaControlador {
         try {
             if (cuenta == null || cuenta.isBlank() || cuenta.strip().length() > 8)
                 throw new IllegalArgumentException("Ingrese una cuenta válida de hasta 8 caracteres.");
-            BigDecimal importe = new BigDecimal(texto.strip()).setScale(2, RoundingMode.UNNECESSARY);
+            BigDecimal importe = new BigDecimal(texto.strip().replace(',', '.')).setScale(2, RoundingMode.UNNECESSARY);
             if (importe.signum() <= 0 || importe.precision() > 12)
                 throw new IllegalArgumentException("El importe debe ser positivo y no superar 10 dígitos.");
             RED.execute(() -> {
@@ -112,11 +112,11 @@ public final class EurekaControlador {
                     UI.post(() -> respuesta.accept(resultado));
                 }
                 catch (IOException | RuntimeException e) {
-                    UI.post(() -> error.accept(tokenExpirado(e) ? "La sesión caducó. Inicie sesión nuevamente." : "Resultado incierto. Consulte movimientos antes de reintentar."));
+                    UI.post(() -> error.accept(errorDinero(e)));
                 }
             });
         } catch (NumberFormatException | ArithmeticException e) {
-            error.accept("Ingrese un importe válido con máximo dos decimales.");
+            error.accept(MensajeError.IMPORTE);
         } catch (IllegalArgumentException e) { error.accept(e.getMessage()); }
     }
 
@@ -125,7 +125,7 @@ public final class EurekaControlador {
         try {
             if (cuenta == null || cuenta.isBlank() || cuenta.strip().length() > 8)
                 throw new IllegalArgumentException("Ingrese una cuenta válida de hasta 8 caracteres.");
-            BigDecimal importe = new BigDecimal(texto.strip()).setScale(2, RoundingMode.UNNECESSARY);
+            BigDecimal importe = new BigDecimal(texto.strip().replace(',', '.')).setScale(2, RoundingMode.UNNECESSARY);
             if (importe.signum() <= 0 || importe.precision() > 12)
                 throw new IllegalArgumentException("El importe debe ser positivo y no superar 10 dígitos.");
             RED.execute(() -> {
@@ -134,11 +134,11 @@ public final class EurekaControlador {
                     UI.post(() -> respuesta.accept(resultado));
                 }
                 catch (IOException | RuntimeException e) {
-                    UI.post(() -> error.accept(tokenExpirado(e) ? "La sesión caducó. Inicie sesión nuevamente." : "Resultado incierto. Consulte movimientos antes de reintentar."));
+                    UI.post(() -> error.accept(errorDinero(e)));
                 }
             });
         } catch (NumberFormatException | ArithmeticException e) {
-            error.accept("Ingrese un importe válido con máximo dos decimales.");
+            error.accept(MensajeError.IMPORTE);
         } catch (IllegalArgumentException e) { error.accept(e.getMessage()); }
     }
 
@@ -150,7 +150,7 @@ public final class EurekaControlador {
                     || destino == null || !destino.matches("[0-9]{8}"))
                 throw new IllegalArgumentException("Ingrese dos cuentas válidas de 8 dígitos.");
             if (origen.equals(destino)) throw new IllegalArgumentException("Las cuentas deben ser distintas.");
-            BigDecimal importe = new BigDecimal(texto.strip()).setScale(2, RoundingMode.UNNECESSARY);
+            BigDecimal importe = new BigDecimal(texto.strip().replace(',', '.')).setScale(2, RoundingMode.UNNECESSARY);
             if (importe.signum() <= 0 || importe.precision() > 12)
                 throw new IllegalArgumentException("El importe debe ser positivo y no superar 10 dígitos.");
             RED.execute(() -> {
@@ -158,11 +158,11 @@ public final class EurekaControlador {
                     boolean resultado = servicio.transferir(token, origen, destino, importe, clave);
                     UI.post(() -> respuesta.accept(resultado));
                 } catch (IOException | RuntimeException e) {
-                    UI.post(() -> error.accept(tokenExpirado(e) ? "La sesión caducó. Inicie sesión nuevamente." : "No se confirmó la transferencia. Reintente sin cambiar los datos."));
+                    UI.post(() -> error.accept(errorDinero(e)));
                 }
             });
         } catch (NumberFormatException | ArithmeticException e) {
-            error.accept("Ingrese un importe válido con máximo dos decimales.");
+            error.accept(MensajeError.IMPORTE);
         } catch (IllegalArgumentException e) { error.accept(e.getMessage()); }
     }
 
@@ -173,18 +173,19 @@ public final class EurekaControlador {
     public void convertirMoneda(String token, String origen, String destino, String montoTxt,
                                 Consumer<TasaCambio> respuesta, Consumer<String> error) {
         try {
-            BigDecimal monto = new BigDecimal(montoTxt.strip());
-            if (monto.signum() <= 0) throw new IllegalArgumentException("El monto debe ser positivo.");
+            BigDecimal monto = new BigDecimal(montoTxt.strip().replace(',', '.'));
+            if (monto.signum() <= 0) throw new IllegalArgumentException("Ingrese un monto mayor a cero.");
+            if (origen != null && origen.equals(destino)) throw new IllegalArgumentException("Elija dos monedas distintas.");
             RED.execute(() -> {
                 try {
                     TasaCambio res = servicio.convertirMoneda(token, origen, destino, monto);
                     UI.post(() -> respuesta.accept(res));
                 } catch (IOException | RuntimeException e) {
-                    UI.post(() -> error.accept(e.getMessage() != null ? e.getMessage() : "Error al convertir moneda."));
+                    UI.post(() -> error.accept(MensajeError.de(e, "No se pudo convertir la moneda. Inténtelo de nuevo.")));
                 }
             });
         } catch (NumberFormatException e) {
-            error.accept("Ingrese un monto numérico válido.");
+            error.accept("Ingrese un monto numérico válido (por ejemplo 100.00).");
         } catch (IllegalArgumentException e) {
             error.accept(e.getMessage());
         }
@@ -196,7 +197,7 @@ public final class EurekaControlador {
                 List<Agencia> lista = servicio.listarAgencias(token);
                 UI.post(() -> respuesta.accept(lista));
             } catch (IOException | RuntimeException e) {
-                UI.post(() -> error.accept("No se pudieron cargar las agencias."));
+                UI.post(() -> error.accept(MensajeError.de(e, "No se pudieron cargar las agencias.")));
             }
         });
     }
@@ -212,7 +213,7 @@ public final class EurekaControlador {
                     pagosCb.accept(pagos);
                 });
             } catch (IOException | RuntimeException e) {
-                UI.post(() -> error.accept("No se pudieron cargar los datos de Pagos QR."));
+                UI.post(() -> error.accept(MensajeError.de(e, "No se pudieron cargar los datos de Pagos QR.")));
             }
         });
     }
@@ -236,7 +237,7 @@ public final class EurekaControlador {
                 String tokenQr = servicio.leerQr(token, base64);
                 UI.post(() -> respuesta.accept(tokenQr, imagen));
             } catch (Exception e) {
-                UI.post(() -> error.accept(e.getMessage() != null ? e.getMessage() : "No se pudo leer el código QR."));
+                UI.post(() -> error.accept(MensajeError.de(e, "No se pudo leer el código QR. Pruebe con una foto más nítida.")));
             }
         });
     }
@@ -248,7 +249,7 @@ public final class EurekaControlador {
                 var solicitud = servicio.resolverSolicitudPago(token, tokenSolicitud);
                 UI.post(() -> respuesta.accept(solicitud));
             } catch (IOException | RuntimeException e) {
-                UI.post(() -> error.accept(e.getMessage() != null ? e.getMessage() : "No se pudo consultar el cobro."));
+                UI.post(() -> error.accept(MensajeError.de(e, "No se pudo consultar el cobro.")));
             }
         });
     }
@@ -256,18 +257,19 @@ public final class EurekaControlador {
     public void pagarConQr(String token, String cuentaOrigen, String tokenQr, String importeTxt,
                            Consumer<PagoQr> respuesta, Consumer<String> error) {
         try {
-            BigDecimal importe = new BigDecimal(importeTxt.strip());
-            if (importe.signum() <= 0) throw new IllegalArgumentException("El importe debe ser positivo.");
+            if (tokenQr == null || tokenQr.isBlank()) throw new IllegalArgumentException("Escanee o elija el código QR del comercio antes de pagar.");
+            BigDecimal importe = new BigDecimal(importeTxt.strip().replace(',', '.'));
+            if (importe.signum() <= 0 || importe.scale() > 2) throw new IllegalArgumentException(MensajeError.IMPORTE);
             RED.execute(() -> {
                 try {
                     PagoQr pago = servicio.pagarConQr(token, cuentaOrigen, tokenQr, importe, UUID.randomUUID().toString());
                     UI.post(() -> respuesta.accept(pago));
                 } catch (IOException | RuntimeException e) {
-                    UI.post(() -> error.accept(e.getMessage() != null ? e.getMessage() : "Error al procesar el pago QR."));
+                    UI.post(() -> error.accept(MensajeError.de(e, "No se pudo procesar el pago QR. Revise su historial antes de reintentar.")));
                 }
             });
         } catch (NumberFormatException e) {
-            error.accept("Ingrese un importe válido.");
+            error.accept(MensajeError.IMPORTE);
         } catch (IllegalArgumentException e) {
             error.accept(e.getMessage());
         }
@@ -279,14 +281,15 @@ public final class EurekaControlador {
                 boolean ok = servicio.anularPagoQr(token, referencia);
                 UI.post(() -> respuesta.accept(ok));
             } catch (IOException | RuntimeException e) {
-                UI.post(() -> error.accept("No se pudo anular el pago QR."));
+                UI.post(() -> error.accept(MensajeError.de(e, "No se pudo anular el pago QR.")));
             }
         });
     }
 
-    private static boolean tokenExpirado(Throwable error) {
-        for (Throwable actual = error; actual != null; actual = actual.getCause())
-            if (actual.getMessage() != null && actual.getMessage().contains("Token ausente, inválido o caducado")) return true;
-        return false;
+    /** Con dinero de por medio, un corte a mitad no dice si se registró: se pide revisar antes de reintentar. */
+    private static String errorDinero(Throwable e) {
+        String m = MensajeError.de(e, "No se confirmó la operación. Consulte sus movimientos antes de reintentar.");
+        return m.equals(MensajeError.TIEMPO) || m.equals(MensajeError.COMUNICACION)
+                ? "No se confirmó la operación. Consulte sus movimientos antes de reintentar." : m;
     }
 }

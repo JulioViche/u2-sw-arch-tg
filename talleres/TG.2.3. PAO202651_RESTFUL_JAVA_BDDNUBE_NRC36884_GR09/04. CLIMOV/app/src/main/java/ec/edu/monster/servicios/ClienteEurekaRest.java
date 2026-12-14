@@ -185,7 +185,7 @@ public final class ClienteEurekaRest {
         HttpURLConnection conexion = abrir("POST", "/logout", new JSONObject(), token);
         try {
             int estado = conexion.getResponseCode();
-            if (estado < 200 || estado >= 300) throw new IOException("El servidor respondió HTTP " + estado + ".");
+            if (estado < 200 || estado >= 300) throw new IOException(mensajeError(estado, ""));
         } finally { conexion.disconnect(); }
     }
 
@@ -396,13 +396,14 @@ public final class ClienteEurekaRest {
         String detalle = "";
         try { detalle = new JSONObject(cuerpo).optString("error", ""); } catch (org.json.JSONException ignorada) { }
         if (!detalle.isBlank()) return detalle;
-        return estado == 403 ? "No tiene permiso para esta operación (HTTP 403)." : "El servidor respondió HTTP " + estado + ".";
+        if (estado == 403) return "No tiene permiso para esta operación (HTTP 403).";
+        return estado >= 500 ? "El servidor de EurekaBank tuvo un problema y no completó la operación. Inténtelo en unos minutos." : "El servidor rechazó la solicitud (HTTP " + estado + ").";
     }
 
     private static String leerRespuesta(HttpURLConnection conexion) throws IOException {
         int estado = conexion.getResponseCode();
         InputStream flujo = estado >= 200 && estado < 300 ? conexion.getInputStream() : conexion.getErrorStream();
-        if (flujo == null) throw new IOException("El servidor respondió HTTP " + estado + ".");
+        if (flujo == null) throw new IOException(mensajeError(estado, ""));
         try (BufferedReader lector = new BufferedReader(new InputStreamReader(flujo, StandardCharsets.UTF_8))) {
             StringBuilder texto = new StringBuilder();
             String linea;

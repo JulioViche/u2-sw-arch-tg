@@ -40,11 +40,12 @@ public final class DepositosActivity extends VistaBaseActivity {
     private void registrar() {
         String textoImporte = importe.getText().toString().trim();
         if (textoImporte.isEmpty()) {
-            resultado.setText("Ingrese un importe a depositar.");
+            error(resultado, "Ingrese un importe a depositar.");
             return;
         }
 
         esperar(depositar);
+        info(resultado, "Registrando el depósito…");
         controlador.registrarDeposito(token, cuentaActiva.numero(), textoImporte, exito -> {
             if (exito) {
                 // Actualizar inmediatamente montos en pantalla desde la base de datos
@@ -57,17 +58,16 @@ public final class DepositosActivity extends VistaBaseActivity {
                             break;
                         }
                     }
-                    resultado.setText("¡Depósito registrado con éxito!\nNuevo saldo disponible: " + cuentaActiva.simbolo() + " " + cuentaActiva.saldoFormateado());
+                    exito(resultado, "Depósito registrado.\nNuevo saldo disponible: " + cuentaActiva.simbolo() + " " + cuentaActiva.saldoFormateado());
                     importe.setText("");
-                    mensaje("Depósito registrado con éxito.");
                 }, null);
             } else {
                 listo(depositar, "Registrar depósito");
-                mensaje("El servidor rechazó el depósito.");
+                error(resultado, "El servidor rechazó el depósito. Verifique que la cuenta esté activa.");
             }
         }, error -> {
             listo(depositar, "Registrar depósito");
-            mensaje(error);
+            error(resultado, error);
             if (error.contains("sesión caducó")) {
                 startActivity(new Intent(this, LoginActivity.class));
                 finish();

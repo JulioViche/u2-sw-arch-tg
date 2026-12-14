@@ -38,6 +38,7 @@ public final class AgenciasActivity extends VistaBaseActivity {
         LinearLayout.LayoutParams lpWeb = margen(dp(12));
         lpWeb.height = dp(640);
         web.setLayoutParams(lpWeb);
+        final int[] zonaMapa = {0, 0}; // franja vertical del mapa en la página (px CSS = dp)
         web.addJavascriptInterface(new Object() {
             @android.webkit.JavascriptInterface
             public void alto(final int px) {
@@ -48,7 +49,20 @@ public final class AgenciasActivity extends VistaBaseActivity {
                     web.setLayoutParams(lp);
                 });
             }
+
+            @android.webkit.JavascriptInterface
+            public void mapa(final int arriba, final int abajo) {
+                web.post(() -> { zonaMapa[0] = arriba; zonaMapa[1] = abajo; });
+            }
         }, "AndroidAltura");
+        // Un gesto que empieza sobre el mapa es del mapa (arrastre en cualquier dirección y zoom): la pantalla no lo intercepta.
+        web.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                float y = (e.getY() + v.getScrollY()) / v.getResources().getDisplayMetrics().density;
+                if (y >= zonaMapa[0] && y <= zonaMapa[1]) v.getParent().requestDisallowInterceptTouchEvent(true);
+            }
+            return false;
+        });
         WebSettings ws = web.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
@@ -79,8 +93,7 @@ public final class AgenciasActivity extends VistaBaseActivity {
 
         pedirUbicacion();
         controlador.listarAgencias(token, agencias -> cargarMapa(agencias == null ? Collections.<Agencia>emptyList() : agencias), msg -> {
-            estado.setText(msg);
-            mensaje(msg);
+            error(estado, msg);
         });
     }
 
@@ -94,9 +107,9 @@ public final class AgenciasActivity extends VistaBaseActivity {
     private void cargarMapa(List<Agencia> agencias) {
         try {
             web.loadDataWithBaseURL("https://localhost/", MapaAgenciasHtml.generar(this, agencias), "text/html", "utf-8", null);
-            estado.setText("Mapa cargado. Elija su punto de partida y una agencia.");
+            info(estado, "Mapa cargado. Elija su punto de partida y una agencia.");
         } catch (IOException e) {
-            estado.setText("No se pudo cargar el mapa.");
+            error(estado, "No se pudo cargar el mapa. Vuelva a abrir Agencias y Rutas.");
         }
     }
 }

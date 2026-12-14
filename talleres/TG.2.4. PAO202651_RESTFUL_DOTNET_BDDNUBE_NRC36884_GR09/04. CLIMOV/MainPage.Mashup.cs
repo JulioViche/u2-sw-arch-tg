@@ -21,10 +21,12 @@ public partial class MainPage
             if ((TokenQrEntry.Text?.Trim() ?? "") != codigo) return; // el usuario ya cambió el código
             ImporteQrEntry.Text = s.Importe.ToString("0.00", CultureInfo.InvariantCulture);
             ImporteQrEntry.IsEnabled = false;
-            MensajePagosQr.Text = $"{s.Establecimiento} cobra {s.Moneda} {ImporteQrEntry.Text} — "
-                + (s.Pagada ? "ya fue pagado." : s.Vigente ? $"vence {s.Expira.Replace('T', ' ')}." : "venció; pida un código nuevo.");
+            var cobro = $"{s.Establecimiento} cobra {s.Moneda} {ImporteQrEntry.Text}";
+            if (s.Pagada) Avisos.Error(MensajePagosQr, $"{cobro}: este cobro ya fue pagado.");
+            else if (!s.Vigente) Avisos.Error(MensajePagosQr, $"{cobro}: el código venció. Pida al comercio uno nuevo.");
+            else Avisos.Info(MensajePagosQr, $"{cobro}. Vence {s.Expira.Replace('T', ' ')}.");
         }
-        catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
+        catch (Exception ex) { Avisos.Error(MensajePagosQr, ex); }
     }
 
     private static readonly Color ColorTexto = Color.FromArgb("#211933");
@@ -61,7 +63,7 @@ public partial class MainPage
                 ContenedorPerfil.Children.Add(Dato(etiqueta, valor));
             BtnAdminQr.IsVisible = p.EsAdmin;
         }
-        catch (Exception ex) { MensajeGlobal.Text = ex.Message; }
+        catch (Exception ex) { Avisos.Error(MensajeGlobal, ex); }
     }
 
     private async Task MostrarComprobanteAsync(string referencia)
@@ -84,7 +86,7 @@ public partial class MainPage
                 ContenedorComprobante.Children.Add(Dato(etiqueta, valor));
             PanelComprobante.IsVisible = true;
         }
-        catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
+        catch (Exception ex) { Avisos.Error(MensajePagosQr, ex); }
     }
 
     // Escaneo en vivo: el QR se decodifica en el teléfono, sin enviar foto al servidor.
@@ -92,7 +94,7 @@ public partial class MainPage
     {
         if (await Permissions.RequestAsync<Permissions.Camera>() != PermissionStatus.Granted)
         {
-            MensajePagosQr.Text = "Se necesita permiso de cámara para escanear el QR.";
+            Avisos.Error(MensajePagosQr, "Se necesita permiso de cámara para escanear el QR. Actívelo en los ajustes del teléfono.");
             return;
         }
         try
@@ -101,11 +103,11 @@ public partial class MainPage
             if (texto is null) return;
             var codigo = EscaneoQrPage.ExtraerToken(texto);
             if (string.IsNullOrWhiteSpace(codigo)) return;
-            MensajePagosQr.Text = "Código QR leído.";
+            Avisos.Exito(MensajePagosQr, "Código QR leído. Revise el importe y pulse Pagar.");
             TokenQrEntry.Text = codigo;
             await ActualizarVistaQrAsync(codigo, null);
         }
-        catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
+        catch (Exception ex) { Avisos.Error(MensajePagosQr, ex); }
     }
 
     // RF13: la foto (cámara o galería) se envía al servidor, que decodifica el QR.
@@ -129,7 +131,7 @@ public partial class MainPage
         {
             var foto = await obtenerFoto();
             if (foto is null) return;
-            MensajePagosQr.Text = "Leyendo el código QR en el servidor…";
+            Avisos.Info(MensajePagosQr, "Leyendo el código QR en el servidor…");
             var revision = ++_revisionVistaQr;
             using var flujo = await foto.OpenReadAsync();
             using var memoria = new MemoryStream();
@@ -138,11 +140,11 @@ public partial class MainPage
             var lectura = await _controlador.LeerQrAsync(bytes);
             var codigo = lectura.TokenQr;
             if (revision != _revisionVistaQr || !PanelPagosQr.IsVisible || string.IsNullOrWhiteSpace(codigo)) return;
-            MensajePagosQr.Text = "Código QR leído.";
+            Avisos.Exito(MensajePagosQr, "Código QR leído. Revise el importe y pulse Pagar.");
             TokenQrEntry.Text = codigo;
             await ActualizarVistaQrAsync(codigo, lectura.Establecimiento.Nombre, bytes);
         }
-        catch (Exception ex) { MensajePagosQr.Text = $"Error: {ex.Message}"; }
+        catch (Exception ex) { Avisos.Error(MensajePagosQr, ex); }
     }
 
     private async void IrAAdminQr_Clicked(object? sender, EventArgs e)
@@ -180,22 +182,22 @@ public partial class MainPage
                         try
                         {
                             var nuevo = await _controlador.EmitirCodigoQrAsync(idComercio);
-                            MensajeAdminQr.Text = $"Nuevo QR emitido para {nuevo.Establecimiento}. El anterior quedó INACTIVO.";
+                            Avisos.Exito(MensajeAdminQr, $"Nuevo QR emitido para {nuevo.Establecimiento}. El anterior quedó INACTIVO.");
                             await CargarCodigosQrAsync();
                         }
-                        catch (Exception ex) { MensajeAdminQr.Text = $"Error: {ex.Message}"; }
+                        catch (Exception ex) { Avisos.Error(MensajeAdminQr, ex); }
                     };
                     info.Children.Add(emitir);
                     var descargar = new Button { Text = "Descargar QR", Style = (Style)Application.Current!.Resources["BotonSecundario"] };
                     var archivo = ArchivoQr.Nombre(q.Establecimiento, q.TokenQr);
-                    descargar.Clicked += async (_, _) => MensajeAdminQr.Text = await GaleriaQr.GuardarAsync(bytes, archivo);
+                    descargar.Clicked += async (_, _) => Avisos.Info(MensajeAdminQr, await GaleriaQr.GuardarAsync(bytes, archivo));
                     info.Children.Add(descargar);
                 }
                 fila.Add(info, 1);
                 ContenedorCodigosQr.Children.Add(new Border { Style = (Style)Application.Current!.Resources["Tarjeta"], Content = fila });
             }
         }
-        catch (Exception ex) { MensajeAdminQr.Text = $"Error: {ex.Message}"; }
+        catch (Exception ex) { Avisos.Error(MensajeAdminQr, ex); }
     }
 
     private async void RegistrarComercio_Clicked(object? sender, EventArgs e)
@@ -207,10 +209,10 @@ public partial class MainPage
                 ComercioTelefono.Text?.Trim(), ComercioCorreo.Text?.Trim(), ComercioCuenta.Text?.Trim() ?? ""));
             foreach (var campo in new[] { ComercioNombre, ComercioRuc, ComercioDireccion, ComercioTelefono, ComercioCorreo, ComercioCuenta })
                 campo.Text = "";
-            MensajeAdminQr.Text = $"Comercio {comercio.Nombre} registrado con su primer QR activo.";
+            Avisos.Exito(MensajeAdminQr, $"Comercio {comercio.Nombre} registrado con su primer QR activo.");
             await CargarCodigosQrAsync();
         }
-        catch (Exception ex) { MensajeAdminQr.Text = $"Error: {ex.Message}"; }
+        catch (Exception ex) { Avisos.Error(MensajeAdminQr, ex); }
     }
 
     /// <summary>Carga el mapa del cliente web dentro del panel de agencias (sin ventana modal).</summary>
@@ -227,8 +229,9 @@ public partial class MainPage
         {
             // La página informa su alto: el WebView crece con su contenido y el scroll lo hace el ScrollView de la pantalla.
             args.Cancel = true;
-            var partes = args.Url.Split("?h=");
-            if (partes.Length == 2 && int.TryParse(partes[1], out var alto)) MapaAgenciasWebView.HeightRequest = alto;
+            var datos = System.Web.HttpUtility.ParseQueryString(new Uri(args.Url).Query);
+            if (int.TryParse(datos["h"], out var alto)) MapaAgenciasWebView.HeightRequest = alto;
+            if (int.TryParse(datos["mt"], out var arriba) && int.TryParse(datos["mb"], out var abajo)) MauiProgram.ZonaMapa = (arriba, abajo);
             return;
         }
         if (args.Url.StartsWith("https://www.google.com/maps/", StringComparison.OrdinalIgnoreCase))

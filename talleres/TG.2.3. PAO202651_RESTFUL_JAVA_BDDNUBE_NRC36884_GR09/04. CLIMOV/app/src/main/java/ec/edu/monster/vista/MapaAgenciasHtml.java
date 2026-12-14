@@ -1,7 +1,9 @@
 package ec.edu.monster.vista;
 
 import android.content.Context;
+import android.util.Base64;
 import ec.edu.monster.modelo.Agencia;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -18,6 +20,9 @@ final class MapaAgenciasHtml {
         // Los datos van al final: así el contenido de las agencias nunca se vuelve a reemplazar.
         return PLANTILLA.replace("__CSS__", leer(contexto, "mapa.css"))
                 .replace("__JS__", leer(contexto, "mapa.js"))
+                .replace("__LEAFLET_CSS__", leafletCss(contexto))
+                .replace("__LEAFLET_JS__", leer(contexto, "leaflet/leaflet.js"))
+                .replace("__LEAFLET_ICONOS__", leafletIconos(contexto))
                 .replace("__DATOS__", json(agencias));
     }
 
@@ -50,9 +55,45 @@ final class MapaAgenciasHtml {
     }
 
     private static String leer(Context contexto, String nombre) throws IOException {
+        return new String(leerBytes(contexto, nombre), StandardCharsets.UTF_8);
+    }
+
+    private static byte[] leerBytes(Context contexto, String nombre) throws IOException {
         try (InputStream in = contexto.getAssets().open("mapa/" + nombre)) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            ByteArrayOutputStream salida = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int leidos;
+            while ((leidos = in.read(buffer)) != -1) {
+                salida.write(buffer, 0, leidos);
+            }
+            return salida.toByteArray();
         }
+    }
+
+    private static String leafletCss(Context contexto) throws IOException {
+        String css = leer(contexto, "leaflet/leaflet.css");
+        for (String imagen : new String[]{"layers.png", "layers-2x.png", "marker-icon.png"}) {
+            css = css.replace("url(images/" + imagen + ")", "url(" + datosImagen(contexto, imagen) + ")");
+        }
+        return css;
+    }
+
+    private static String leafletIconos(Context contexto) throws IOException {
+        // Los iconos quedan en el HTML que el WebView carga con origen HTTPS.
+        return String.format("""
+                L.Icon.Default.imagePath = '';
+                L.Icon.Default.mergeOptions({
+                    iconUrl: '%s',
+                    iconRetinaUrl: '%s',
+                    shadowUrl: '%s'
+                });
+                """, datosImagen(contexto, "marker-icon.png"),
+                datosImagen(contexto, "marker-icon-2x.png"), datosImagen(contexto, "marker-shadow.png"));
+    }
+
+    private static String datosImagen(Context contexto, String nombre) throws IOException {
+        return "data:image/png;base64," + Base64.encodeToString(
+                leerBytes(contexto, "leaflet/images/" + nombre), Base64.NO_WRAP);
     }
 
     private static final String PLANTILLA = """
@@ -62,7 +103,8 @@ final class MapaAgenciasHtml {
             <meta charset="utf-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1" />
             <title>Agencias y rutas · EurekaBank</title>
-            <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+            <style>__LEAFLET_CSS__</style>
             <style>
             :root { --ink:#211933; --muted:#655d74; --primary:#5c35b2; --primary-hover:#47238f; --soft:#f0e9ff; --line:#e7e0ef;
                     --canvas:#f7f5fb; --radius:16px; --shadow:0 8px 24px #291a4b14; }
@@ -94,6 +136,8 @@ final class MapaAgenciasHtml {
                   <button type="button" id="btnAplicarManual" class="map-secondary">Aplicar coordenadas</button>
                 </details>
                 <div class="map-destination">
+                  <h3>Punto de partida por agencia</h3>
+                  <label for="agenciaOrigen">Agencia de partida</label><select id="agenciaOrigen"><option value="">Usar GPS o marcar otro punto</option></select>
                   <h3>Destino</h3>
                   <label for="agencia">Agencia</label>
                   <select id="agencia" required><option value="">Elige una agencia</option></select>
@@ -119,20 +163,26 @@ final class MapaAgenciasHtml {
               </div>
             </div>
             <script id="datos-agencias" type="application/json">__DATOS__</script>
-            <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+            <script>__LEAFLET_JS__</script>
+            <script>__LEAFLET_ICONOS__</script>
             <script>
             __JS__
             </script>
             <style>
             #map { height: 420px !important; }
-            #map.leaflet-container { touch-action: pan-y !important; }
+            #map.leaflet-container { touch-action: none !important; }
             </style>
             <script>
             (function () {
-              var ultimo = -1;
+              var ultimo = '';
+              // Además del alto, la franja vertical del mapa: el host le cede a él los gestos que empiezan encima.
               function avisar() {
                 var h = Math.ceil(document.body.getBoundingClientRect().height);
-                if (h !== ultimo && window.AndroidAltura) { ultimo = h; AndroidAltura.alto(h); }
+                var m = document.getElementById('map').getBoundingClientRect();
+                var arriba = Math.floor(m.top + scrollY), abajo = Math.ceil(m.bottom + scrollY);
+                var clave = h + ':' + arriba + ':' + abajo;
+                if (clave !== ultimo && window.AndroidAltura) { ultimo = clave; AndroidAltura.alto(h); AndroidAltura.mapa(arriba, abajo); }
               }
               if (window.ResizeObserver) new ResizeObserver(avisar).observe(document.body);
               window.addEventListener('load', avisar);

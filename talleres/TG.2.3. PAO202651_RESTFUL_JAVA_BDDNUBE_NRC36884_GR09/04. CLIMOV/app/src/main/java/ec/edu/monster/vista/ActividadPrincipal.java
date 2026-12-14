@@ -42,6 +42,35 @@ public final class ActividadPrincipal extends Activity {
     private EditText usuario;
     private EditText contrasena;
     TextView estado;
+    private static final int EXITO = Color.rgb(21, 128, 61);
+    private static final int ERROR = Color.rgb(185, 28, 28);
+
+    /** Avisos al usuario: verde si salió bien, rojo si falló, gris si solo informa. */
+    void exito(String texto) { avisar("\u2713 " + texto, EXITO); }
+    void error(String texto) { avisar("\u26A0 " + texto, ERROR); }
+    void info(String texto) { avisar(texto, MUTED); }
+    private void avisar(String texto, int color) { estado.setTextColor(color); estado.setText(texto); }
+
+    /** Pide confirmación antes de mover dinero; {@code alConfirmar} solo corre si el usuario acepta. */
+    void confirmar(String titulo, String mensaje, String accion, Runnable alConfirmar) {
+        new android.app.AlertDialog.Builder(this).setTitle(titulo).setMessage(mensaje)
+                .setPositiveButton(accion, (d, w) -> alConfirmar.run())
+                .setNegativeButton("Cancelar", (d, w) -> info("Operación cancelada. No se movió dinero."))
+                .show();
+    }
+
+    /** Importe positivo con hasta dos decimales (acepta coma o punto), o null si no es válido. */
+    static BigDecimal leerImporte(String texto) {
+        try {
+            BigDecimal valor = new BigDecimal(texto.trim().replace(',', '.'));
+            return valor.signum() > 0 && valor.scale() <= 2 ? valor : null;
+        } catch (NumberFormatException e) { return null; }
+    }
+
+    private String saldoInsuficiente(BigDecimal valor) {
+        return cuentaActiva.saldo() != null && valor.compareTo(cuentaActiva.saldo()) > 0
+                ? "Saldo insuficiente: dispone de " + cuentaActiva.simbolo() + " " + cuentaActiva.saldoFormateado() + "." : null;
+    }
     private Button botonAccion;
     private boolean enDetalleCuenta;
 
@@ -105,17 +134,17 @@ public final class ActividadPrincipal extends Activity {
         String nombre = usuario.getText().toString().trim();
         String clave = contrasena.getText().toString();
         if (nombre.isEmpty() || clave.isEmpty()) {
-            estado.setText("Ingrese usuario y contraseña.");
+            error(nombre.isEmpty() ? "Ingrese su usuario." : "Ingrese su contraseña.");
             return;
         }
         ejecutar(() -> {
             try { return controlador.iniciarSesion(nombre, clave) ? null : "Usuario o contraseña incorrectos."; }
-            catch (java.io.IOException e) { return "No se pudo conectar con el servidor. Verifique que esté en ejecución."; }
+            catch (java.io.IOException e) { return ec.edu.monster.controlador.MensajeError.de(e, ec.edu.monster.controlador.MensajeError.SIN_CONEXION); }
         }, error -> {
             if (error == null) {
                 mostrarDashboardCuentas();
             } else {
-                estado.setText((String) error);
+                error((String) error);
             }
             contrasena.setText("");
         });
@@ -290,19 +319,17 @@ public final class ActividadPrincipal extends Activity {
 
         btnDepositar.setOnClickListener(v -> {
             botonAccion = btnDepositar;
-            BigDecimal valor;
-            try { valor = new BigDecimal(importeDeposito.getText().toString().trim().replace(',', '.')); }
-            catch (NumberFormatException e) { estado.setText("Ingrese un importe decimal válido."); return; }
-            if (valor.signum() <= 0 || valor.scale() > 2) { estado.setText("Use un importe positivo de hasta dos decimales."); return; }
+            BigDecimal valor = leerImporte(importeDeposito.getText().toString());
+            if (valor == null) { error(ec.edu.monster.controlador.MensajeError.IMPORTE); return; }
 
             String numeroCuenta = cuentaActiva.numero();
             ejecutar(() -> controlador.registrarDeposito(numeroCuenta, valor), res -> {
                 if (Boolean.TRUE.equals(res)) {
-                    estado.setText("Depósito registrado con éxito.");
+                    exito("Depósito registrado.");
                     importeDeposito.setText("");
                     recargarSaldo(saldoBanner);
                 } else {
-                    estado.setText("No se pudo registrar el depósito.");
+                    error("El servidor rechazó el depósito. Verifique que la cuenta esté activa.");
                 }
             });
         });
@@ -320,19 +347,19 @@ public final class ActividadPrincipal extends Activity {
 
         btnRetirar.setOnClickListener(v -> {
             botonAccion = btnRetirar;
-            BigDecimal valor;
-            try { valor = new BigDecimal(importeRetiro.getText().toString().trim().replace(',', '.')); }
-            catch (NumberFormatException e) { estado.setText("Ingrese un importe decimal válido."); return; }
-            if (valor.signum() <= 0 || valor.scale() > 2) { estado.setText("Use un importe positivo de hasta dos decimales."); return; }
+            BigDecimal valor = leerImporte(importeRetiro.getText().toString());
+            if (valor == null) { error(ec.edu.monster.controlador.MensajeError.IMPORTE); return; }
+            String sinSaldo = saldoInsuficiente(valor);
+            if (sinSaldo != null) { error(sinSaldo); return; }
 
             String numeroCuenta = cuentaActiva.numero();
             ejecutar(() -> controlador.registrarRetiro(numeroCuenta, valor), res -> {
                 if (Boolean.TRUE.equals(res)) {
-                    estado.setText("Retiro registrado con éxito.");
+                    exito("Retiro registrado.");
                     importeRetiro.setText("");
                     recargarSaldo(saldoBanner);
                 } else {
-                    estado.setText("No se pudo registrar el retiro. Verifique saldo suficiente.");
+                    error("El servidor rechazó el retiro. Verifique su saldo disponible.");
                 }
             });
         });
@@ -364,26 +391,26 @@ public final class ActividadPrincipal extends Activity {
         btnTransferir.setOnClickListener(v -> {
             botonAccion = btnTransferir;
             String destino = campoDestino.getText().toString().trim();
-            if (!destino.matches("[0-9]{8}") || destino.equals(cuentaActiva.numero())) {
-                estado.setText("Escriba una cuenta de destino de 8 dígitos, distinta de la de origen.");
-                return;
-            }
+            if (!destino.matches("[0-9]{8}")) { error("La cuenta de destino debe tener exactamente 8 dígitos."); return; }
+            if (destino.equals(cuentaActiva.numero())) { error("La cuenta de destino debe ser distinta de la cuenta de origen."); return; }
 
-            BigDecimal valor;
-            try { valor = new BigDecimal(importeTransferencia.getText().toString().trim().replace(',', '.')); }
-            catch (NumberFormatException e) { estado.setText("Ingrese un importe decimal válido."); return; }
-            if (valor.signum() <= 0 || valor.scale() > 2) { estado.setText("Use un importe positivo de hasta dos decimales."); return; }
+            BigDecimal valor = leerImporte(importeTransferencia.getText().toString());
+            if (valor == null) { error(ec.edu.monster.controlador.MensajeError.IMPORTE); return; }
+            String sinSaldo = saldoInsuficiente(valor);
+            if (sinSaldo != null) { error(sinSaldo); return; }
 
             String numeroCuenta = cuentaActiva.numero();
-            ejecutar(() -> controlador.transferir(numeroCuenta, destino, valor), res -> {
+            confirmar("Confirmar transferencia", "¿Transferir " + cuentaActiva.simbolo() + " " + valor.toPlainString()
+                    + " desde la cuenta " + numeroCuenta + " a la cuenta " + destino + "?", "Transferir",
+                    () -> ejecutar(() -> controlador.transferir(numeroCuenta, destino, valor), res -> {
                 if (Boolean.TRUE.equals(res)) {
-                    estado.setText("Transferencia registrada: débito y crédito confirmados.");
+                    exito("Transferencia registrada a la cuenta " + destino + ".");
                     importeTransferencia.setText("");
                     recargarSaldo(saldoBanner);
                 } else {
-                    estado.setText("Transferencia rechazada. Verifique que la cuenta de destino exista, esté activa, sea de la misma moneda y que tenga saldo suficiente.");
+                    error("Transferencia rechazada. Verifique que la cuenta de destino exista, esté activa y sea de la misma moneda.");
                 }
-            });
+            }));
         });
         agregarVolver();
     }
@@ -407,7 +434,7 @@ public final class ActividadPrincipal extends Activity {
         }, resultado -> {
             @SuppressWarnings("unchecked") var historial = (java.util.Map<Cuenta, List<Movimiento>>) resultado;
             int total = historial.values().stream().mapToInt(List::size).sum();
-            estado.setText(total == 0 ? "No hay movimientos registrados." : "Movimientos encontrados: " + total);
+            info(total == 0 ? "No hay movimientos registrados." : "Movimientos encontrados: " + total);
             historial.forEach((cuenta, lista) -> {
                 if (todas) contenedorMovimientos.addView(texto("Cuenta " + cuenta.numero() + " · " + cuenta.nombreMoneda(), 14, TURQUESA, true));
                 mostrarFilasMovimientos(contenedorMovimientos, cuenta, lista);
@@ -484,7 +511,7 @@ public final class ActividadPrincipal extends Activity {
         Button botonEnCurso = botonAccion;
         LinearLayout pantallaEnCurso = raiz;
         if (botonEnCurso != null) botonEnCurso.setEnabled(false);
-        estado.setText("Conectando con EurekaBank…");
+        info("Conectando con EurekaBank…");
         tareas.execute(() -> {
             Object valor = null;
             Exception error = null;
@@ -496,12 +523,9 @@ public final class ActividadPrincipal extends Activity {
                 if (botonEnCurso != null) botonEnCurso.setEnabled(true);
                 if (raiz != pantallaEnCurso || isDestroyed()) return;
                 if (fallo != null) {
-                    String detalle = fallo.getMessage();
-                    estado.setText(detalle != null && !detalle.isBlank()
-                            ? detalle
-                            : "No se pudo completar la solicitud. Revise la conexión.");
+                    error(ec.edu.monster.controlador.MensajeError.de(fallo, "No se pudo completar la solicitud. Inténtelo de nuevo."));
                 } else {
-                    estado.setText("Operación completada.");
+                    info("Operación completada.");
                     alCompletar.accept(resultado);
                 }
             });

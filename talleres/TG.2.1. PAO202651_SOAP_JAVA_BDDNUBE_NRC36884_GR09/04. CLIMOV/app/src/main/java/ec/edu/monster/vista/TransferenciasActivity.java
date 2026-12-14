@@ -90,29 +90,27 @@ public final class TransferenciasActivity extends VistaBaseActivity {
 
     private void transferir() {
         String destino = campoDestino.getText().toString().trim();
-        if (!destino.matches("[0-9]{8}") || destino.equals(cuentaActiva.numero())) {
-            resultado.setText("Escriba una cuenta de destino de 8 dígitos, distinta de la de origen.");
-            return;
-        }
+        if (!destino.matches("[0-9]{8}")) { error(resultado, "La cuenta de destino debe tener exactamente 8 dígitos."); return; }
+        if (destino.equals(cuentaActiva.numero())) { error(resultado, "La cuenta de destino debe ser distinta de la cuenta de origen."); return; }
 
         String valorTexto = importe.getText().toString().trim();
         if (valorTexto.isEmpty()) {
-            resultado.setText("Ingrese el importe a transferir.");
+            error(resultado, "Ingrese el importe a transferir.");
             return;
         }
 
         try {
-            BigDecimal valor = new BigDecimal(valorTexto);
-            if (valor.compareTo(BigDecimal.ZERO) <= 0) {
-                resultado.setText("El importe debe ser mayor a cero.");
+            BigDecimal valor = new BigDecimal(valorTexto.replace(',', '.'));
+            if (valor.compareTo(BigDecimal.ZERO) <= 0 || valor.scale() > 2) {
+                error(resultado, ec.edu.monster.controlador.MensajeError.IMPORTE);
                 return;
             }
             if (cuentaActiva.saldo() != null && valor.compareTo(cuentaActiva.saldo()) > 0) {
-                resultado.setText("Saldo insuficiente en origen. Saldo disponible: " + cuentaActiva.simbolo() + " " + cuentaActiva.saldoFormateado());
+                error(resultado, "Saldo insuficiente: dispone de " + cuentaActiva.simbolo() + " " + cuentaActiva.saldoFormateado() + ".");
                 return;
             }
         } catch (NumberFormatException e) {
-            resultado.setText("Ingrese un importe numérico decimal válido.");
+            error(resultado, ec.edu.monster.controlador.MensajeError.IMPORTE);
             return;
         }
 
@@ -122,7 +120,14 @@ public final class TransferenciasActivity extends VistaBaseActivity {
             clavePendiente = UUID.randomUUID().toString();
         }
 
-        resultado.setText("");
+        confirmar("Confirmar transferencia", "¿Transferir " + cuentaActiva.simbolo() + " " + valorTexto + " desde la cuenta "
+                + cuentaActiva.numero() + " a la cuenta " + destino + "?", "Transferir",
+                () -> enviarTransferencia(destino, valorTexto),
+                () -> info(resultado, "Transferencia cancelada. No se movió dinero."));
+    }
+
+    private void enviarTransferencia(String destino, String valorTexto) {
+        info(resultado, "Registrando la transferencia…");
         esperar(enviar);
         controlador.transferir(token, cuentaActiva.numero(), destino, valorTexto,
                 UUID.fromString(clavePendiente), exito -> {
@@ -131,19 +136,14 @@ public final class TransferenciasActivity extends VistaBaseActivity {
                         importe.setText("");
                         huellaPendiente = null;
                         clavePendiente = null;
-                        mensaje("Transferencia registrada con éxito.");
-
-                        resultado.setText("¡Transferencia registrada con éxito hacia " + destino + "!");
+                        exito(resultado, "Transferencia registrada a la cuenta " + destino + ".");
                         cargarCuentasCompatibles();
                     } else {
-                        String rechazo = "Transferencia rechazada. Verifique que la cuenta de destino exista, esté activa, sea de la misma moneda y que tenga saldo suficiente.";
-                        resultado.setText(rechazo);
-                        mensaje(rechazo);
+                        error(resultado, "Transferencia rechazada. Verifique que la cuenta de destino exista, esté activa y sea de la misma moneda.");
                     }
                 }, error -> {
                     listo(enviar, "Transferir");
-                    resultado.setText(error);
-                    mensaje(error);
+                    error(resultado, error);
                     if (error.contains("sesión caducó")) {
                         startActivity(new Intent(this, LoginActivity.class));
                         finish();

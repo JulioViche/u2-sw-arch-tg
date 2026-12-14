@@ -28,6 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btnUbicacion').addEventListener('click', obtenerUbicacion);
     document.getElementById('btnUbicacionMapa').addEventListener('click', activarSeleccionManualEnMapa);
     document.getElementById('btnAplicarManual').addEventListener('click', aplicarCoordenadasManuales);
+    document.getElementById('agenciaOrigen')?.addEventListener('change', establecerAgenciaOrigen);
     document.getElementById('agencia').addEventListener('change', mostrarAgencia);
     document.getElementById('btnRutas').addEventListener('click', calcularRutas);
     document.getElementById('btnRecomendar').addEventListener('click', recomendarAgencia);
@@ -37,12 +38,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    // Modo marcar: cada toque mueve el punto de partida; sigue activo hasta pulsar el botón otra vez.
     mapa?.on('click', (e) => {
-        if (!seleccionManualEnMapa) {
-            return;
-        }
-        seleccionManualEnMapa = false;
-        establecerUbicacionCliente(e.latlng.lat, e.latlng.lng, 'Ubicación establecida manualmente en el mapa.');
+        if (!seleccionManualEnMapa) return;
+        establecerUbicacionCliente(e.latlng.lat, e.latlng.lng,
+            'Punto de partida marcado. Toca otro lugar para moverlo o pulsa «Terminar de marcar».', true);
     });
 });
 
@@ -56,7 +56,8 @@ function escapeHTML(valor) {
     })[caracter]);
 }
 
-function establecerUbicacionCliente(latitud, longitud, mensaje) {
+function establecerUbicacionCliente(latitud, longitud, mensaje, desdeMapa = false) {
+    if (!desdeMapa && seleccionManualEnMapa) cambiarModoMarcar(false);
     invalidarRutas();
     ubicacionCliente = [latitud, longitud];
     document.getElementById('estadoUbicacion').textContent = mensaje;
@@ -65,11 +66,12 @@ function establecerUbicacionCliente(latitud, longitud, mensaje) {
 
     if (!mapa) return;
     if (marcadorCliente) {
-        mapa.removeLayer(marcadorCliente);
+        marcadorCliente.setLatLng(ubicacionCliente);
+    } else {
+        marcadorCliente = L.marker(ubicacionCliente).addTo(mapa).bindPopup('<b>Punto de partida</b>');
     }
-    marcadorCliente = L.marker(ubicacionCliente)
-        .addTo(mapa)
-        .bindPopup('<b>Mi ubicación actual</b>');
+    // Al marcar a mano el mapa no se mueve: recentrarlo en cada toque obligaría a buscar otra vez el lugar.
+    if (desdeMapa) return;
     marcadorCliente.openPopup();
     mapa.setView(ubicacionCliente, 14);
 }
@@ -116,10 +118,22 @@ function obtenerUbicacion() {
 }
 
 function activarSeleccionManualEnMapa() {
-    seleccionManualEnMapa = true;
-    document.getElementById('estadoUbicacion').textContent =
-        'Selecciona tu punto de partida en el mapa.';
-    document.getElementById('map').scrollIntoView({ block: 'nearest' });
+    cambiarModoMarcar(!seleccionManualEnMapa);
+    if (seleccionManualEnMapa) document.getElementById('map').scrollIntoView({ block: 'nearest' });
+}
+
+function cambiarModoMarcar(activo) {
+    seleccionManualEnMapa = activo;
+    const boton = document.getElementById('btnUbicacionMapa');
+    boton.textContent = activo ? 'Terminar de marcar' : 'Marcar en el mapa';
+    boton.setAttribute('aria-pressed', String(activo));
+    if (mapa) {
+        mapa.getContainer().style.outline = activo ? '3px solid var(--primary, #5c35b2)' : '';
+        mapa.getContainer().style.cursor = activo ? 'crosshair' : '';
+    }
+    document.getElementById('estadoUbicacion').textContent = activo
+        ? 'Toca el mapa para marcar tu punto de partida. Puedes tocar otra vez para moverlo.'
+        : ubicacionCliente ? 'Punto de partida fijado. Elige una agencia y calcula la ruta.' : 'Elige desde dónde quieres salir.';
 }
 
 function aplicarCoordenadasManuales() {
@@ -144,11 +158,13 @@ function cargarAgencias() {
         agencias = JSON.parse(datos.textContent || '[]');
 
         const combo = document.getElementById('agencia');
+        const origen = document.getElementById('agenciaOrigen');
         agencias.forEach((a) => {
             const opcion = document.createElement('option');
             opcion.value = a.codigo;
             opcion.textContent = `${a.nombre} - ${a.ciudad}`;
             combo.appendChild(opcion);
+            origen?.appendChild(opcion.cloneNode(true));
 
             if (!mapa) return;
             const marcador = L.marker([Number(a.latitud), Number(a.longitud)]).addTo(mapa);
@@ -164,11 +180,23 @@ function cargarAgencias() {
                 mostrarAgencia();
             });
         });
+        if (mapa && agencias.length) {
+            const puntos = agencias.map(a => [Number(a.latitud), Number(a.longitud)]);
+            mapa.fitBounds(L.latLngBounds(puntos), { padding: [24, 24], maxZoom: 12 });
+        }
     } catch (error) {
         console.error(error);
         document.getElementById('estadoUbicacion').textContent =
             'No fue posible cargar las agencias desde el servidor.';
     }
+}
+
+function establecerAgenciaOrigen() {
+    const id = document.getElementById('agenciaOrigen').value;
+    const agencia = agencias.find(a => String(a.codigo) === id);
+    if (!agencia) return;
+    establecerUbicacionCliente(Number(agencia.latitud), Number(agencia.longitud),
+        `Punto de partida: ${agencia.nombre}.`);
 }
 
 function mostrarAgencia() {
@@ -226,8 +254,10 @@ async function recomendarAgencia() {
         document.getElementById('btnUbicacion').focus();
         return;
     }
-    if (agencias.length === 0) { salida.textContent = 'No hay agencias activas.'; return; }
-    const puntos = [ubicacionCliente, ...agencias.map((a) => [Number(a.latitud), Number(a.longitud)])];
+    // La agencia elegida como punto de partida no se recomienda como destino (daría una ruta de 0 km).
+    const candidatas = agencias.filter((a) => Number(a.latitud) !== ubicacionCliente[0] || Number(a.longitud) !== ubicacionCliente[1]);
+    if (candidatas.length === 0) { salida.textContent = 'No hay otras agencias activas.'; return; }
+    const puntos = [ubicacionCliente, ...candidatas.map((a) => [Number(a.latitud), Number(a.longitud)])];
     const coordenadas = puntos.map(([lat, lng]) => `${lng},${lat}`).join(';');
     const url = `https://router.project-osrm.org/table/v1/driving/${coordenadas}?sources=0&annotations=duration,distance`;
     salida.textContent = 'Comparando agencias…';
@@ -236,7 +266,7 @@ async function recomendarAgencia() {
         if (!r.ok) throw new Error('Error de comunicación con OSRM');
         const datos = await r.json();
         if (datos.code !== 'Ok') throw new Error(datos.message || 'OSRM no pudo comparar las agencias.');
-        const opciones = agencias.map((a, i) => ({ agencia: a, duracion: datos.durations[0][i + 1], distancia: datos.distances[0][i + 1] }))
+        const opciones = candidatas.map((a, i) => ({ agencia: a, duracion: datos.durations[0][i + 1], distancia: datos.distances[0][i + 1] }))
             .filter((o) => o.duracion !== null && o.distancia !== null);
         if (opciones.length === 0) throw new Error('Ninguna agencia es alcanzable por carretera desde el origen.');
         const criterio = document.getElementById('criterio').value;

@@ -5,6 +5,11 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../04. CLIMOV/Mapa/leaflet/leaflet.js" LogicalName="EurekaBank.Cliente.Mapa.leaflet.js" />
+    <EmbeddedResource Include="../04. CLIMOV/Mapa/leaflet/leaflet.css" LogicalName="EurekaBank.Cliente.Mapa.leaflet.css" />
+    <EmbeddedResource Include="../04. CLIMOV/Mapa/leaflet/images/*.png" LogicalName="EurekaBank.Cliente.Mapa.leaflet.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Mismo mapa que el cliente web: escritorio y móvil lo muestran dentro de la app (WebView2 / WebView). -->
     <EmbeddedResource Include="../04. CLIWEB/wwwroot/js/mapa.js" LogicalName="EurekaBank.Cliente.Mapa.mapa.js" />
     <EmbeddedResource Include="../04. CLIWEB/wwwroot/css/mapa.css" LogicalName="EurekaBank.Cliente.Mapa.mapa.css" />

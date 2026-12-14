@@ -3,6 +3,10 @@ set windows-shell := ["pwsh", "-NoLogo", "-NoProfile", "-Command"]
 
 infra := "workspace/scripts/infra"
 
+# Inicia el servidor Unterm sin ventana si aun no esta disponible
+unterm:
+    & ./{{infra}}/iniciar-unterm.ps1
+
 # Levanta los que no estén arriba, en NetBeans/Visual Studio: just up | just up 21 24 | just up java
 up *servidores:
     & ./{{infra}}/levantar-servidores.ps1 {{servidores}}

@@ -16,6 +16,7 @@ public final class LoginActivity extends VistaBaseActivity {
     private EditText contrasena;
     private Button ingresar;
     private Button visibilidad;
+    private android.widget.TextView aviso;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -29,6 +30,7 @@ public final class LoginActivity extends VistaBaseActivity {
         visibilidad = botonSecundario("Mostrar contraseña", () -> cambiarVisibilidad(
                 contrasena.getTransformationMethod() instanceof PasswordTransformationMethod));
         ingresar = accion("Iniciar sesión", this::iniciar);
+        aviso = salida();
         cerrarTarjeta();
     }
 
@@ -39,6 +41,9 @@ public final class LoginActivity extends VistaBaseActivity {
     }
 
     private void iniciar() {
+        if (usuario.getText().toString().isBlank()) { error(aviso, "Ingrese su usuario."); return; }
+        if (contrasena.getText().toString().isEmpty()) { error(aviso, "Ingrese su contraseña."); return; }
+        info(aviso, "Verificando conexión con el servidor…");
         esperar(ingresar);
         controlador.iniciarSesion(usuario.getText().toString(), contrasena.getText().toString(), token -> {
             controlador.traerCuentas(token, cuentas -> {
@@ -54,11 +59,11 @@ public final class LoginActivity extends VistaBaseActivity {
                 finish();
             }, error -> {
                 listo(ingresar, "Iniciar sesión");
-                mensaje(error);
+                error(aviso, error);
             });
         }, error -> {
             listo(ingresar, "Iniciar sesión");
-            mensaje(error);
+            error(aviso, error);
             contrasena.setText("");
             cambiarVisibilidad(false);
         });

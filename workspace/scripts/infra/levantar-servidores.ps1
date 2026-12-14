@@ -37,14 +37,14 @@ $todos = @(
     @{ Id = '22'; Tipo = 'dotnet'; Nombre = 'TG.2.2 SOAP .NET'; Proceso = 'EurekaBank.SoapServer'; Taller = 'TG.2.2.'
        Proyecto = 'TG.2.2. PAO202651_SOAP_DOTNET_BDDNUBE_NRC36884_GR09\04. SERVIDOR\EurekaBank.SoapServer.csproj'
        Solucion = 'TG.2.2. PAO202651_SOAP_DOTNET_BDDNUBE_NRC36884_GR09\04. SERVIDOR\EurekaBank.SoapServer.sln'
-       Url = 'http://localhost:5080/WSEureka' },
+       Url = 'http://localhost:5080/WSEureka?wsdl' },
     @{ Id = '23'; Tipo = 'java'; Nombre = 'TG.2.3 REST Java'; Carpeta = 'TG.2.3. PAO202651_RESTFUL_JAVA_BDDNUBE_NRC36884_GR09\04. SERVIDOR'
        War = 'eurekabank-rest-java-gr09'; Ruta = '/eurekabank-rest-java-servidor'
-       Url = 'http://localhost:8080/eurekabank-rest-java-servidor/api/eureka/agencias' },
+       Url = 'http://localhost:8080/eurekabank-rest-java-servidor/' },  # portada pública: api/eureka/* pide sesión (401)
     @{ Id = '24'; Tipo = 'dotnet'; Nombre = 'TG.2.4 REST .NET'; Proceso = 'EurekaBank.Api'; Taller = 'TG.2.4.'
        Proyecto = 'TG.2.4. PAO202651_RESTFUL_DOTNET_BDDNUBE_NRC36884_GR09\04. SERVIDOR\EurekaBank.Api\EurekaBank.Api.csproj'
        Solucion = 'TG.2.4. PAO202651_RESTFUL_DOTNET_BDDNUBE_NRC36884_GR09\04. SERVIDOR\EurekaBank.Api.sln'
-       Url = 'http://localhost:5081/api/eureka/agencias' }
+       Url = 'http://localhost:5081/' }  # portada pública: api/eureka/* pide sesión (401)
 )
 
 # Selección: nada o "todos" = los 4; acepta 21, 2.1, tg21, TG.2.1, java, dotnet (separados por espacio o coma).

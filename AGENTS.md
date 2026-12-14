@@ -6,6 +6,8 @@ This file provides system-level instructions and behavioural constraints for AI 
 
 ## 1. Core Operating Constraints
 
+**Unterm:** Run `iniciar-unterm.cmd` from any project when the Unterm server is needed and unavailable on this Windows machine. If the global launcher is absent, run `just unterm` from the repository root. Both start the server headlessly when needed and verify it responds. Use `unterm-cli` if the MCP tools are unavailable. List the existing panes and identify the intended session before sending input.
+
 1. **Vault Rules & Obsidian Compatibility**:
    - The [`vault/`](./vault/index.md) directory is an **Obsidian-compatible knowledge base**.
    - **Only Markdown files (`.md`)** are allowed in `vault/`.

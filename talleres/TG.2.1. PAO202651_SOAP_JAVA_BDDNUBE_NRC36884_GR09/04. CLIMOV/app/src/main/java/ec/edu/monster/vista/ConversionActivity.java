@@ -46,19 +46,19 @@ public final class ConversionActivity extends VistaBaseActivity {
     }
 
     private void convertir() {
-        esperar(btnConvertir);
         String origen = (String) spOrigen.getSelectedItem();
         String destino = (String) spDestino.getSelectedItem();
+        info(txtResultado, "Consultando la tasa de cambio…");
+        esperar(btnConvertir);
         controlador.convertirMoneda(token, origen, destino, txtMonto.getText().toString(), res -> {
             listo(btnConvertir, "Convertir divisa");
-            txtResultado.setText(res.montoOriginal() + " " + res.origen() + " = "
+            exito(txtResultado, res.montoOriginal() + " " + res.origen() + " = "
                     + res.montoConvertido() + " " + res.destino()
                     + "\nTasa: 1 " + res.origen() + " = " + res.tasa() + " " + res.destino()
                     + "\nFecha: " + res.fecha());
         }, err -> {
             listo(btnConvertir, "Convertir divisa");
-            txtResultado.setText(err);
-            mensaje(err);
+            error(txtResultado, err);
         });
     }
 }
