@@ -23,7 +23,7 @@ public final class EurekaService {
         }
 
         puerto = new WSEureka_Service(wsdl).getWSEurekaPort();
-        String endpoint = System.getenv().getOrDefault("EUREKABANK_SOAP_URL", ENDPOINT_PREDETERMINADO).strip();
+        String endpoint = java.util.Optional.ofNullable(System.getenv("EUREKABANK_SOAP_URL")).filter(v -> !v.isBlank()).orElse(ENDPOINT_PREDETERMINADO).strip();
         URI uri = URI.create(endpoint);
         if (uri.getHost() == null || !("http".equalsIgnoreCase(uri.getScheme())
                 || "https".equalsIgnoreCase(uri.getScheme()))) {

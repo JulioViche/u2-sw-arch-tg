@@ -20,7 +20,7 @@ public final class EurekaService {
     private final SoapOperacionesSeguras seguras;
 
     public EurekaService() {
-        this(System.getenv().getOrDefault("EUREKABANK_SOAP_URL", ENDPOINT_PREDETERMINADO));
+        this(java.util.Optional.ofNullable(System.getenv("EUREKABANK_SOAP_URL")).filter(v -> !v.isBlank()).orElse(ENDPOINT_PREDETERMINADO));
     }
 
     public EurekaService(String endpoint) {

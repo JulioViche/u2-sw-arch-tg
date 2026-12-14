@@ -23,7 +23,7 @@ public final class ClienteEurekaRest {
     private final String baseUrl;
 
     public ClienteEurekaRest() {
-        String url = System.getenv().getOrDefault("EUREKABANK_REST_URL", URL_PREDETERMINADA).strip();
+        String url = java.util.Optional.ofNullable(System.getenv("EUREKABANK_REST_URL")).filter(v -> !v.isBlank()).orElse(URL_PREDETERMINADA).strip();
         URI uri = URI.create(url);
         if (uri.getHost() == null || !("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))) {
             throw new IllegalArgumentException("EUREKABANK_REST_URL debe ser una URL HTTP o HTTPS.");
