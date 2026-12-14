@@ -9,11 +9,13 @@
 #   .\compilar-apks.ps1                 las 4
 #   .\compilar-apks.ps1 21 24           solo TG.2.1 y TG.2.4 (cualquier combinación de 21 22 23 24)
 #   .\compilar-apks.ps1 java | dotnet   las 2 Java o las 2 .NET
+#
+# JAVA_HOME (JDK 21) y ANDROID_HOME (SDK de Android) vienen de .env / .env.local en la raíz del repo.
 param([Parameter(ValueFromRemainingArguments)][string[]]$Talleres)
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'cargar-env.ps1')
 
 $raiz = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\talleres')).Path
-$jdk  = 'C:\Users\GABI\Documents\ESPE VIII SII2026\tools\mise\installs\java\temurin-21.0.13.1+2.0.LTS'
 
 $todos = @(
     @{ Id = '21'; Tipo = 'java';   Carpeta = 'TG.2.1. PAO202651_SOAP_JAVA_BDDNUBE_NRC36884_GR09';      Apk = 'app-soap-debug.apk' }
@@ -35,10 +37,11 @@ $elegidos = if (-not $pedidos -or $pedidos -contains 'todos') { $todos } else {
 }
 $elegidos = @($todos | Where-Object { $elegidos.Id -contains $_.Id })   # sin repetidos y en orden
 
-# Los proyectos Gradle no traen local.properties: el SDK se toma de ANDROID_HOME.
-if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
-$env:JAVA_HOME = $jdk
-$env:PATH      = "$jdk\bin;$env:PATH"
+if ($elegidos | Where-Object Tipo -eq 'java') {
+    if (-not (Test-Path "$env:JAVA_HOME\bin\java.exe")) { throw "No hay JDK en JAVA_HOME='$env:JAVA_HOME'. Corrígelo en .env.local." }
+    if (-not (Test-Path "$env:ANDROID_HOME\platforms")) { throw "No hay SDK de Android en ANDROID_HOME='$env:ANDROID_HOME'. Corrígelo en .env.local." }
+}
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 
 foreach ($t in $elegidos) {
     $climov = Join-Path $raiz "$($t.Carpeta)\04. CLIMOV"

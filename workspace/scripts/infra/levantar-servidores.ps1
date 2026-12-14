@@ -19,11 +19,11 @@
 param([Parameter(ValueFromRemainingArguments)][string[]]$Servidores, [switch]$SinIde, [switch]$SinCompilar,
       [switch]$Estado, [switch]$Detener, [switch]$Reiniciar)
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'cargar-env.ps1')
 
 $raiz     = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $talleres = Join-Path $raiz 'talleres'
-$tools    = 'C:\Users\GABI\Documents\ESPE VIII SII2026\tools'
-$jdk      = Join-Path $tools 'mise\installs\java\temurin-21.0.13.1+2.0.LTS'
+$jdk      = $env:JAVA_HOME   # JDK 21 del proyecto: .env / .env.local
 $mvn      = 'C:\Program Files\Apache NetBeans\java\maven\bin\mvn.cmd'
 $netbeans = 'C:\Program Files\Apache NetBeans\bin\netbeans64.exe'
 $devenv   = 'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\devenv.exe'

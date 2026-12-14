@@ -21,6 +21,9 @@ TestResults/
 *.ear
 *.apk
 *.aab
+
+# Variables propias de cada equipo (las comunes están en .env, que sí se versiona)
+.env.local
 *.zip
 *.tar.gz
 *.rar
