@@ -27,6 +27,10 @@ down *servidores:
 estado:
     & ./{{infra}}/levantar-servidores.ps1 -Estado
 
+# Regenera las APK móviles en talleres/<taller>/04. CLIMOV/APK: just apks | just apks 21 24 | just apks dotnet
+apks *talleres:
+    & ./{{infra}}/compilar-apks.ps1 {{talleres}}
+
 # Enciende la EC2 y abre los túneles a la base
 db:
     & ./{{infra}}/bddnube.ps1
