@@ -97,6 +97,11 @@ public final class SoapSimulado implements AutoCloseable {
                                 + "<importe>1234567890.19</importe><nromov>3</nromov>"
                                 + "<tipo>DEPOSITO</tipo></movimiento>");
                     }
+                    case "listarAgencias" -> respuesta("listarAgencias", "<agencia><codigo>AG01</codigo>"
+                            + "<nombre>Matriz &lt;/script&gt;</nombre><direccion>Av. Amazonas</direccion>"
+                            + "<ciudad>Quito</ciudad><latitud>-0.180653</latitud><longitud>-78.467834</longitud>"
+                            + "</agencia><agencia><codigo>AG02</codigo><nombre>Sur</nombre>"
+                            + "<latitud>-0.250000</latitud><longitud>-78.520000</longitud></agencia>");
                     case "traerCuentas" -> respuesta("traerCuentas", "<cuenta><numero>00100001</numero>"
                             + "<moneda>USD</moneda><saldo>50.00</saldo></cuenta><cuenta><numero>00100002</numero>"
                             + "<moneda>USD</moneda><saldo>25.00</saldo></cuenta>");

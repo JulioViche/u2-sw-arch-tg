@@ -84,6 +84,8 @@ public final class VistaEureka {
     private final JLabel resumenTransferencia = new JLabel("Elige una cuenta de destino para continuar.");
     private final JLabel lblUsuarioSesion = new JLabel("Sesión activa", SwingConstants.CENTER);
     private final JLabel estado = new JLabel("Listo para realizar operaciones bancarias.");
+    private final JPanel contenedorMapa = new JPanel(new BorderLayout());
+    private PanelMapaWeb mapaWeb; // se crea al abrir Agencias y rutas: JavaFX solo arranca si se usa
 
     private final DefaultTableModel tablaModelo = new DefaultTableModel(
             new Object[]{"N.º", "Cuenta", "Fecha", "Tipo", "Acción", "Importe", "Cuenta relacionada"}, 0) {
@@ -105,6 +107,7 @@ public final class VistaEureka {
 
         contenido.add(crearLogin(), "login");
         contenido.add(crearPanelPrincipal(), "principal");
+        contenido.add(crearPanelAgencias(), "agencias");
         ventana.setContentPane(contenido);
         tarjetas.show(contenido, "login");
     }
@@ -225,9 +228,16 @@ public final class VistaEureka {
             tarjetas.show(contenido, "login");
         });
 
+        BotonSecundario agencias = new BotonSecundario("Agencias y rutas");
+        agencias.addActionListener(e -> abrirAgencias());
+        JPanel acciones = new JPanel(new GridLayout(1, 2, 8, 0));
+        acciones.setOpaque(false);
+        acciones.add(agencias);
+        acciones.add(salir);
+
         topbar.add(logo, BorderLayout.WEST);
         topbar.add(lblUsuarioSesion, BorderLayout.CENTER);
-        topbar.add(salir, BorderLayout.EAST);
+        topbar.add(acciones, BorderLayout.EAST);
         root.add(topbar, BorderLayout.NORTH);
 
         // 2. Contenedor central con scroll
@@ -429,6 +439,53 @@ public final class VistaEureka {
         root.add(rootScroll, BorderLayout.CENTER);
 
         return root;
+    }
+
+    private JPanel crearPanelAgencias() {
+        JPanel root = new JPanel(new BorderLayout());
+        root.setBackground(FONDO);
+
+        JPanel barra = new JPanel(new BorderLayout());
+        barra.setBackground(AZUL);
+        barra.setPreferredSize(new Dimension(0, 60));
+        barra.setBorder(BorderFactory.createEmptyBorder(0, 28, 0, 28));
+        JLabel titulo = new JLabel("Agencias y rutas");
+        titulo.setForeground(Color.WHITE);
+        titulo.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        BotonSecundario volver = new BotonSecundario("‹ Volver a mis cuentas");
+        volver.addActionListener(e -> tarjetas.show(contenido, "principal"));
+        barra.add(titulo, BorderLayout.WEST);
+        barra.add(volver, BorderLayout.EAST);
+        root.add(barra, BorderLayout.NORTH);
+
+        contenedorMapa.setOpaque(false);
+        root.add(contenedorMapa, BorderLayout.CENTER);
+        return root;
+    }
+
+    private void abrirAgencias() {
+        if (mapaWeb == null) {
+            try {
+                mapaWeb = new PanelMapaWeb();
+            } catch (RuntimeException | LinkageError e) {
+                aviso("No se pudo iniciar el mapa embebido (JavaFX): " + e.getMessage());
+                return;
+            }
+            contenedorMapa.add(mapaWeb, BorderLayout.CENTER);
+        }
+        mapaWeb.cargar(paginaAviso("Cargando agencias…"));
+        tarjetas.show(contenido, "agencias");
+        ejecutar(() -> {
+            try { return MapaAgenciasHtml.generar(controlador.listarAgencias()); }
+            catch (IllegalStateException | java.io.IOException e) {
+                return paginaAviso(e.getMessage() + " Vuelva a abrir «Agencias y rutas».");
+            }
+        }, mapaWeb::cargar);
+    }
+
+    private static String paginaAviso(String texto) {
+        return "<body style=\"font:15px 'Segoe UI',sans-serif;color:#655d74;padding:24px\">"
+                + texto.replace("&", "&amp;").replace("<", "&lt;") + "</body>";
     }
 
     private void iniciarSesion() {

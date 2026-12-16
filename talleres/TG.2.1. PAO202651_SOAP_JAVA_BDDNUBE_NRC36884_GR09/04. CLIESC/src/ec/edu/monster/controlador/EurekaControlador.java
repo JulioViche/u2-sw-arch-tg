@@ -1,5 +1,6 @@
 package ec.edu.monster.controlador;
 
+import ec.edu.monster.modelo.Agencia;
 import ec.edu.monster.modelo.Movimiento;
 import ec.edu.monster.modelo.Cuenta;
 import ec.edu.monster.service.EurekaService;
@@ -85,6 +86,12 @@ public final class EurekaControlador {
         String numero = cuentaAsignada(cuenta);
         try { return servicio.traerMovimientos(token, numero); }
         catch (IOException e) { expirar(e); throw new IllegalStateException("No se pudieron consultar los movimientos.", e); }
+    }
+
+    public List<Agencia> listarAgencias() {
+        exigirSesion();
+        try { return servicio.listarAgencias(token); }
+        catch (IOException e) { expirar(e); throw new IllegalStateException("No se pudieron cargar las agencias.", e); }
     }
 
     public boolean registrarDeposito(String cuenta, BigDecimal importe) {

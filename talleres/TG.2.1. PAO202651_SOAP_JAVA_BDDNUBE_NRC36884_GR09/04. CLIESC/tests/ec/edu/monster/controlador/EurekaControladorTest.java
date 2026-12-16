@@ -37,7 +37,20 @@ class EurekaControladorTest {
     void protegeOperacionesAntesDeAutenticar() {
         assertThrows(IllegalStateException.class, () -> controlador.consultarMovimientos("00100001"));
         assertThrows(IllegalStateException.class, () -> controlador.registrarDeposito("00100001", "1.20"));
+        assertThrows(IllegalStateException.class, controlador::listarAgencias);
         assertEquals(0, banco.llamadas.get());
+    }
+
+    @Test
+    void listaAgenciasConCoordenadasExactasYCamposOpcionales() {
+        autenticar();
+        var agencias = controlador.listarAgencias();
+        assertEquals(2, agencias.size());
+        assertEquals("Matriz </script>", agencias.getFirst().nombre());
+        assertEquals(new BigDecimal("-0.180653"), agencias.getFirst().latitud());
+        assertEquals(new BigDecimal("-78.520000"), agencias.get(1).longitud());
+        assertEquals("", agencias.get(1).direccion());
+        assertEquals(1, banco.llamadas.get());
     }
 
     @Test
