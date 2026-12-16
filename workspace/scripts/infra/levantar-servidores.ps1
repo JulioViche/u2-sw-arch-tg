@@ -200,7 +200,8 @@ if ($java) {
     # Payara (el mismo que usa NetBeans) hereda las variables EUREKABANK_* de esta consola al arrancar. Si ya está
     # encendido se deja así, para no tumbar el otro servidor Java; -Reiniciar lo reinicia.
     $payaraArriba = (& $asadmin --interactive=false list-domains 2>$null) -match 'domain1 running'
-    if ($Reiniciar -or -not $payaraArriba) {
+    $recienArrancado = $Reiniciar -or -not $payaraArriba
+    if ($recienArrancado) {
         Write-Host $(if ($payaraArriba) { 'Reiniciando Payara (domain1)...' } else { 'Iniciando Payara (domain1)...' })
         if ($payaraArriba) { & $asadmin --interactive=false stop-domain domain1 2>$null | Out-Null }
         & $asadmin --interactive=false start-domain domain1
@@ -209,6 +210,13 @@ if ($java) {
     foreach ($s in $java) {
         $war = Join-Path $talleres "$($s.Carpeta)\target\$($s.War).war"
         if (-not (Test-Path $war)) { throw "No existe $war (quita -SinCompilar)." }
+        # start-domain vuelve antes de que Payara cargue sus aplicaciones: desplegar la misma a la vez la registra dos
+        # veces en la ruta (404 en ambas) y deja sus JAR bloqueados, con lo que el siguiente deploy tarda minutos.
+        if ($recienArrancado -and (Get-AppsEnRuta $s.Ruta)) {
+            Write-Host "Esperando a que Payara termine de cargar la versión anterior de $($s.Nombre)..."
+            $hasta = (Get-Date).AddMinutes(3)
+            while (-not (Test-Responde $s.Url) -and (Get-Date) -lt $hasta) { Start-Sleep 3 }
+        }
         $nombre = Get-NombreNetBeans $s
         # Dos aplicaciones en la misma ruta se pisan (404 o la versión vieja): se deja solo la de este proyecto.
         foreach ($otra in Get-AppsEnRuta $s.Ruta | Where-Object { $_ -ne $nombre }) {
