@@ -14,6 +14,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>21</maven.compiler.release>
         <metro.version>4.0.4</metro.version>
+        <javafx.version>21.0.13</javafx.version>
     </properties>
 
     <dependencies>
@@ -21,6 +22,17 @@
             <groupId>com.sun.xml.ws</groupId>
             <artifactId>jaxws-rt</artifactId>
             <version>${metro.version}</version>
+        </dependency>
+        <!-- Mapa de agencias y rutas: WebView de JavaFX dentro de la ventana Swing (JFXPanel). -->
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-swing</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-web</artifactId>
+            <version>${javafx.version}</version>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

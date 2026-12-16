@@ -1,0 +1,224 @@
+.agencias-page {
+    --map-ink: var(--ink);
+    --map-accent: var(--primary);
+    --map-border: var(--line);
+    --map-subtle: var(--soft);
+}
+
+.map-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+
+.map-content {
+    min-width: 0;
+    display: grid;
+    gap: 16px;
+}
+
+.map-card {
+    background: #fff;
+    border: 1px solid var(--map-border);
+    border-radius: var(--radius);
+    padding: 18px;
+    box-shadow: var(--shadow);
+}
+
+.map-card h3 {
+    margin: 0 0 12px;
+    color: var(--map-ink);
+    font-size: 1.08rem;
+}
+
+.map-preview {
+    padding: 12px;
+}
+
+.map-preview h3 {
+    margin: 4px 6px 12px;
+}
+
+#map {
+    width: 100%;
+    height: clamp(410px, 53vh, 600px);
+    border-radius: 10px;
+    background: var(--canvas);
+    isolation: isolate;
+}
+
+.map-status {
+    margin: 10px 0;
+    color: var(--muted);
+    font-size: 0.88rem;
+    line-height: 1.45;
+}
+
+.map-controls button {
+    width: 100%;
+    min-height: 42px;
+}
+
+.location-actions {
+    display: grid;
+    gap: 8px;
+}
+
+.map-controls .map-secondary {
+    border: 1px solid var(--map-border);
+    background: var(--map-subtle);
+    color: var(--map-ink);
+}
+
+.map-controls .map-secondary:hover {
+    background: #e8dcfc;
+}
+
+.map-destination {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--map-border);
+}
+
+.agencias-page :is(button, input, select, summary):focus-visible {
+    outline: 2px solid var(--map-accent);
+    outline-offset: 2px;
+}
+
+.agencia-box {
+    background: var(--map-subtle);
+    border-inline-start: 3px solid var(--map-accent);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin: 0 0 14px;
+    white-space: pre-line;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.agencia-box:empty {
+    display: none;
+}
+
+#resultadosRutas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.ruta {
+    flex: 1 1 10rem;
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+    align-content: start;
+    padding: 12px 14px;
+    border: 1px solid var(--map-border);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--map-ink);
+    text-align: start;
+    justify-items: start;
+}
+
+.ruta:hover,
+.ruta[aria-pressed="true"] {
+    border-color: var(--map-accent);
+    background: var(--map-subtle);
+}
+
+.ruta[aria-pressed="true"] {
+    box-shadow: inset 3px 0 var(--map-accent);
+}
+
+.ruta-metricas {
+    font-size: 0.88rem;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.instrucciones {
+    flex: 0 0 100%;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--map-border);
+    border-radius: 8px;
+    background: var(--canvas);
+}
+
+.instrucciones summary {
+    cursor: pointer;
+    color: var(--map-accent);
+    font-weight: 600;
+}
+
+.instrucciones h5 {
+    margin: 12px 0 0;
+}
+
+.instrucciones ol {
+    margin: 8px 0 0;
+    padding-inline-start: 1.75rem;
+}
+
+.instrucciones li {
+    padding: 8px 0 8px 4px;
+    border-bottom: 1px solid var(--map-border);
+    color: var(--map-ink);
+    font-size: 0.9rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.instrucciones li:last-child {
+    border-bottom: 0;
+}
+
+.instrucciones li::marker {
+    color: var(--map-accent);
+    font-weight: 700;
+}
+
+.distancia-paso {
+    display: inline-block;
+    margin-inline-start: 0.5rem;
+    padding-inline: 0.4rem;
+    border-radius: 4px;
+    background: var(--map-subtle);
+    color: var(--map-ink);
+    font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+.manual-coords {
+    border: 1px solid var(--map-border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    color: var(--map-ink);
+    font-size: 0.88rem;
+}
+
+.manual-coords summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.coordinate-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+    gap: 8px;
+    margin-top: 12px;
+}
+
+@media (max-width: 960px) {
+    .map-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    #map {
+        height: clamp(285px, 46vh, 400px);
+    }
+}

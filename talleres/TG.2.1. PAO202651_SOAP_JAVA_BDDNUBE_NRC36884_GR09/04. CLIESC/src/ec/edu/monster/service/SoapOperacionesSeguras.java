@@ -11,6 +11,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
+import ec.edu.monster.modelo.Agencia;
 import ec.edu.monster.modelo.Movimiento;
 import ec.edu.monster.modelo.Cuenta;
 import javax.xml.XMLConstants;
@@ -64,6 +65,19 @@ final class SoapOperacionesSeguras {
                 cuentas.add(new Cuenta(texto(fila, "numero"), texto(fila, "moneda"), new BigDecimal(texto(fila, "saldo"))));
         }
         return java.util.List.copyOf(cuentas);
+    }
+
+    java.util.List<Agencia> listarAgencias(String token) throws IOException {
+        NodeList nodos = invocar("listarAgencias", Map.of("token", token)).getElementsByTagNameNS("*", "agencia");
+        java.util.List<Agencia> agencias = new java.util.ArrayList<>(nodos.getLength());
+        for (int i = 0; i < nodos.getLength(); i++) {
+            var fila = (org.w3c.dom.Element) nodos.item(i);
+            agencias.add(new Agencia(texto(fila, "codigo"), texto(fila, "nombre"), textoOpcional(fila, "direccion"),
+                    textoOpcional(fila, "ciudad"), textoOpcional(fila, "provincia"), textoOpcional(fila, "telefono"),
+                    textoOpcional(fila, "horario"), textoOpcional(fila, "servicios"),
+                    new BigDecimal(texto(fila, "latitud")), new BigDecimal(texto(fila, "longitud"))));
+        }
+        return java.util.List.copyOf(agencias);
     }
 
     int regDeposito(String token, String cuenta, BigDecimal importe) throws IOException {

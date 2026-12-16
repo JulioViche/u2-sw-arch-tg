@@ -62,6 +62,10 @@ public final class EurekaService {
 
     public List<ec.edu.monster.modelo.Cuenta> traerCuentas(String token) throws java.io.IOException { return seguras.traerCuentas(token); }
 
+    public List<ec.edu.monster.modelo.Agencia> listarAgencias(String token) throws java.io.IOException {
+        return seguras.listarAgencias(token);
+    }
+
     public int regDeposito(String token, String cuenta, BigDecimal importe) throws java.io.IOException {
         return seguras.regDeposito(token, cuenta, importe);
     }
